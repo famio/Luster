@@ -26,7 +26,7 @@ final class LusterStage {
     /// The appearance last asked for, which a badge still being struck has to
     /// arrive in.
     @ObservationIgnored private var appearance = LusterAppearance()
-    @ObservationIgnored var updates: EventSubscription?
+    @ObservationIgnored var updates: LusterSubscription?
 
     /// Tilt (about x) and spin (about y), radians. Kept across badges.
     @ObservationIgnored private(set) var pose = LusterScene.restingPose
@@ -375,4 +375,11 @@ final class LusterStage {
         }
         if moved { turnScene() }
     }
+}
+
+/// A subscription cancelled when it is let go.
+final class LusterSubscription: Sendable {
+    nonisolated(unsafe) private let subscription: EventSubscription
+    init(_ subscription: EventSubscription) { self.subscription = subscription }
+    deinit { subscription.cancel() }
 }
