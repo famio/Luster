@@ -64,10 +64,10 @@ public final class LusterUIView: UIView {
     public var autoRotationSpeed = LusterView.autoRotationSpeed {
         didSet { stage.autoRotationSpeed = autoRotationSpeed }
     }
-    /// How a new badge is brought on: at its pose at once, unless given. A
-    /// new one plays at once on the badge on screen. A touch ends a spin
-    /// where it is, and a flip runs on to its end. None plays while the
-    /// system asks for reduced motion.
+    /// How a new badge is brought on: at its pose at once, unless given. A new
+    /// one plays at once on the badge on screen, and waits while the view is
+    /// off the screen. A touch ends a spin where it is, and a flip runs on to
+    /// its end. None plays while the system asks for reduced motion.
     public var entrance = LusterEntrance.none {
         didSet { reduceMotionChanged() }
     }
@@ -150,8 +150,11 @@ public final class LusterUIView: UIView {
         anchor.addChild(stage.root)
         arView.scene.addAnchor(anchor)
         let stage = stage
-        updates = arView.scene.subscribe(to: SceneEvents.Update.self) { event in
-            MainActor.assumeIsolated { stage.step(event.deltaTime) }
+        updates = arView.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
+            MainActor.assumeIsolated {
+                stage.onScreen = self?.isOnScreen ?? false
+                stage.step(event.deltaTime)
+            }
         }
 
         addGestureRecognizer(DragGestureRecognizer(target: self, action: #selector(drag)))
@@ -294,6 +297,12 @@ public final class LusterUIView: UIView {
 
     @objc private func putBack() {
         stage.putBack()
+    }
+
+    /// Whether any of the view is within its window's bounds.
+    private var isOnScreen: Bool {
+        guard let window else { return false }
+        return convert(bounds, to: window).intersects(window.bounds)
     }
 
     @objc private func reduceMotionChanged() {

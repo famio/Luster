@@ -106,6 +106,9 @@ final class LusterStage {
     @ObservationIgnored var entranceDuration = LusterScene.entranceDuration
     /// The entrance under way, and how far into it the badge is, seconds.
     @ObservationIgnored private(set) var entering: (kind: LusterEntrance, elapsed: TimeInterval)?
+    /// Whether any of the view is on the screen: an entrance moves on only
+    /// then, so that it is not played out unseen.
+    @ObservationIgnored var onScreen = true
     /// A frame slower than this moves an entrance on by one frame at 60 Hz
     /// only: frames that slow are a view not yet drawing at its pace, which
     /// would leave the entrance unseen.
@@ -355,7 +358,7 @@ final class LusterStage {
     /// its own gives way to it, rather than coming to rest first.
     func step(_ dt: TimeInterval) {
         var moved = false
-        if var entering {
+        if var entering, onScreen {
             entering.elapsed += dt > Self.slowFrame ? 1.0 / 60 : dt
             self.entering = entering.elapsed < entranceDuration ? entering : nil
             moved = true
