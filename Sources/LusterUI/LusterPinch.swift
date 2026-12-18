@@ -1,15 +1,12 @@
 import SwiftUI
 
+#if !canImport(UIKit) && canImport(AppKit)
 extension View {
-    /// A pinch brings the badge closer and two fingers move it about.
-    /// `pinching` is up while a trackpad pinches, for its end to be seen when
-    /// the gesture is cancelled.
+    /// A trackpad's pinch brings the badge closer, about the point under the
+    /// pointer, which stays put as the fingers spread, and two fingers
+    /// sliding move it about. `pinching` is up while it pinches, for its end
+    /// to be seen when the gesture is cancelled.
     func pinchable(_ stage: LusterStage, pinching: GestureState<Bool>) -> some View {
-        #if canImport(UIKit)
-        gesture(PinchGesture(stage: stage))
-        #else
-        // A trackpad's pinch, about the point under the pointer, which
-        // stays put as the fingers spread.
         simultaneousGesture(
             MagnifyGesture()
                 .updating(pinching) { _, state, _ in state = true }
@@ -17,46 +14,12 @@ extension View {
                 .onEnded { _ in stage.pinchEnded() }
         )
         .background(TrackpadSlide(stage: stage))
-        #endif
     }
 }
+#endif
 
 #if canImport(UIKit)
 import UIKit
-
-/// Two fingers on the badge: their spread brings it closer and their
-/// middle carries it about. UIKit's own pinch, for the point between the
-/// fingers as they move, which SwiftUI's magnify gesture does not give.
-struct PinchGesture: UIGestureRecognizerRepresentable {
-    let stage: LusterStage
-
-    func makeUIGestureRecognizer(context: Context) -> UIPinchGestureRecognizer {
-        let pinch = UIPinchGestureRecognizer()
-        pinch.delegate = context.coordinator.alongside
-        return pinch
-    }
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
-        // SwiftUI's drag is on a view of its own: the pinch runs with any.
-        Coordinator(alongside: Alongside(within: nil))
-    }
-
-    func handleUIGestureRecognizerAction(
-        _ pinch: UIPinchGestureRecognizer, context: Context
-    ) {
-        context.coordinator.follower.follow(
-            pinch, at: context.converter.localLocation, stage: stage)
-    }
-
-    final class Coordinator {
-        let alongside: Alongside
-        let follower = PinchFollower()
-
-        init(alongside: Alongside) {
-            self.alongside = alongside
-        }
-    }
-}
 
 /// Hands a pinch to the stage. A finger lifted holds the badge where it is,
 /// and a second one down again carries on from there.
@@ -90,12 +53,12 @@ final class PinchFollower {
 /// Lets the badge's gestures run together: a pinch with the drag already
 /// turning it, a double tap with both.
 final class Alongside: NSObject, UIGestureRecognizerDelegate {
-    /// The view whose gestures these run with; nil for any.
+    /// The view whose gestures these run with.
     private weak var view: UIView?
     /// Whether a touch is the badge's, rather than its placeholder's.
     var receives: (UITouch) -> Bool = { _ in true }
 
-    init(within view: UIView?) {
+    init(within view: UIView) {
         self.view = view
     }
 
@@ -103,7 +66,7 @@ final class Alongside: NSObject, UIGestureRecognizerDelegate {
         _ gesture: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool {
-        view == nil || other.view === view
+        other.view === view
     }
 
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
