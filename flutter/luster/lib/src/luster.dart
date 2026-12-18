@@ -293,6 +293,38 @@ rust.Rgba metalRgba(LusterColor? color) => color == null
     ? rust.defaultGold()
     : rust.Rgba(r: color.red, g: color.green, b: color.blue, a: 1);
 
+/// How a view brings a new badge on. Each that turns is named for the way the
+/// badge's face moves, as a drag that way would move it: [spinRight] turns as
+/// a positive `autoRotationSpeed` does, so with a negative one [spinLeft]
+/// carries on into the turning the way it goes.
+enum LusterEntrance {
+  /// Shown at its pose at once.
+  none,
+
+  /// Turns in about its own vertical axis, a turn and a quarter, its face
+  /// moving left, and slows into its pose.
+  spinLeft,
+
+  /// As [spinLeft], its face moving right.
+  spinRight,
+
+  /// Shows its back first, then turns over onto its face about its own
+  /// horizontal axis, as a coin does, its face coming up from below.
+  flipUp,
+
+  /// As [flipUp], its face coming down from above.
+  flipDown;
+
+  /// The engine's name for it.
+  rust.Entrance get engine => switch (this) {
+    none => rust.Entrance.none,
+    spinLeft => rust.Entrance.spinLeft,
+    spinRight => rust.Entrance.spinRight,
+    flipUp => rust.Entrance.flipUp,
+    flipDown => rust.Entrance.flipDown,
+  };
+}
+
 /// How a badge is lit.
 enum LusterLighting {
   /// A product photographer's studio: strip lights that sweep across the

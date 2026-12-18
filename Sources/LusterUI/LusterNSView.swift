@@ -15,6 +15,24 @@ public final class LusterNSView: NSView {
     /// Whether a pinch brings the badge closer. Turned off, the badge is put
     /// back at its size.
     public var zoomEnabled = true { didSet { refresh() } }
+    /// How far the badge leans back about the horizontal axis at rest,
+    /// radians. A new one turns the badge to it.
+    public var restingTilt = LusterView.restingTilt { didSet { refresh() } }
+    /// How far the badge is turned about the vertical axis at rest, radians.
+    /// A new one turns the badge to it.
+    public var restingSpin = LusterView.restingSpin { didSet { refresh() } }
+    /// Whether the badge keeps turning on its own. A touch stops it until this
+    /// is turned on again; never while the system asks for reduced motion.
+    public var autoRotationEnabled = false { didSet { refresh() } }
+    /// How fast the badge turns on its own, radians a second: above zero
+    /// counterclockwise seen from above, its face moving right; below zero
+    /// the other way, until a flick.
+    public var autoRotationSpeed = LusterView.autoRotationSpeed { didSet { refresh() } }
+    /// How a new badge is brought on; none while the system asks for reduced
+    /// motion.
+    public var entrance = LusterEntrance.none { didSet { refresh() } }
+    /// How long an entrance takes, seconds.
+    public var entranceDuration = LusterView.entranceDuration { didSet { refresh() } }
     public var onStateChange: (@MainActor (LusterState) -> Void)? { didSet { refresh() } }
     /// Shown over the view while a source is set and no badge is on screen:
     /// while the first is struck, and if it fails. It sits in the middle at
@@ -67,7 +85,10 @@ public final class LusterNSView: NSView {
         var view = LusterView(
             source: source, options: options,
             appearance: badgeAppearance, momentumEnabled: momentumEnabled,
-            zoomEnabled: zoomEnabled, onStateChange: onStateChange)
+            zoomEnabled: zoomEnabled, restingTilt: restingTilt, restingSpin: restingSpin,
+            autoRotationEnabled: autoRotationEnabled, autoRotationSpeed: autoRotationSpeed,
+            entrance: entrance, entranceDuration: entranceDuration,
+            onStateChange: onStateChange)
         view.onPlaceholderChange = { [weak self] due in
             guard let self else { return }
             placeholderDue = due

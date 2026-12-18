@@ -1289,6 +1289,14 @@ public struct Handling: Equatable, Hashable {
     public var restingTilt: Float
     public var restingSpin: Float
     /**
+     * How fast a view turns the badge on its own, radians per second.
+     */
+    public var autoRotationSpeed: Float
+    /**
+     * How long an entrance takes, seconds.
+     */
+    public var entranceDuration: Float
+    /**
      * The closest a pinch brings the badge, times its size at rest.
      */
     public var closest: Float
@@ -1303,6 +1311,12 @@ public struct Handling: Equatable, Hashable {
          * Where the badge sits before it is touched, radians.
          */restingTilt: Float, restingSpin: Float, 
         /**
+         * How fast a view turns the badge on its own, radians per second.
+         */autoRotationSpeed: Float, 
+        /**
+         * How long an entrance takes, seconds.
+         */entranceDuration: Float, 
+        /**
          * The closest a pinch brings the badge, times its size at rest.
          */closest: Float) {
         self.spinPerPoint = spinPerPoint
@@ -1310,6 +1324,8 @@ public struct Handling: Equatable, Hashable {
         self.tiltLimit = tiltLimit
         self.restingTilt = restingTilt
         self.restingSpin = restingSpin
+        self.autoRotationSpeed = autoRotationSpeed
+        self.entranceDuration = entranceDuration
         self.closest = closest
     }
 
@@ -1334,6 +1350,8 @@ public struct FfiConverterTypeHandling: FfiConverterRustBuffer {
                 tiltLimit: FfiConverterFloat.read(from: &buf), 
                 restingTilt: FfiConverterFloat.read(from: &buf), 
                 restingSpin: FfiConverterFloat.read(from: &buf), 
+                autoRotationSpeed: FfiConverterFloat.read(from: &buf), 
+                entranceDuration: FfiConverterFloat.read(from: &buf), 
                 closest: FfiConverterFloat.read(from: &buf)
         )
     }
@@ -1344,6 +1362,8 @@ public struct FfiConverterTypeHandling: FfiConverterRustBuffer {
         FfiConverterFloat.write(value.tiltLimit, into: &buf)
         FfiConverterFloat.write(value.restingTilt, into: &buf)
         FfiConverterFloat.write(value.restingSpin, into: &buf)
+        FfiConverterFloat.write(value.autoRotationSpeed, into: &buf)
+        FfiConverterFloat.write(value.entranceDuration, into: &buf)
         FfiConverterFloat.write(value.closest, into: &buf)
     }
 }
@@ -1944,6 +1964,64 @@ public func FfiConverterTypeTexture_lower(_ value: Texture) -> RustBuffer {
 
 
 /**
+ * How far an entrance has the badge from its pose, radians: a flip about its
+ * own x, turned last, and a spin to add to the pose's.
+ */
+public struct Turn: Equatable, Hashable {
+    public var flip: Float
+    public var spin: Float
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(flip: Float, spin: Float) {
+        self.flip = flip
+        self.spin = spin
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Turn: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTurn: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Turn {
+        return
+            try Turn(
+                flip: FfiConverterFloat.read(from: &buf), 
+                spin: FfiConverterFloat.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Turn, into buf: inout [UInt8]) {
+        FfiConverterFloat.write(value.flip, into: &buf)
+        FfiConverterFloat.write(value.spin, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTurn_lift(_ buf: RustBuffer) throws -> Turn {
+    return try FfiConverterTypeTurn.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTurn_lower(_ value: Turn) -> RustBuffer {
+    return FfiConverterTypeTurn.lower(value)
+}
+
+
+/**
  * Where each attribute sits in a vertex, in bytes.
  */
 public struct VertexLayout: Equatable, Hashable {
@@ -2010,6 +2088,96 @@ public func FfiConverterTypeVertexLayout_lift(_ buf: RustBuffer) throws -> Verte
 public func FfiConverterTypeVertexLayout_lower(_ value: VertexLayout) -> RustBuffer {
     return FfiConverterTypeVertexLayout.lower(value)
 }
+
+
+/**
+ * How a view brings a new badge on.
+ */
+
+public enum Entrance: Equatable, Hashable {
+    
+    case none
+    case spinLeft
+    case spinRight
+    case flipUp
+    case flipDown
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Entrance: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEntrance: FfiConverterRustBuffer {
+    typealias SwiftType = Entrance
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Entrance {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .none
+        
+        case 2: return .spinLeft
+        
+        case 3: return .spinRight
+        
+        case 4: return .flipUp
+        
+        case 5: return .flipDown
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Entrance, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .none:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .spinLeft:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .spinRight:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .flipUp:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .flipDown:
+            writeInt(&buf, Int32(5))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEntrance_lift(_ buf: RustBuffer) throws -> Entrance {
+    return try FfiConverterTypeEntrance.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEntrance_lower(_ value: Entrance) -> RustBuffer {
+    return FfiConverterTypeEntrance.lower(value)
+}
+
 
 
 
@@ -2563,6 +2731,19 @@ public func defaultGold() -> Rgba  {
 })
 }
 /**
+ * How far from its pose the entrance `kind` has the badge at `progress`,
+ * from 0 as it begins to 1 as it ends.
+ */
+public func entrance(kind: Entrance, progress: Float) -> Turn  {
+    return try!  FfiConverterTypeTurn_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_luster_ffi_fn_func_entrance(
+        FfiConverterTypeEntrance_lower(kind),
+        FfiConverterFloat.lower(progress),uniffiCallStatus
+    )
+})
+}
+/**
  * The camera's vertical field of view, degrees, for a badge `width` by
  * `height` across in a view `aspect` wide over tall.
  */
@@ -2769,6 +2950,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_luster_ffi_checksum_func_default_gold() != 29203) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_luster_ffi_checksum_func_entrance() != 37428) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_luster_ffi_checksum_func_field_of_view() != 17032) {

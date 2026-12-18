@@ -577,6 +577,12 @@ pub struct Handling {
     pub resting_tilt: f32,
     #[wasm_bindgen(readonly, js_name = restingSpin)]
     pub resting_spin: f32,
+    /// How fast a view turns the badge on its own, radians per second.
+    #[wasm_bindgen(readonly, js_name = autoRotationSpeed)]
+    pub auto_rotation_speed: f32,
+    /// How long an entrance takes, seconds.
+    #[wasm_bindgen(readonly, js_name = entranceDuration)]
+    pub entrance_duration: f32,
     /// The closest a pinch brings the badge, times its size at rest.
     #[wasm_bindgen(readonly)]
     pub closest: f32,
@@ -591,6 +597,8 @@ pub fn handling() -> Handling {
         tilt_limit: h.tilt_limit,
         resting_tilt: style::RESTING_POSE[0],
         resting_spin: style::RESTING_POSE[1],
+        auto_rotation_speed: style::AUTO_ROTATION_SPEED,
+        entrance_duration: style::ENTRANCE_DURATION,
         closest: h.closest,
     }
 }
@@ -624,6 +632,22 @@ pub struct Coast {
     pub turn: f32,
     #[wasm_bindgen(readonly)]
     pub velocity: f32,
+}
+
+/// How far from its pose an entrance (`"spin-left"`, `"spin-right"`,
+/// `"flip-up"` or `"flip-down"`; anything else is none) has the badge at `progress`, from 0 as it begins to 1 as it
+/// ends, radians: a flip about the badge's own x, turned last, and a spin to add
+/// to the pose's.
+#[wasm_bindgen]
+pub fn entrance(kind: &str, progress: f32) -> Vec<f32> {
+    let kind = match kind {
+        "spin-left" => style::Entrance::SpinLeft,
+        "spin-right" => style::Entrance::SpinRight,
+        "flip-up" => style::Entrance::FlipUp,
+        "flip-down" => style::Entrance::FlipDown,
+        _ => style::Entrance::None,
+    };
+    style::entrance(kind, progress).to_vec()
 }
 
 /// Carries a flick's spin (radians per second) over `dt` seconds.

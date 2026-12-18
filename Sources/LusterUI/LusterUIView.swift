@@ -39,6 +39,41 @@ public final class LusterUIView: UIView {
     public var zoomEnabled = true {
         didSet { stage.zoomEnabled = zoomEnabled }
     }
+    /// How far the badge leans back about the horizontal axis at rest,
+    /// radians: `LusterView.restingTilt` unless given. A new one turns the
+    /// badge to it. It is kept within the limit a drag has.
+    public var restingTilt = LusterView.restingTilt {
+        didSet { if restingTilt != oldValue { stage.rest(at: restingPose) } }
+    }
+    /// How far the badge is turned about the vertical axis at rest, radians:
+    /// `LusterView.restingSpin` unless given. A new one turns the badge to it.
+    public var restingSpin = LusterView.restingSpin {
+        didSet { if restingSpin != oldValue { stage.rest(at: restingPose) } }
+    }
+    private var restingPose: SIMD2<Float> { SIMD2(restingTilt, restingSpin) }
+    /// Whether the badge keeps turning on its own. A touch stops it until this
+    /// is turned on again. It never turns while the system asks for reduced
+    /// motion, whatever this says.
+    public var autoRotationEnabled = false {
+        didSet { reduceMotionChanged() }
+    }
+    /// How fast the badge turns on its own, radians a second: about once in
+    /// twelve seconds unless given. Above zero it turns counterclockwise seen
+    /// from above, its face moving right, as a drag to the right turns it;
+    /// below zero the other way. A flick turns it the way it was flicked.
+    public var autoRotationSpeed = LusterView.autoRotationSpeed {
+        didSet { stage.autoRotationSpeed = autoRotationSpeed }
+    }
+    /// How a new badge is brought on: at its pose at once, unless given. A
+    /// new one plays at once on the badge on screen; a touch ends it where it
+    /// is. None plays while the system asks for reduced motion.
+    public var entrance = LusterEntrance.none {
+        didSet { reduceMotionChanged() }
+    }
+    /// How long an entrance takes, seconds.
+    public var entranceDuration = LusterView.entranceDuration {
+        didSet { stage.entranceDuration = entranceDuration }
+    }
     public var onStateChange: (@MainActor (LusterState) -> Void)?
     /// Shown over the view while a source is set and no badge is on screen:
     /// while the first is struck, and if it fails. It sits in the middle at
@@ -262,6 +297,8 @@ public final class LusterUIView: UIView {
 
     @objc private func reduceMotionChanged() {
         stage.momentumEnabled = momentumEnabled && !UIAccessibility.isReduceMotionEnabled
+        stage.autoRotationEnabled = autoRotationEnabled && !UIAccessibility.isReduceMotionEnabled
+        stage.entrance = UIAccessibility.isReduceMotionEnabled ? .none : entrance
     }
 }
 

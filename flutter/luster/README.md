@@ -69,8 +69,16 @@ LusterView(
 Drag to turn the badge; it keeps going with momentum, unless the system asks for
 reduced motion or `momentumEnabled` is false. Pinch to bring it up to five times
 closer and slide two fingers, or a trackpad's, to look about it; a double tap puts
-it back, and `zoomEnabled` set to false leaves it at its size. The widget paints nothing behind
-the badge: put it in a `ColoredBox`, or in a `Stack` over anything, for a
+it back, and `zoomEnabled` set to false leaves it at its size. The badge opens slightly
+off-axis: `restingTilt` (about x) and `restingSpin` (about y), in radians, give it another
+pose. `autoRotationEnabled` keeps it turning on its own, at `autoRotationSpeed` radians a
+second (above zero counterclockwise seen from above, below zero the other way), until it
+is touched, and again once it is turned on again; never while the system asks for
+reduced motion. `entrance` brings each new badge on turning in (`LusterEntrance.spinLeft` or
+`.spinRight`) or turning over from its back (`.flipUp` or `.flipDown`), over
+`entranceDuration`; each is named for the way the face moves, so with a negative
+`autoRotationSpeed`, `.spinLeft` carries on into the turning. The widget paints
+nothing behind the badge: put it in a `ColoredBox`, or in a `Stack` over anything, for a
 background.
 
 Minting runs on the engine's own threads, so the UI isolate keeps its frames, and

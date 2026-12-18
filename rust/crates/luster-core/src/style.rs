@@ -337,6 +337,54 @@ pub const HANDLING: Handling = Handling {
 /// y) in radians: slightly off-axis, so the edge shows depth.
 pub const RESTING_POSE: [f32; 2] = [0.12, -0.35];
 
+/// How fast a view asked to turn the badge on its own turns it, radians per
+/// second: about once in twelve seconds.
+pub const AUTO_ROTATION_SPEED: f32 = 0.5;
+
+/// How a view brings a new badge on: as it is, turning in, or turning over
+/// from its back. Each that turns is named for the way its face moves, as a
+/// drag that way would move it: a spin to the right turns as a positive
+/// `autoRotationSpeed` does, a flip down as a drag down tilts it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Entrance {
+    /// Shown at its pose at once.
+    None,
+    /// Turns in about its own vertical axis, a turn and a quarter, its face
+    /// moving left, and slows into its pose.
+    SpinLeft,
+    /// As `SpinLeft`, its face moving right.
+    SpinRight,
+    /// Shows its back first, then turns over about its own horizontal axis
+    /// onto its face, as a coin does, its face coming up from below.
+    FlipUp,
+    /// As `FlipUp`, its face coming down from above.
+    FlipDown,
+}
+
+/// How long an entrance takes unless a view is told otherwise, seconds.
+pub const ENTRANCE_DURATION: f32 = 1.0;
+
+/// How far from its pose `entrance` has the badge at `progress` (0 as it
+/// begins, 1 as it ends), radians: a flip, about the badge's own x, and a
+/// spin to add to the pose's. A view turns the badge Rx(tilt) · Ry(spin) ·
+/// Rx(flip), so a flip turns it over about its own axis however it is
+/// spun. Both are zero from the end on, and they come to it slowing, so the
+/// badge settles into its pose rather than stopping dead; a badge turning on
+/// its own goes on turning beneath them.
+pub fn entrance(entrance: Entrance, progress: f32) -> [f32; 2] {
+    let progress = if progress.is_finite() { progress.clamp(0.0, 1.0) } else { 1.0 };
+    // What is left of the way, falling off as a cubic: fast, then slowing.
+    let left = math::powf(1.0 - progress, 3.0);
+    let pi = std::f32::consts::PI;
+    match entrance {
+        Entrance::None => [0.0, 0.0],
+        Entrance::SpinLeft => [0.0, left * 2.5 * pi],
+        Entrance::SpinRight => [0.0, -left * 2.5 * pi],
+        Entrance::FlipUp => [left * pi, 0.0],
+        Entrance::FlipDown => [-left * pi, 0.0],
+    }
+}
+
 /// Carries a flick's spin over `dt` seconds: how far the badge turns, and the
 /// speed it is left with. The turn is how far the fading spin carries it over
 /// the whole time, not the speed it started with times the time, so 120 Hz
@@ -383,6 +431,35 @@ mod tests {
     use super::*;
 
     const AT_REST: Look = Look { zoom: 1.0, x: 0.0, y: 0.0 };
+
+    #[test]
+    fn an_entrance_ends_at_the_pose_and_slows_into_it() {
+        let all = [
+            Entrance::None,
+            Entrance::SpinLeft,
+            Entrance::SpinRight,
+            Entrance::FlipUp,
+            Entrance::FlipDown,
+        ];
+        for kind in all {
+            assert_eq!(entrance(kind, 1.0), [0.0, 0.0]);
+            assert_eq!(entrance(kind, 2.0), [0.0, 0.0]);
+            assert_eq!(entrance(kind, f32::NAN), [0.0, 0.0]);
+            // The last tenth moves far less than the first.
+            let moved = |a: f32, b: f32| {
+                let (x, y) = (entrance(kind, a), entrance(kind, b));
+                (x[0] - y[0]).abs() + (x[1] - y[1]).abs()
+            };
+            assert!(moved(0.9, 1.0) <= moved(0.0, 0.1) / 100.0 + f32::EPSILON);
+        }
+        let pi = std::f32::consts::PI;
+        // To the right, the spin grows toward the pose, as a drag right turns it.
+        assert_eq!(entrance(Entrance::SpinRight, 0.0), [0.0, -2.5 * pi]);
+        assert_eq!(entrance(Entrance::SpinLeft, 0.0), [0.0, 2.5 * pi]);
+        // Each starts on its back; down, the tilt grows, as a drag down tilts it.
+        assert_eq!(entrance(Entrance::FlipDown, 0.0), [-pi, 0.0]);
+        assert_eq!(entrance(Entrance::FlipUp, 0.0), [pi, 0.0]);
+    }
 
     /// The point of the frame `look` shows at `at` in the view.
     fn under(look: Look, at: [f32; 2]) -> [f32; 2] {

@@ -250,6 +250,7 @@ class Studio {
       tiltLimit: handling.tiltLimit,
       restingTilt: handling.restingTilt,
       restingSpin: handling.restingSpin,
+      autoRotationSpeed: handling.autoRotationSpeed,
     };
     handling.free();
     this.lights = here.studioLights().map((l) => {
@@ -606,6 +607,7 @@ export class Stage {
     this.tall = 1;
     this.tilt = studio.handling.restingTilt;
     this.spin = studio.handling.restingSpin;
+    this.flip = 0;
     this.onRestored = null;
     studio.views.add(this);
   }
@@ -636,7 +638,7 @@ export class Stage {
     }
     this.appearance = null;
     this.plate(appearance);
-    this.pose(this.tilt, this.spin);
+    this.pose(this.tilt, this.spin, this.flip);
   }
 
   clear() {
@@ -675,13 +677,17 @@ export class Stage {
     }
   }
 
-  /** Turns the badge to `tilt` (about x) and `spin` (about y), radians. */
-  pose(tilt, spin) {
+  /** Turns the badge to `tilt` (about x) and `spin` (about y), radians, then
+   *  by `flip` about its own x: what is left of a flip entrance, so the badge
+   *  turns over about its own axis however it is spun. */
+  pose(tilt, spin, flip = 0) {
     this.tilt = tilt;
     this.spin = spin;
+    this.flip = flip;
     this.pivot.quaternion
       .setFromAxisAngle(X, tilt)
-      .multiply(new THREE.Quaternion().setFromAxisAngle(Y, spin));
+      .multiply(new THREE.Quaternion().setFromAxisAngle(Y, spin))
+      .multiply(new THREE.Quaternion().setFromAxisAngle(X, flip));
   }
 
   /** Draws the stage into `context`, `width` by `height` device pixels:

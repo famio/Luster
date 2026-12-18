@@ -34,6 +34,27 @@ final class LusterStage {
     @ObservationIgnored private var dragging = false
     @ObservationIgnored private var lastTranslation = CGSize.zero
     @ObservationIgnored var momentumEnabled = true
+    /// Whether the badge keeps turning on its own, at `autoRotationSpeed`,
+    /// until a touch stops it.
+    @ObservationIgnored var autoRotationEnabled = false {
+        // Turned on again, it turns again after a touch.
+        didSet { if autoRotationEnabled && !oldValue { autoRotationHalted = false } }
+    }
+    /// A touch has stopped the badge turning on its own, until it is turned
+    /// on again: whoever touched it wants to look.
+    @ObservationIgnored private(set) var autoRotationHalted = false
+    /// How fast it turns on its own, radians a second. A new one sets which
+    /// way it turns by its sign, below zero the other way, until a flick.
+    @ObservationIgnored var autoRotationSpeed = LusterScene.autoRotationSpeed {
+        didSet {
+            guard autoRotationSpeed != oldValue else { return }
+            // A new speed starts it again after a touch.
+            autoRotationHalted = false
+            if autoRotationSpeed != 0 { autoRotationDirection = autoRotationSpeed < 0 ? -1 : 1 }
+        }
+    }
+    /// Which way the badge turns on its own: the way it was last flicked.
+    @ObservationIgnored private var autoRotationDirection: Float = 1
     /// The view's size, points.
     @ObservationIgnored var size = CGSize(width: 1, height: 1) {
         didSet { scene?.aspectRatio = aspectRatio }
@@ -64,6 +85,80 @@ final class LusterStage {
     static let spinPerPoint = handling.spinPerPoint
     static let tiltPerPoint = handling.tiltPerPoint
     static let tiltLimit = handling.tiltLimit
+
+    /// How a new badge is brought on.
+    @ObservationIgnored var entrance = LusterEntrance.none {
+        didSet {
+            // A new one is shown at once on the badge on screen.
+            if entrance != oldValue, entrance != .none, scene != nil { enter() }
+        }
+    }
+    /// How long an entrance takes, seconds.
+    @ObservationIgnored var entranceDuration = LusterScene.entranceDuration
+    /// The entrance under way, and how far into it the badge is, seconds.
+    @ObservationIgnored private(set) var entering: (kind: LusterEntrance, elapsed: TimeInterval)?
+    /// How long the entrance under way has waited for frames to come at
+    /// pace, seconds.
+    @ObservationIgnored private var entranceWait: TimeInterval = 0
+    /// A frame slower than this, before an entrance has begun, is taken for
+    /// the view still getting ready to draw.
+    static let slowFrame: TimeInterval = 0.05
+    /// The longest an entrance waits for frames to come at pace, seconds.
+    static let longestEntranceWait: TimeInterval = 1.5
+
+    /// What is left of the entrance: a flip about the badge's own x, and a
+    /// spin to add to the pose's.
+    private var entranceLeft: SIMD2<Float> {
+        guard let entering else { return .zero }
+        let progress = Float(entering.elapsed / max(entranceDuration, 0.001))
+        return LusterHandling.entrance(entering.kind, progress: progress)
+    }
+
+    /// The pose on screen: the pose, and as much of the entrance's spin as is
+    /// left. What is left of a flip is turned after it, as `shownFlip`.
+    var shownPose: SIMD2<Float> { pose + SIMD2(0, entranceLeft.y) }
+
+    /// What is left of a flip entrance, about the badge's own x.
+    var shownFlip: Float { entranceLeft.x }
+
+    /// Turns the badge on screen to the pose and what is left of the entrance.
+    private func turnScene() {
+        let left = entranceLeft
+        scene?.pose = pose + SIMD2(0, left.y)
+        scene?.flip = left.x
+    }
+
+    private func enter() {
+        entering = entrance == .none || entranceDuration <= 0 ? nil : (entrance, 0)
+        entranceWait = 0
+        turnScene()
+    }
+
+    /// A touch ends the entrance where it is. A spin is kept as it is; what
+    /// is left of a flip, which no tilt and spin can hold, is put into the
+    /// tilt, within the limit a drag has.
+    private func settleEntrance() {
+        guard entering != nil else { return }
+        let left = entranceLeft
+        pose = SIMD2(min(Self.tiltLimit, max(-Self.tiltLimit, pose.x + left.x)), pose.y + left.y)
+        entering = nil
+        turnScene()
+    }
+
+    /// The pose last asked for by `rest(at:)`.
+    @ObservationIgnored private var restingPose = LusterScene.restingPose
+
+    /// Turns the badge to `pose` (tilt, spin; radians), where it stops: the
+    /// pose a view opens on, or a new one it is given. The same one again
+    /// does nothing, so a view coming back on screen keeps the badge where it
+    /// was left. The tilt is kept within the limit a drag has.
+    func rest(at pose: SIMD2<Float>) {
+        guard pose != restingPose else { return }
+        restingPose = pose
+        velocity = 0
+        self.pose = SIMD2(min(Self.tiltLimit, max(-Self.tiltLimit, pose.x)), pose.y)
+        turnScene()
+    }
 
     func load(
         _ source: LusterSource?, options: LusterOptions,
@@ -131,10 +226,13 @@ final class LusterStage {
         self.scene?.root.removeFromParent()
         self.scene = scene
         showing = scene != nil
-        guard let scene else { return }
-        scene.pose = pose
+        guard let scene else {
+            entering = nil
+            return
+        }
         scene.aspectRatio = aspectRatio
         scene.look = look
+        enter()
         root.addChild(scene.root)
     }
 
@@ -144,7 +242,9 @@ final class LusterStage {
         touching = true
         guard !pinched else { return }
         if !dragging {
+            settleEntrance()
             dragging = true
+            autoRotationHalted = true
             velocity = 0
             lastTranslation = .zero
         }
@@ -155,12 +255,13 @@ final class LusterStage {
         // Screen y grows downward: dragging down tips the badge's top toward
         // the viewer.
         pose.x = min(Self.tiltLimit, max(-Self.tiltLimit, pose.x + dy * Self.tiltPerPoint))
-        scene?.pose = pose
+        turnScene()
     }
 
     func dragEnded(velocity: CGSize) {
         dragging = false
         self.velocity = momentumEnabled && !pinched ? Float(velocity.width) * Self.spinPerPoint : 0
+        if self.velocity != 0 { autoRotationDirection = self.velocity < 0 ? -1 : 1 }
         pinched = false
         touching = false
     }
@@ -171,7 +272,9 @@ final class LusterStage {
     /// The drag gives way to it, without a flick.
     func pinchBegan(at location: CGPoint) {
         guard zoomEnabled, scene != nil else { return }
+        settleEntrance()
         pinched = true
+        autoRotationHalted = true
         dragging = false
         velocity = 0
         pinch = (look.zoom, look.under(fraction(location)))
@@ -215,6 +318,7 @@ final class LusterStage {
     /// two fingers slide; false at its size, where the slide is not its.
     func slide(by delta: CGSize) -> Bool {
         guard canSlide else { return false }
+        autoRotationHalted = true
         let frame = SIMD2(Float(size.width), Float(size.height)) * look.zoom
         let middle = SIMD2(look.x, look.y) - SIMD2(Float(delta.width), Float(delta.height)) / frame
         see(LusterHandling.look(look.zoom, point: middle, at: .zero))
@@ -239,12 +343,36 @@ final class LusterStage {
             Float(location.y / max(size.height, 1)) - 0.5)
     }
 
-    /// Advances momentum by `dt` seconds; called every frame.
+    /// Advances the entrance, momentum, or the badge's turning on its own,
+    /// by `dt` seconds; called every frame. A flick slower than the turn on
+    /// its own gives way to it, rather than coming to rest first.
     func step(_ dt: TimeInterval) {
-        guard !dragging, velocity != 0 else { return }
-        let coast = LusterHandling.coast(velocity, dt: Float(dt))
-        pose.y += coast.turn
-        velocity = coast.velocity
-        scene?.pose = pose
+        var moved = false
+        if var entering {
+            // A new view's first frames can come slowly, before any of them
+            // reach the screen: the entrance waits for them to come at pace,
+            // for a while at most, so that it is seen from its start.
+            if entering.elapsed == 0, dt > Self.slowFrame, entranceWait < Self.longestEntranceWait {
+                entranceWait += dt
+            } else {
+                entering.elapsed += dt
+            }
+            self.entering = entering.elapsed < entranceDuration ? entering : nil
+            moved = true
+        }
+        if !dragging, !touching {
+            let speed = abs(autoRotationSpeed)
+            if autoRotationEnabled, !autoRotationHalted, pinch == nil, abs(velocity) <= speed {
+                velocity = 0
+                pose.y += autoRotationDirection * speed * Float(dt)
+                moved = true
+            } else if velocity != 0 {
+                let coast = LusterHandling.coast(velocity, dt: Float(dt))
+                pose.y += coast.turn
+                velocity = coast.velocity
+                moved = true
+            }
+        }
+        if moved { turnScene() }
     }
 }

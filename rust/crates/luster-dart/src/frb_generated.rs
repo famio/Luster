@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -893883561;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1258237236;
 
 // Section: executor
 
@@ -323,6 +323,37 @@ fn wire__crate__api__luster__default_gold_impl(
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::luster::default_gold())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__luster__entrance_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "entrance",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_kind = <crate::api::luster::Entrance>::sse_decode(&mut deserializer);
+            let api_progress = <f32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::luster::entrance(api_kind, api_progress))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -863,6 +894,21 @@ impl SseDecode for crate::api::luster::Coast {
     }
 }
 
+impl SseDecode for crate::api::luster::Entrance {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::luster::Entrance::None,
+            1 => crate::api::luster::Entrance::SpinLeft,
+            2 => crate::api::luster::Entrance::SpinRight,
+            3 => crate::api::luster::Entrance::FlipUp,
+            4 => crate::api::luster::Entrance::FlipDown,
+            _ => unreachable!("Invalid variant for Entrance: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for f32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -894,6 +940,8 @@ impl SseDecode for crate::api::luster::Handling {
         let mut var_tiltLimit = <f32>::sse_decode(deserializer);
         let mut var_restingTilt = <f32>::sse_decode(deserializer);
         let mut var_restingSpin = <f32>::sse_decode(deserializer);
+        let mut var_autoRotationSpeed = <f32>::sse_decode(deserializer);
+        let mut var_entranceDuration = <f32>::sse_decode(deserializer);
         let mut var_closest = <f32>::sse_decode(deserializer);
         return crate::api::luster::Handling {
             spin_per_point: var_spinPerPoint,
@@ -901,6 +949,8 @@ impl SseDecode for crate::api::luster::Handling {
             tilt_limit: var_tiltLimit,
             resting_tilt: var_restingTilt,
             resting_spin: var_restingSpin,
+            auto_rotation_speed: var_autoRotationSpeed,
+            entrance_duration: var_entranceDuration,
             closest: var_closest,
         };
     }
@@ -1256,6 +1306,18 @@ impl SseDecode for crate::api::luster::Texture {
     }
 }
 
+impl SseDecode for crate::api::luster::Turn {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_flip = <f32>::sse_decode(deserializer);
+        let mut var_spin = <f32>::sse_decode(deserializer);
+        return crate::api::luster::Turn {
+            flip: var_flip,
+            spin: var_spin,
+        };
+    }
+}
+
 impl SseDecode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1293,11 +1355,11 @@ fn pde_ffi_dispatcher_primary_impl(
     match func_id {
         1 => wire__crate__api__luster__MintRequest_badge_impl(port, ptr, rust_vec_len, data_len),
         4 => wire__crate__api__luster__Struck_glb_impl(port, ptr, rust_vec_len, data_len),
-        14 => {
+        15 => {
             wire__crate__api__luster__realitykit_tone_cube_impl(port, ptr, rust_vec_len, data_len)
         }
-        15 => wire__crate__api__luster__sandblast_impl(port, ptr, rust_vec_len, data_len),
-        17 => {
+        16 => wire__crate__api__luster__sandblast_impl(port, ptr, rust_vec_len, data_len),
+        18 => {
             wire__crate__api__luster__showcase_environment_impl(port, ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -1317,17 +1379,18 @@ fn pde_ffi_dispatcher_sync_impl(
         5 => wire__crate__api__luster__coast_impl(ptr, rust_vec_len, data_len),
         6 => wire__crate__api__luster__copper_impl(ptr, rust_vec_len, data_len),
         7 => wire__crate__api__luster__default_gold_impl(ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__luster__field_of_view_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__luster__finish_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__luster__handling_impl(ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__luster__lamp_impl(ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__luster__lighting_preset_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__luster__look_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__luster__scene_calibration_impl(ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__luster__silver_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__luster__studio_camera_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__luster__studio_lights_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__luster__version_impl(ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__luster__entrance_impl(ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__luster__field_of_view_impl(ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__luster__finish_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__luster__handling_impl(ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__luster__lamp_impl(ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__luster__lighting_preset_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__luster__look_impl(ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__luster__scene_calibration_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__luster__silver_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__luster__studio_camera_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__luster__studio_lights_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__luster__version_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1397,6 +1460,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::Coast> for crate::api
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::luster::Entrance {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::None => 0.into_dart(),
+            Self::SpinLeft => 1.into_dart(),
+            Self::SpinRight => 2.into_dart(),
+            Self::FlipUp => 3.into_dart(),
+            Self::FlipDown => 4.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::luster::Entrance {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::Entrance>
+    for crate::api::luster::Entrance
+{
+    fn into_into_dart(self) -> crate::api::luster::Entrance {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::luster::Finish {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1423,6 +1507,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::luster::Handling {
             self.tilt_limit.into_into_dart().into_dart(),
             self.resting_tilt.into_into_dart().into_dart(),
             self.resting_spin.into_into_dart().into_dart(),
+            self.auto_rotation_speed.into_into_dart().into_dart(),
+            self.entrance_duration.into_into_dart().into_dart(),
             self.closest.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -1763,6 +1849,22 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::Texture>
         self
     }
 }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::luster::Turn {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.flip.into_into_dart().into_dart(),
+            self.spin.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::luster::Turn {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::Turn> for crate::api::luster::Turn {
+    fn into_into_dart(self) -> crate::api::luster::Turn {
+        self
+    }
+}
 
 impl SseEncode for RustAutoOpaqueMoi<Struck> {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -1835,6 +1937,25 @@ impl SseEncode for crate::api::luster::Coast {
     }
 }
 
+impl SseEncode for crate::api::luster::Entrance {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::luster::Entrance::None => 0,
+                crate::api::luster::Entrance::SpinLeft => 1,
+                crate::api::luster::Entrance::SpinRight => 2,
+                crate::api::luster::Entrance::FlipUp => 3,
+                crate::api::luster::Entrance::FlipDown => 4,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for f32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1860,6 +1981,8 @@ impl SseEncode for crate::api::luster::Handling {
         <f32>::sse_encode(self.tilt_limit, serializer);
         <f32>::sse_encode(self.resting_tilt, serializer);
         <f32>::sse_encode(self.resting_spin, serializer);
+        <f32>::sse_encode(self.auto_rotation_speed, serializer);
+        <f32>::sse_encode(self.entrance_duration, serializer);
         <f32>::sse_encode(self.closest, serializer);
     }
 }
@@ -2144,6 +2267,14 @@ impl SseEncode for crate::api::luster::Texture {
         <u32>::sse_encode(self.width, serializer);
         <u32>::sse_encode(self.height, serializer);
         <Vec<u8>>::sse_encode(self.rgba, serializer);
+    }
+}
+
+impl SseEncode for crate::api::luster::Turn {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <f32>::sse_encode(self.flip, serializer);
+        <f32>::sse_encode(self.spin, serializer);
     }
 }
 

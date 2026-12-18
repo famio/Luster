@@ -21,8 +21,12 @@ export interface LusterStateChange {
  * badge struck later takes the place of the one on screen without it.
  *
  * Attributes: `src`, `metal`, `lighting`, `metal-lines`,
- * `without-hidden-faces`, and `momentum` and `zoomable`, which are on unless
- * set to `"false"`. Fires `statechange` each time it reports a state.
+ * `without-hidden-faces`, `resting-tilt` and `resting-spin` (radians),
+ * `auto-rotate`, which is off unless there, `auto-rotate-speed` (radians a
+ * second), `entrance` (`none`,
+ * `spin-left`, `spin-right`, `flip-up` or `flip-down`) and `entrance-duration`
+ * (seconds), and `momentum` and `zoomable`, which are on unless set to
+ * `"false"`. Fires `statechange` each time it reports a state.
  */
 export class LusterView extends HTMLElement {
   /** SVG text, its bytes, or a URL; over `src` once set. Null shows nothing. */
@@ -45,6 +49,32 @@ export class LusterView extends HTMLElement {
   /** Whether a pinch brings the badge closer. Off, the badge is put back at
    *  its size and a pinch is the page's. */
   zoomable: boolean;
+  /** The tilt the badge opens on, about x, radians: slightly off-axis
+   *  unless given. A new one turns the badge to it; it is kept within the
+   *  limit a drag has. */
+  restingTilt: number;
+  /** The spin the badge opens on, about y, radians. A new one turns the
+   *  badge to it. */
+  restingSpin: number;
+  /** Whether the badge keeps turning on its own while it can be seen. A
+   *  touch stops it until this is turned on again; never while the system
+   *  asks for reduced motion. Off unless set. */
+  autoRotate: boolean;
+  /** How fast the badge turns on its own, radians a second: about once in
+   *  twelve seconds unless given. Above zero it turns
+   *  counterclockwise seen from above, its face moving right, as a drag to
+   *  the right turns it; below zero the other way. A flick turns it the way
+   *  it was flicked. */
+  autoRotateSpeed: number;
+  /** How a new badge is brought on: `none`, at its pose at once (unless
+   *  given), `spin-left` or `spin-right`, turning in about its own vertical
+   *  axis, or `flip-up` or `flip-down`, turning over from its back as a coin
+   *  does; each named for the way its face moves, as a drag that way would
+   *  move it. A new one plays at once on the badge on screen; a touch ends it
+   *  where it is. None plays while the system asks for reduced motion. */
+  entrance: 'none' | 'spin-left' | 'spin-right' | 'flip-up' | 'flip-down';
+  /** How long an entrance takes, seconds: a second unless given. */
+  entranceDuration: number;
   readonly state: LusterViewState;
   /** The badge on screen once `ready`. */
   readonly badge: LusterBadge | null;

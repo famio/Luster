@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import android.view.ViewConfiguration
 import dev.famio.luster.LusterAppearance
+import dev.famio.luster.LusterEntrance
 import dev.famio.luster.LusterOptions
 import dev.famio.luster.LusterSource
 import dev.famio.luster.LusterStage
@@ -41,7 +42,8 @@ import kotlinx.coroutines.CancellationException
 /**
  * A badge struck from an SVG, lit in the studio, as a composable: the same
  * badge `dev.famio.luster.LusterView` draws, from the same stage, without a View.
- * Drag to turn it; it keeps spinning briefly with momentum. Pinch to bring it
+ * Drag to turn it; it keeps spinning briefly with momentum, and with
+ * [autoRotationEnabled] goes on turning on its own. Pinch to bring it
  * closer and slide two fingers to look about it; a double tap puts it back.
  *
  * It is clear round the badge and drawn over whatever is behind it, so a
@@ -72,6 +74,36 @@ fun LusterView(
     /** Whether a pinch brings the badge closer. Turned off, the badge is put back at its size. */
     zoomEnabled: Boolean = true,
     /**
+     * How far the badge leans back at rest, about the horizontal axis,
+     * radians; kept within the limit a drag has. A different one turns the
+     * badge to it.
+     */
+    restingTilt: Float = dev.famio.luster.LusterView.restingTilt,
+    /**
+     * How far the badge is turned at rest, about the vertical axis, radians.
+     * A different one turns the badge to it.
+     */
+    restingSpin: Float = dev.famio.luster.LusterView.restingSpin,
+    /**
+     * Whether the badge keeps turning on its own. A touch stops it until this
+     * is turned on again; it never turns while the system has animations off.
+     */
+    autoRotationEnabled: Boolean = false,
+    /**
+     * How fast it turns on its own, radians a second: above zero
+     * counterclockwise seen from above, its face moving right; below zero the
+     * other way, until a flick.
+     */
+    autoRotationSpeed: Float = dev.famio.luster.LusterView.autoRotationSpeed,
+    /**
+     * How a new badge is brought on. A new one plays at once on the badge on
+     * screen; a touch ends it where it is. None plays while the system has
+     * animations off.
+     */
+    entrance: LusterEntrance = LusterEntrance.NONE,
+    /** How long an entrance takes, seconds. */
+    entranceDuration: Float = dev.famio.luster.LusterView.entranceDuration,
+    /**
      * Shown over the view, in the middle, while a source is set and no badge
      * is on screen: while the first is struck, given [LusterState.Minting],
      * and if it fails, given [LusterState.Failed]. A badge struck later takes
@@ -97,6 +129,11 @@ fun LusterView(
         }
         stage.momentumEnabled = momentumEnabled
         stage.zoomEnabled = zoomEnabled
+        stage.restingPose = floatArrayOf(restingTilt, restingSpin)
+        stage.autoRotationEnabled = autoRotationEnabled
+        stage.autoRotationSpeed = autoRotationSpeed
+        stage.entranceDuration = entranceDuration
+        stage.entrance = entrance
         // The options before the document, so a first mint is struck with them.
         stage.options = options
         stage.appearance = appearance

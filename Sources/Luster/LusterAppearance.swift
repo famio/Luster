@@ -24,6 +24,26 @@ public struct LusterColor: Sendable, Hashable {
     var core: LusterCore.Rgba { .init(r: red, g: green, b: blue, a: 1) }
 }
 
+/// How a view brings a new badge on. Each that turns is named for the way
+/// the badge's face moves, as a drag that way would move it: `spinRight`
+/// turns as a positive `autoRotationSpeed` does, so with a negative one
+/// `spinLeft` carries on into the turning the way it goes.
+public enum LusterEntrance: String, Sendable, Hashable, CaseIterable {
+    /// Shown at its pose at once.
+    case none
+    /// Turns in about its own vertical axis, a turn and a quarter, its face
+    /// moving left, and slows into its pose.
+    case spinLeft
+    /// As `spinLeft`, its face moving right.
+    case spinRight
+    /// Shows its back first, then turns over onto its face about its
+    /// own horizontal axis, as a coin does, its face coming up from
+    /// below.
+    case flipUp
+    /// As `flipUp`, its face coming down from above.
+    case flipDown
+}
+
 /// The raw value is the lighting's name, for a command line or a setting.
 public enum LusterLighting: String, Sendable, Hashable, CaseIterable {
     /// A product photographer's studio: strip lights that sweep across the

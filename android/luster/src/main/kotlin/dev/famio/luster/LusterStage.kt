@@ -9,6 +9,7 @@ import android.view.Display
 import android.view.Surface
 import androidx.annotation.RestrictTo
 import dev.famio.luster.core.coast
+import dev.famio.luster.core.entrance as entranceLeft
 import dev.famio.luster.core.fieldOfView
 import dev.famio.luster.core.filamentCalibration
 import dev.famio.luster.core.handling
@@ -73,6 +74,10 @@ class LusterStage(private val context: Context) {
         // badge rests: the engine's, so a flick feels the same everywhere.
         private val handling = handling()
         val restingPose = floatArrayOf(handling.restingTilt, handling.restingSpin)
+        /** How fast a view turns the badge on its own unless told otherwise, radians a second. */
+        val autoRotationSpeed = handling.autoRotationSpeed
+        /** How long an entrance takes unless a view is told otherwise, seconds. */
+        val entranceDuration = handling.entranceDuration
         private val atRest = Look(1f, 0f, 0f)
         /**
          * What the studio's environment and camera are worth to this
@@ -132,6 +137,78 @@ class LusterStage(private val context: Context) {
 
     var momentumEnabled = true
 
+    /**
+     * Whether the badge keeps turning on its own while nothing holds it, the
+     * way it was last flicked. Never while the system has animations turned off.
+     */
+    var autoRotationEnabled = false
+        set(value) {
+            // Turned on again, it turns again after a touch.
+            if (value && !field) halted = false
+            field = value
+            if (value) wake()
+        }
+
+    /**
+     * A touch has stopped the badge turning on its own, until it is turned on
+     * again: whoever touched it wants to look.
+     */
+    private var halted = false
+
+    /**
+     * How fast the badge turns on its own, radians a second. A new one sets
+     * which way it turns by its sign, below zero the other way, until a flick.
+     */
+    var autoRotationSpeed = Companion.autoRotationSpeed
+        set(value) {
+            if (value != field) {
+                // A new speed starts it again after a touch.
+                halted = false
+                if (value != 0f) direction = if (value < 0f) -1f else 1f
+                wake()
+            }
+            field = value
+        }
+
+    /**
+     * How a new badge is brought on. A new one plays at once on the badge on
+     * screen; a touch ends it where it is. None plays while the system has
+     * animations turned off.
+     */
+    var entrance = LusterEntrance.NONE
+        set(value) {
+            val changed = value != field
+            field = value
+            if (changed && value != LusterEntrance.NONE && model != null) enter()
+        }
+
+    /** How long an entrance takes, seconds. */
+    var entranceDuration = Companion.entranceDuration
+
+    /** The entrance under way, and how far into it the badge is, seconds. */
+    private var entering: Pair<LusterEntrance, Float>? = null
+
+    /** Which way the badge turns on its own: the way it was last flicked. */
+    private var direction = 1f
+
+    /**
+     * The pose the badge opens on, tilt (about x) and spin (about y) in
+     * radians. A different one turns the badge to it, and stops it there; the
+     * same one again leaves it where it is. The tilt is kept within the limit
+     * a drag has.
+     */
+    var restingPose: FloatArray = Companion.restingPose.copyOf()
+        get() = field.copyOf()
+        set(value) {
+            require(value.size == 2) { "a pose is a tilt and a spin" }
+            if (value.contentEquals(field)) return
+            field = value.copyOf()
+            velocity = 0f
+            pose[0] = min(handling.tiltLimit, max(-handling.tiltLimit, value[0]))
+            pose[1] = value[1]
+            if (!released) turn()
+        }
+
     /** Whether a pinch brings the badge closer; turned off, it is put back. */
     var zoomEnabled = true
         set(value) {
@@ -168,7 +245,7 @@ class LusterStage(private val context: Context) {
     private var panorama: Job? = null
     private var minting: Job? = null
 
-    private var pose = restingPose.copyOf()
+    private var pose = Companion.restingPose.copyOf()
     private var velocity = 0f
     private var dragging = false
 
@@ -201,7 +278,12 @@ class LusterStage(private val context: Context) {
      * or to hear that the GPU has drawn the first badge.
      */
     val wantsFrames: Boolean
-        get() = !released && (velocity != 0f || arriving != null || (stale && swapChain != null))
+        get() = !released && (velocity != 0f || entering != null || turningOnItsOwn || arriving != null ||
+            (stale && swapChain != null))
+
+    /** Whether the badge turns on its own now: asked to, on screen, and with nothing holding it. */
+    private val turningOnItsOwn: Boolean
+        get() = autoRotationEnabled && !halted && autoRotationSpeed != 0f && model != null && !dragging && pinch == null && !reducedMotion()
 
     /** Waits until the stage [wantsFrames]. */
     suspend fun frameWanted() {
@@ -276,7 +358,18 @@ class LusterStage(private val context: Context) {
         if (released) return
         val dt = if (lastFrame == 0L) 0f else (frameTimeNanos - lastFrame) / 1_000_000_000f
         lastFrame = frameTimeNanos
-        if (!dragging && velocity != 0f) {
+        entering?.let { (kind, elapsed) ->
+            val now = elapsed + dt
+            entering = if (now < entranceDuration) kind to now else null
+            turn()
+        }
+        val speed = kotlin.math.abs(autoRotationSpeed)
+        if (turningOnItsOwn && kotlin.math.abs(velocity) <= speed) {
+            // A flick slower than the turn on its own gives way to it.
+            velocity = 0f
+            pose[1] += direction * speed * dt
+            turn()
+        } else if (!dragging && velocity != 0f) {
             val coast = coast(velocity, dt)
             pose[1] += coast.turn
             velocity = coast.velocity
@@ -317,7 +410,9 @@ class LusterStage(private val context: Context) {
 
     /** A finger is down: a turning badge stops under it. */
     fun dragStarted() {
+        settleEntrance()
         dragging = true
+        halted = true
         velocity = 0f
     }
 
@@ -338,8 +433,10 @@ class LusterStage(private val context: Context) {
         dragging = false
         if (velocity != null && momentumEnabled && !reducedMotion()) {
             this.velocity = velocity * handling.spinPerPoint
-            wake()
+            if (this.velocity != 0f) direction = if (this.velocity < 0f) -1f else 1f
         }
+        // Coasting, or turning on its own again.
+        wake()
     }
 
     // MARK: Bringing it closer
@@ -350,7 +447,9 @@ class LusterStage(private val context: Context) {
      */
     fun pinchStarted(x: Float, y: Float) {
         if (released || !zoomEnabled || model == null) return
+        settleEntrance()
         dragging = false
+        halted = true
         velocity = 0f
         val (atX, atY) = fraction(x, y)
         pinch = Triple(look.zoom, look.x + atX / look.zoom, look.y + atY / look.zoom)
@@ -368,6 +467,7 @@ class LusterStage(private val context: Context) {
 
     fun pinchEnded() {
         pinch = null
+        wake()
     }
 
     /** Back at its size, in the middle: a double tap. */
@@ -429,6 +529,7 @@ class LusterStage(private val context: Context) {
         arriving?.let { engine.destroyFence(it) }
         arriving = null
         if (parts == null || grit == null) {
+            entering = null
             showing = false
             redraw()
             return
@@ -439,7 +540,7 @@ class LusterStage(private val context: Context) {
         model = built
         badgeSize = parts.size
         frame()
-        turn()
+        enter()
         redraw()
         // Only the first badge waits for its frame: a later one takes the
         // place of one on screen, with no placeholder to take away.
@@ -572,29 +673,47 @@ class LusterStage(private val context: Context) {
 
     private fun turn() {
         val model = model ?: return
+        val (tilt, spin, flip) = shownPose()
         val transforms: TransformManager = engine.transformManager
         val instance = transforms.getInstance(model.root)
-        transforms.setTransform(instance, rotation(pose[0], pose[1]))
+        val rotation = rotation(tilt, spin, flip)
+        transforms.setTransform(instance, rotation)
         // The camera looks down -z, so how squarely the reverse faces it is
         // the z of the reverse's normal, -z turned by the pose.
-        model.face(-cos(pose[0]) * cos(pose[1]))
+        model.face(-rotation[10])
         redraw()
     }
 
     /**
-     * Rx(tilt) · Ry(spin), column-major, as Filament wants it: the Apple
-     * side's order, so tilt stays about the screen's x and a drag down tips
-     * the top toward the viewer even with the badge turned over.
+     * The pose on screen, tilt and spin, with as much of the entrance's spin
+     * as is left, and what is left of a flip, turned after them.
      */
-    private fun rotation(tilt: Float, spin: Float): FloatArray {
-        val (ct, st) = cos(tilt) to sin(tilt)
-        val (cs, ss) = cos(spin) to sin(spin)
-        return floatArrayOf(
-            cs, st * ss, -ct * ss, 0f,
-            0f, ct, st, 0f,
-            ss, -st * cs, ct * cs, 0f,
-            0f, 0f, 0f, 1f,
-        )
+    private fun shownPose(): Triple<Float, Float, Float> {
+        val (kind, elapsed) = entering ?: return Triple(pose[0], pose[1], 0f)
+        val left = entranceLeft(kind.core(), elapsed / max(entranceDuration, 0.001f))
+        return Triple(pose[0], pose[1] + left.spin, left.flip)
+    }
+
+    /** Starts the entrance on the badge on screen, unless it has none. */
+    private fun enter() {
+        entering = if (entrance == LusterEntrance.NONE || entranceDuration <= 0f || reducedMotion()) null
+        else entrance to 0f
+        turn()
+        wake()
+    }
+
+    /**
+     * A touch ends the entrance where it is. A spin is kept as it is; what is
+     * left of a flip, which no tilt and spin can hold, is put into the tilt,
+     * within the limit a drag has.
+     */
+    private fun settleEntrance() {
+        if (entering == null) return
+        val (tilt, spin, flip) = shownPose()
+        pose[0] = min(handling.tiltLimit, max(-handling.tiltLimit, tilt + flip))
+        pose[1] = spin
+        entering = null
+        turn()
     }
 
     // MARK: Stills
@@ -675,4 +794,25 @@ class LusterStage(private val context: Context) {
         materials.destroy()
         engine.destroy()
     }
+}
+
+/**
+ * Rx(tilt) · Ry(spin) · Rx(flip), column-major, as Filament wants it: the
+ * Apple side's order, so tilt stays about the screen's x and a drag down
+ * tips the top toward the viewer even with the badge turned over, and a
+ * flip turns the badge over about its own x however it is spun.
+ */
+internal fun rotation(tilt: Float, spin: Float, flip: Float = 0f): FloatArray {
+    val (ct, st) = cos(tilt) to sin(tilt)
+    val (cs, ss) = cos(spin) to sin(spin)
+    val (cf, sf) = cos(flip) to sin(flip)
+    // Rx(tilt) · Ry(spin)'s columns; the flip mixes the last two.
+    val y = floatArrayOf(0f, ct, st)
+    val z = floatArrayOf(ss, -st * cs, ct * cs)
+    return floatArrayOf(
+        cs, st * ss, -ct * ss, 0f,
+        cf * y[0] + sf * z[0], cf * y[1] + sf * z[1], cf * y[2] + sf * z[2], 0f,
+        -sf * y[0] + cf * z[0], -sf * y[1] + cf * z[1], -sf * y[2] + cf * z[2], 0f,
+        0f, 0f, 0f, 1f,
+    )
 }
