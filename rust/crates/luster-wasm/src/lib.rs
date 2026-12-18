@@ -635,9 +635,9 @@ pub struct Coast {
 }
 
 /// How far from its pose an entrance (`"spin-left"`, `"spin-right"`,
-/// `"flip-up"` or `"flip-down"`; anything else is none) has the badge at `progress`, from 0 as it begins to 1 as it
-/// ends, radians: a flip about the badge's own x, turned last, and a spin to add
-/// to the pose's.
+/// `"flip-up"` or `"flip-down"`; anything else is none) has the badge at
+/// `progress`, from 0 as it begins to 1 as it ends, radians: a flip about the
+/// badge's own x, turned last, and a spin to add to the pose's.
 #[wasm_bindgen]
 pub fn entrance(kind: &str, progress: f32) -> Vec<f32> {
     let kind = match kind {

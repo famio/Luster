@@ -27,6 +27,8 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import android.view.ViewConfiguration
@@ -97,8 +99,9 @@ fun LusterView(
     autoRotationSpeed: Float = dev.famio.luster.LusterView.autoRotationSpeed,
     /**
      * How a new badge is brought on. A new one plays at once on the badge on
-     * screen; a touch ends it where it is. None plays while the system has
-     * animations off.
+     * screen, and waits while the view is off the screen. A touch ends a spin
+     * where it is, and a flip runs on to its end. None plays while the system
+     * has animations off.
      */
     entrance: LusterEntrance = LusterEntrance.NONE,
     /** How long an entrance takes, seconds. */
@@ -148,7 +151,8 @@ fun LusterView(
         }
     }
 
-    Box(modifier) {
+    // An entrance moves on only while some of the view is on the screen.
+    Box(modifier.onGloballyPositioned { stage.onScreen = !it.boundsInWindow().isEmpty }) {
         AndroidEmbeddedExternalSurface(
             modifier = Modifier.fillMaxSize().pointerInput(stage) {
                 turn(stage, ViewConfiguration.get(context).scaledDoubleTapSlop.toFloat())

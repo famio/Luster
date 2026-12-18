@@ -144,8 +144,9 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
 
     /**
      * How a new badge is brought on: at its pose at once unless given. A new
-     * one plays at once on the badge on screen; a touch ends it where it is.
-     * None plays while the system has animations turned off.
+     * one plays at once on the badge on screen, and waits while the view is
+     * off the screen. A touch ends a spin where it is, and a flip runs on to
+     * its end. None plays while the system has animations turned off.
      */
     var entrance: LusterEntrance
         get() = stage.entrance
@@ -350,12 +351,16 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
     /** Apple measures a drag in points; this turns Android's pixels into them. */
     private fun pointScale() = 160f / resources.displayMetrics.densityDpi
 
+    /** The part of the view on the screen, found every frame. */
+    private val visible = android.graphics.Rect()
+
     /** Whether a frame callback is posted. Frames are asked for only while the stage wants them. */
     private var scheduled = false
 
     private val frames = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             scheduled = false
+            stage.onScreen = getGlobalVisibleRect(visible)
             stage.frame(frameTimeNanos, draw = uiHelper.isReadyToRender)
             if (stage.wantsFrames) schedule()
         }

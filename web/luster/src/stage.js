@@ -251,6 +251,7 @@ class Studio {
       restingTilt: handling.restingTilt,
       restingSpin: handling.restingSpin,
       autoRotationSpeed: handling.autoRotationSpeed,
+      entranceDuration: handling.entranceDuration,
     };
     handling.free();
     this.lights = here.studioLights().map((l) => {
