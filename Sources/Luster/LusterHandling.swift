@@ -7,6 +7,8 @@ package struct LusterHandling: Sendable {
     package let spinPerPoint: Float
     package let tiltPerPoint: Float
     package let tiltLimit: Float
+    /// How fast a view turns the badge on its own, radians per second.
+    package let autoRotationSpeed: Float
     /// The closest a pinch brings the badge, times its size at rest.
     package let closest: Float
 
@@ -14,7 +16,8 @@ package struct LusterHandling: Sendable {
         let h = LusterCore.handling()
         return LusterHandling(
             spinPerPoint: h.spinPerPoint, tiltPerPoint: h.tiltPerPoint,
-            tiltLimit: h.tiltLimit, closest: h.closest)
+            tiltLimit: h.tiltLimit, autoRotationSpeed: h.autoRotationSpeed,
+            closest: h.closest)
     }()
 
     /// Brings the badge `zoom` times closer with `point` of its frame seen at
@@ -22,6 +25,22 @@ package struct LusterHandling: Sendable {
     package static func look(_ zoom: Float, point: SIMD2<Float>, at: SIMD2<Float>) -> LusterLook {
         let l = LusterCore.look(zoom: zoom, pointX: point.x, pointY: point.y, atX: at.x, atY: at.y)
         return LusterLook(zoom: l.zoom, x: l.x, y: l.y)
+    }
+
+    /// How far from its pose `entrance` has the badge at `progress`, from 0
+    /// as it begins to 1 as it ends: a flip about the badge's own x, turned
+    /// after the pose, and a spin to add to the pose's.
+    package static func entrance(_ entrance: LusterEntrance, progress: Float) -> SIMD2<Float> {
+        let kind: LusterCore.Entrance =
+            switch entrance {
+            case .none: .none
+            case .spinLeft: .spinLeft
+            case .spinRight: .spinRight
+            case .flipUp: .flipUp
+            case .flipDown: .flipDown
+            }
+        let turn = LusterCore.entrance(kind: kind, progress: progress)
+        return SIMD2(turn.flip, turn.spin)
     }
 
     /// Carries a flick's spin (radians per second) over `dt` seconds: how far

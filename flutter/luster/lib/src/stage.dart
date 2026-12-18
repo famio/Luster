@@ -204,7 +204,7 @@ class BadgeStage {
     }
     scene.add(node);
     _pivot = node;
-    pose(_tilt, _spin);
+    pose(_tilt, _spin, _flip);
   }
 
   /// A sheet with the mip chain the engine made for it: the chain
@@ -325,17 +325,21 @@ class BadgeStage {
 
   // MARK: Posing it
 
-  double _tilt = handling.restingTilt, _spin = handling.restingSpin;
+  double _tilt = handling.restingTilt, _spin = handling.restingSpin, _flip = 0;
 
-  /// Turns the badge to [tilt] (about x) and [spin] (about y), radians. The
-  /// engine's meshes arrive mirrored into flutter_scene's left-handed space
-  /// (z negated), which reverses the sense of turns about x and y.
-  void pose(double tilt, double spin) {
+  /// Turns the badge to [tilt] (about x) and [spin] (about y), radians, then
+  /// by [flip] about its own x: what is left of a flip entrance, so the badge
+  /// turns over about its own axis however it is spun. The engine's meshes
+  /// arrive mirrored into flutter_scene's left-handed space (z negated),
+  /// which reverses the sense of turns about x and y.
+  void pose(double tilt, double spin, [double flip = 0]) {
     _tilt = tilt;
     _spin = spin;
+    _flip = flip;
     _pivot?.rotation =
         vm.Quaternion.axisAngle(vm.Vector3(1, 0, 0), -tilt) *
-        vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), -spin);
+        vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), -spin) *
+        vm.Quaternion.axisAngle(vm.Vector3(1, 0, 0), -flip);
   }
 
   /// The studio's camera, wide enough to hold the badge in a view [aspect]

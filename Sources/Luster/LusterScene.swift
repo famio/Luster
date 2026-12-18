@@ -60,14 +60,30 @@ public final class LusterScene {
 
     /// Slightly off-axis, so the edge shows depth: the pose a still is taken
     /// at, and the one a view opens on.
-    public static let restingPose: SIMD2<Float> = {
+    nonisolated public static let restingPose: SIMD2<Float> = {
         let handling = LusterCore.handling()
         return SIMD2(handling.restingTilt, handling.restingSpin)
     }()
 
+    /// How long a view's entrance takes unless it is told otherwise, seconds:
+    /// `LusterView.entranceDuration`.
+    nonisolated package static let entranceDuration = TimeInterval(
+        LusterCore.handling().entranceDuration)
+
+    /// How fast a view turns the badge on its own unless told otherwise,
+    /// radians a second: `LusterView.autoRotationSpeed`.
+    nonisolated package static let autoRotationSpeed = LusterCore.handling().autoRotationSpeed
+
     /// Tilt (about x) and spin (about y), radians.
     public var pose = LusterScene.restingPose {
-        didSet { pivot.orientation = Self.orientation(pose) }
+        didSet { pivot.orientation = Self.orientation(pose, flip: flip) }
+    }
+
+    /// A turn about the badge's own x, radians, made after the pose: what is
+    /// left of a flip entrance, so the badge turns over about its own axis
+    /// however it is spun.
+    package var flip: Float = 0 {
+        didSet { pivot.orientation = Self.orientation(pose, flip: flip) }
     }
 
     /// Width over height of the view showing the scene. The field of view is
@@ -196,7 +212,7 @@ public final class LusterScene {
         }
         model.components.set(ImageBasedLightReceiverComponent(imageBasedLight: imageBasedLight))
 
-        pivot.orientation = Self.orientation(pose)
+        pivot.orientation = Self.orientation(pose, flip: flip)
         relight()
     }
 
@@ -337,8 +353,9 @@ public final class LusterScene {
 
     /// Tilt about x, then spin about the badge's own vertical axis: the order
     /// the light rig is written in.
-    static func orientation(_ angles: SIMD2<Float>) -> simd_quatf {
+    static func orientation(_ angles: SIMD2<Float>, flip: Float = 0) -> simd_quatf {
         simd_quatf(angle: angles.x, axis: [1, 0, 0]) * simd_quatf(angle: angles.y, axis: [0, 1, 0])
+            * simd_quatf(angle: flip, axis: [1, 0, 0])
     }
 
     /// Unpacks the engine's interleaved vertices. Runs off the main actor.

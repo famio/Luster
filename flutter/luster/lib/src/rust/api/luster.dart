@@ -82,6 +82,11 @@ Look look({
   atY: atY,
 );
 
+/// How far from its pose the entrance `kind` has the badge at `progress`,
+/// from 0 as it begins to 1 as it ends.
+Turn entrance({required Entrance kind, required double progress}) =>
+    RustLib.instance.api.crateApiLusterEntrance(kind: kind, progress: progress);
+
 /// Carries a flick's spin (radians per second) over `dt` seconds.
 Coast coast({required double velocity, required double dt}) =>
     RustLib.instance.api.crateApiLusterCoast(velocity: velocity, dt: dt);
@@ -146,6 +151,9 @@ class Coast {
           velocity == other.velocity;
 }
 
+/// See `LusterEntrance` in Dart.
+enum Entrance { none, spinLeft, spinRight, flipUp, flipDown }
+
 /// How one of the badge's materials is finished under a lighting.
 class Finish {
   final double metallic;
@@ -195,6 +203,12 @@ class Handling {
   final double restingTilt;
   final double restingSpin;
 
+  /// How fast a view turns the badge on its own, radians per second.
+  final double autoRotationSpeed;
+
+  /// How long an entrance takes, seconds.
+  final double entranceDuration;
+
   /// The closest a pinch brings the badge, times its size at rest.
   final double closest;
 
@@ -204,6 +218,8 @@ class Handling {
     required this.tiltLimit,
     required this.restingTilt,
     required this.restingSpin,
+    required this.autoRotationSpeed,
+    required this.entranceDuration,
     required this.closest,
   });
 
@@ -214,6 +230,8 @@ class Handling {
       tiltLimit.hashCode ^
       restingTilt.hashCode ^
       restingSpin.hashCode ^
+      autoRotationSpeed.hashCode ^
+      entranceDuration.hashCode ^
       closest.hashCode;
 
   @override
@@ -226,6 +244,8 @@ class Handling {
           tiltLimit == other.tiltLimit &&
           restingTilt == other.restingTilt &&
           restingSpin == other.restingSpin &&
+          autoRotationSpeed == other.autoRotationSpeed &&
+          entranceDuration == other.entranceDuration &&
           closest == other.closest;
 }
 
@@ -605,4 +625,24 @@ class Texture {
           width == other.width &&
           height == other.height &&
           rgba == other.rgba;
+}
+
+/// How far an entrance has the badge from its pose, radians: a flip about its
+/// own x, turned last, and a spin to add to the pose's.
+class Turn {
+  final double flip;
+  final double spin;
+
+  const Turn({required this.flip, required this.spin});
+
+  @override
+  int get hashCode => flip.hashCode ^ spin.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Turn &&
+          runtimeType == other.runtimeType &&
+          flip == other.flip &&
+          spin == other.spin;
 }

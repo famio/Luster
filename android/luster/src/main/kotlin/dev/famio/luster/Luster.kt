@@ -1,5 +1,6 @@
 package dev.famio.luster
 
+import dev.famio.luster.core.Entrance
 import dev.famio.luster.core.Lighting
 import dev.famio.luster.core.MintOptions
 import dev.famio.luster.core.MintRequest
@@ -46,6 +47,43 @@ data class LusterOptions(
      */
     val withoutHiddenFaces: Boolean = false,
 )
+
+/**
+ * How a view brings a new badge on. Each that turns is named for the way the
+ * badge's face moves, as a drag that way would move it: [SPIN_RIGHT] turns as
+ * a positive `autoRotationSpeed` does, so with a negative one [SPIN_LEFT]
+ * carries on into the turning the way it goes.
+ */
+enum class LusterEntrance {
+    /** Shown at its pose at once. */
+    NONE,
+
+    /**
+     * Turns in about its own vertical axis, a turn and a quarter, its face
+     * moving left, and slows into its pose.
+     */
+    SPIN_LEFT,
+
+    /** As [SPIN_LEFT], its face moving right. */
+    SPIN_RIGHT,
+
+    /**
+     * Shows its back first, then turns over onto its face about its own
+     * horizontal axis, as a coin does, its face coming up from below.
+     */
+    FLIP_UP,
+
+    /** As [FLIP_UP], its face coming down from above. */
+    FLIP_DOWN,
+}
+
+internal fun LusterEntrance.core() = when (this) {
+    LusterEntrance.NONE -> Entrance.NONE
+    LusterEntrance.SPIN_LEFT -> Entrance.SPIN_LEFT
+    LusterEntrance.SPIN_RIGHT -> Entrance.SPIN_RIGHT
+    LusterEntrance.FLIP_UP -> Entrance.FLIP_UP
+    LusterEntrance.FLIP_DOWN -> Entrance.FLIP_DOWN
+}
 
 enum class LusterLighting {
     /**

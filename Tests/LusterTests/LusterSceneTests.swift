@@ -103,3 +103,22 @@ private func fixture(_ name: String) -> URL {
     URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent("fixtures/svg/\(name)")
 }
+
+/// A flip turns the badge over about its own horizontal axis, wherever the
+/// pose has turned it: the axis stays put, and with no spin a flip is a tilt.
+@MainActor
+@Test func aFlipTurnsTheBadgeAboutItsOwnHorizontalAxis() {
+    let pose = SIMD2<Float>(0.12, 1.3)
+    let axis = LusterScene.orientation(pose).act([1, 0, 0])
+    for flip: Float in [0.4, 1.6, 3.1] {
+        let turned = LusterScene.orientation(pose, flip: flip)
+        #expect(simd_distance(turned.act([1, 0, 0]), axis) < 1e-5)
+        #expect(
+            simd_distance(turned.act([0, 0, 1]), LusterScene.orientation(pose).act([0, 0, 1])) > 0.1
+        )
+        let unspun = LusterScene.orientation(SIMD2(0.12, 0), flip: flip).act([0, 0, 1])
+        #expect(
+            simd_distance(unspun, LusterScene.orientation(SIMD2(0.12 + flip, 0)).act([0, 0, 1]))
+                < 1e-5)
+    }
+}

@@ -688,6 +688,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_luster_ffi_checksum_func_default_gold(
     ): Int
+    external fun uniffi_luster_ffi_checksum_func_entrance(
+    ): Int
     external fun uniffi_luster_ffi_checksum_func_field_of_view(
     ): Int
     external fun uniffi_luster_ffi_checksum_func_filament_back_roughness(
@@ -787,6 +789,8 @@ internal object UniffiLib {
     external fun uniffi_luster_ffi_fn_func_copper(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_luster_ffi_fn_func_default_gold(uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_luster_ffi_fn_func_entrance(`kind`: RustBuffer.ByValue,`progress`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_luster_ffi_fn_func_field_of_view(`width`: Float,`height`: Float,`aspect`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): Float
@@ -950,6 +954,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_luster_ffi_checksum_func_default_gold() and 0xFFFF) != 29203) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_luster_ffi_checksum_func_entrance() and 0xFFFF) != 37428) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_luster_ffi_checksum_func_field_of_view() and 0xFFFF) != 17032) {
@@ -2288,6 +2295,16 @@ internal data class Handling (
     var `restingSpin`: kotlin.Float
     , 
     /**
+     * How fast a view turns the badge on its own, radians per second.
+     */
+    var `autoRotationSpeed`: kotlin.Float
+    , 
+    /**
+     * How long an entrance takes, seconds.
+     */
+    var `entranceDuration`: kotlin.Float
+    , 
+    /**
      * The closest a pinch brings the badge, times its size at rest.
      */
     var `closest`: kotlin.Float
@@ -2313,6 +2330,8 @@ internal object FfiConverterTypeHandling: FfiConverterRustBuffer<Handling> {
             FfiConverterFloat.read(buf),
             FfiConverterFloat.read(buf),
             FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
         )
     }
 
@@ -2322,6 +2341,8 @@ internal object FfiConverterTypeHandling: FfiConverterRustBuffer<Handling> {
             FfiConverterFloat.allocationSize(value.`tiltLimit`) +
             FfiConverterFloat.allocationSize(value.`restingTilt`) +
             FfiConverterFloat.allocationSize(value.`restingSpin`) +
+            FfiConverterFloat.allocationSize(value.`autoRotationSpeed`) +
+            FfiConverterFloat.allocationSize(value.`entranceDuration`) +
             FfiConverterFloat.allocationSize(value.`closest`)
     )
 
@@ -2331,6 +2352,8 @@ internal object FfiConverterTypeHandling: FfiConverterRustBuffer<Handling> {
             FfiConverterFloat.write(value.`tiltLimit`, buf)
             FfiConverterFloat.write(value.`restingTilt`, buf)
             FfiConverterFloat.write(value.`restingSpin`, buf)
+            FfiConverterFloat.write(value.`autoRotationSpeed`, buf)
+            FfiConverterFloat.write(value.`entranceDuration`, buf)
             FfiConverterFloat.write(value.`closest`, buf)
     }
 }
@@ -2779,6 +2802,48 @@ internal object FfiConverterTypeTexture: FfiConverterRustBuffer<Texture> {
 
 
 /**
+ * How far an entrance has the badge from its pose, radians: a flip about its
+ * own x, turned last, and a spin to add to the pose's.
+ */
+internal data class Turn (
+    var `flip`: kotlin.Float
+    , 
+    var `spin`: kotlin.Float
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+internal object FfiConverterTypeTurn: FfiConverterRustBuffer<Turn> {
+    override fun read(buf: ByteBuffer): Turn {
+        return Turn(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Turn) = (
+            FfiConverterFloat.allocationSize(value.`flip`) +
+            FfiConverterFloat.allocationSize(value.`spin`)
+    )
+
+    override fun write(value: Turn, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`flip`, buf)
+            FfiConverterFloat.write(value.`spin`, buf)
+    }
+}
+
+
+
+/**
  * Where each attribute sits in a vertex, in bytes.
  */
 internal data class VertexLayout (
@@ -2831,6 +2896,46 @@ internal object FfiConverterTypeVertexLayout: FfiConverterRustBuffer<VertexLayou
             FfiConverterUInt.write(value.`tangent`, buf)
     }
 }
+
+
+
+/**
+ * How a view brings a new badge on.
+ */
+
+internal enum class Entrance {
+    
+    NONE,
+    SPIN_LEFT,
+    SPIN_RIGHT,
+    FLIP_UP,
+    FLIP_DOWN;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+internal object FfiConverterTypeEntrance: FfiConverterRustBuffer<Entrance> {
+    override fun read(buf: ByteBuffer) = try {
+        Entrance.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: Entrance) = 4UL
+
+    override fun write(value: Entrance, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -3268,6 +3373,22 @@ internal object FfiConverterSequenceTypeTexture: FfiConverterRustBuffer<List<Tex
     UniffiLib.uniffi_luster_ffi_fn_func_default_gold(
     
         _status)
+}
+    )
+    }
+    
+
+        /**
+         * How far from its pose the entrance `kind` has the badge at `progress`,
+         * from 0 as it begins to 1 as it ends.
+         */ internal fun `entrance`(`kind`: Entrance, `progress`: kotlin.Float): Turn {
+            return FfiConverterTypeTurn.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_luster_ffi_fn_func_entrance(
+    
+        
+        FfiConverterTypeEntrance.lower(`kind`),
+        FfiConverterFloat.lower(`progress`),_status)
 }
     )
     }

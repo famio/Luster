@@ -444,6 +444,10 @@ pub struct Handling {
     /// Where the badge sits before it is touched, radians.
     pub resting_tilt: f32,
     pub resting_spin: f32,
+    /// How fast a view turns the badge on its own, radians per second.
+    pub auto_rotation_speed: f32,
+    /// How long an entrance takes, seconds.
+    pub entrance_duration: f32,
     /// The closest a pinch brings the badge, times its size at rest.
     pub closest: f32,
 }
@@ -457,6 +461,8 @@ pub fn handling() -> Handling {
         tilt_limit: h.tilt_limit,
         resting_tilt: style::RESTING_POSE[0],
         resting_spin: style::RESTING_POSE[1],
+        auto_rotation_speed: style::AUTO_ROTATION_SPEED,
+        entrance_duration: style::ENTRANCE_DURATION,
         closest: h.closest,
     }
 }
@@ -483,6 +489,37 @@ pub fn look(zoom: f32, point_x: f32, point_y: f32, at_x: f32, at_y: f32) -> Look
 pub struct Coast {
     pub turn: f32,
     pub velocity: f32,
+}
+
+/// See `LusterEntrance` in Dart.
+pub enum Entrance {
+    None,
+    SpinLeft,
+    SpinRight,
+    FlipUp,
+    FlipDown,
+}
+
+/// How far an entrance has the badge from its pose, radians: a flip about its
+/// own x, turned last, and a spin to add to the pose's.
+pub struct Turn {
+    pub flip: f32,
+    pub spin: f32,
+}
+
+/// How far from its pose the entrance `kind` has the badge at `progress`,
+/// from 0 as it begins to 1 as it ends.
+#[frb(sync)]
+pub fn entrance(kind: Entrance, progress: f32) -> Turn {
+    let kind = match kind {
+        Entrance::None => style::Entrance::None,
+        Entrance::SpinLeft => style::Entrance::SpinLeft,
+        Entrance::SpinRight => style::Entrance::SpinRight,
+        Entrance::FlipUp => style::Entrance::FlipUp,
+        Entrance::FlipDown => style::Entrance::FlipDown,
+    };
+    let [flip, spin] = style::entrance(kind, progress);
+    Turn { flip, spin }
 }
 
 /// Carries a flick's spin (radians per second) over `dt` seconds.

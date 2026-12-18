@@ -96,8 +96,25 @@ LusterView(source: LusterSource.url(Uri.parse('https://example.com/badge.svg')))
 Drag to turn the badge; a flick keeps it turning, unless the system asks for reduced
 motion or `momentumEnabled` is false. Pinch to bring it up to five times closer and
 slide two fingers to look about it; a double tap puts it back, and `zoomEnabled` set to
-false leaves it at its size. Minting runs off the UI thread, and the previous
-badge stays on screen while a new one is struck.
+false leaves it at its size. The badge opens slightly off-axis; `restingTilt` and
+`restingSpin` give it another pose, in radians (`resting-tilt` and `resting-spin` on
+the web), and `autoRotationEnabled` (`auto-rotate`
+on the web) keeps it turning on its own at `autoRotationSpeed` radians a second
+(`auto-rotate-speed`; above zero counterclockwise seen from above, below zero the other
+way) until it is touched, unless the system asks for reduced motion. `entrance`
+brings each new badge on turning in (`.spinLeft` or `.spinRight`) or turning over from
+its back (`.flipUp` or `.flipDown`), in `entranceDuration`, a second unless given (the defaults are on `LusterView`, as
+`LusterView.restingTilt` and so on); each
+is named for the way the face moves, as a drag that way would move it, so with a negative
+`autoRotationSpeed`, `.spinLeft` carries on into the turning (`entrance="spin-left"` and
+so on on the web). Minting
+runs off the UI thread, and the previous badge stays on screen while a new one is
+struck.
+
+To show another badge, give the same view a new `source` rather than making the view
+anew (with `.id`, say). On iOS, a SwiftUI `LusterView` taken off the screen slows the
+whole app for about a second while RealityKit lets it go; a badge view made in that time
+starts its entrance once its frames come at their pace.
 
 The view draws nothing behind the badge, so the background is yours: a colour, a
 gradient, a photo, or nothing.
@@ -361,7 +378,8 @@ See [the package's README](flutter/luster/README.md) for the setup.
 
 The engine runs in module workers and `<luster-view>` draws with three.js, which the
 page provides. Its settings are attributes: `src`, `metal`, `lighting`, `metal-lines`,
-`without-hidden-faces`, and `momentum` and `zoomable`, which are on unless set to
+`without-hidden-faces`, `resting-tilt` and `resting-spin` (radians), `auto-rotate`,
+which is off unless there, `auto-rotate-speed` (radians a second), and `momentum` and `zoomable`, which are on unless set to
 `"false"`. See [the package's README](web/luster/README.md) for bundlers, CDNs and the
 rest.
 
@@ -369,8 +387,8 @@ rest.
 
 | | |
 | --- | --- |
-| `Examples/LusterDemo` | The iOS demo: open an SVG, pick the lines, the metal and the light, save a GLB. Tabs switch between the SwiftUI and the UIKit view. `xcodegen generate` first |
-| `android/sample` | The Android demo, the same app in Compose and with Views. `cd android && ./gradlew :sample:installDebug` |
+| `Examples/LusterDemo` | The iOS demos: open an SVG, pick the lines, the metal, the light, how it turns on its own, the pose it opens on and how it comes on, save a GLB. Two apps, the same demo in each framework: `LusterDemo-SwiftUI` (`LusterView`) and `LusterDemo-UIKit` (`LusterUIView`). `xcodegen generate` first |
+| `android/sample` | The Android demos, the same two ways: Luster Compose and Luster View, the second with Views alone. `cd android && ./gradlew :sample:installComposeDebug` or `:sample:installViewsDebug` |
 | `flutter/luster/example` | The Flutter demo. `cd flutter/luster/example && fvm flutter run`, after `Scripts/build-flutter-xcframework.sh` for iOS and macOS |
 | `Apps/LusterMac` | A macOS app: drop an SVG, pick the metal, the lighting and the lines, export a GLB. A notarized build is on each [release](https://github.com/famio/Luster/releases); `Apps/LusterMac/make-app.sh` builds one |
 | `Apps/LusterWeb` | The same app as a page, at [luster.famio.dev](https://luster.famio.dev): the badge is made in the browser, and the SVG never leaves it |

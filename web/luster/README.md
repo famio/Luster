@@ -70,7 +70,17 @@ system asks for reduced motion or `momentum` is false. Pinch, on a trackpad or w
 two fingers, to bring it up to five times closer, and slide two fingers to look about
 it; a double click or tap puts it back, and `zoomable` set to false leaves it at its
 size. Both are on unless their attribute says otherwise: `momentum="false"`,
-`zoomable="false"`, as `draggable="false"` does. `metal` is `gold`, `silver`, `copper`
+`zoomable="false"`, as `draggable="false"` does. The badge opens slightly off-axis:
+`resting-tilt` (about x) and `resting-spin` (about y), in radians, give it another pose,
+and a new one turns it there. `auto-rotate` keeps it turning on its own while it is on
+screen, until it is touched, and again once the attribute is set again; never while the system asks for
+reduced motion, and off unless the attribute is there. `auto-rotate-speed` sets how
+fast, in radians a second (0.5, about once in twelve seconds, unless given): above zero
+counterclockwise seen from above, the face moving right, and below zero the other way.
+`entrance` brings each new badge on: `spin-left` or `spin-right` turns it in about its
+own vertical axis, `flip-up` or `flip-down` turns it over from its back as a coin does,
+each named for the way the face moves (with a negative `auto-rotate-speed`, `spin-left`
+carries on into the turning), and `entrance-duration` is how long that takes, in seconds (a second unless given). `metal` is `gold`, `silver`, `copper`
 or a `#rrggbb` colour, and `lighting` is `showcase` or `off`; `metal-lines` and
 `without-hidden-faces` are the mint's options, and the `source` property takes SVG
 text or bytes in place of `src`.

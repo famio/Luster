@@ -3,7 +3,8 @@ import RealityKit
 import SwiftUI
 
 /// A badge minted from an SVG, lit in the studio. Drag to turn it; it keeps
-/// spinning briefly with momentum. Pinch to bring it closer and slide two
+/// spinning briefly with momentum, and, with `autoRotationEnabled`, goes on
+/// turning on its own. Pinch to bring it closer and slide two
 /// fingers to look about it; a double tap puts it back.
 ///
 /// Minting runs off the main actor; while it runs the previous badge stays on
@@ -20,6 +21,18 @@ import SwiftUI
 /// }
 /// ```
 public struct LusterView: View {
+    /// The tilt the badge rests at unless told otherwise, radians: slightly
+    /// leaned back, so the edge shows depth.
+    nonisolated public static let restingTilt = LusterScene.restingPose.x
+    /// The spin the badge rests at unless told otherwise, radians: slightly
+    /// turned, so the edge shows depth.
+    nonisolated public static let restingSpin = LusterScene.restingPose.y
+    /// How fast the badge turns on its own unless told otherwise, radians a
+    /// second: about once in twelve seconds.
+    nonisolated public static let autoRotationSpeed = LusterScene.autoRotationSpeed
+    /// How long an entrance takes unless told otherwise, seconds.
+    nonisolated public static let entranceDuration = LusterScene.entranceDuration
+
     public var source: LusterSource?
     public var options: LusterOptions
     public var appearance: LusterAppearance
@@ -29,6 +42,28 @@ public struct LusterView: View {
     /// Whether a pinch brings the badge closer. Turned off, the badge is put
     /// back at its size.
     public var zoomEnabled: Bool
+    /// How far the badge leans back about the horizontal axis at rest,
+    /// radians: `LusterView.restingTilt` unless given. A new one turns the
+    /// badge to it. It is kept within the limit a drag has.
+    public var restingTilt: Float
+    /// How far the badge is turned about the vertical axis at rest, radians:
+    /// `LusterView.restingSpin` unless given. A new one turns the badge to it.
+    public var restingSpin: Float
+    /// Whether the badge keeps turning on its own. A touch stops it until this
+    /// is turned on again. It never turns while the system asks for reduced
+    /// motion, whatever this says.
+    public var autoRotationEnabled: Bool
+    /// How fast the badge turns on its own, radians a second: about once in
+    /// twelve seconds unless given. Above zero it turns counterclockwise seen
+    /// from above, its face moving right, as a drag to the right turns it;
+    /// below zero the other way. A flick turns it the way it was flicked.
+    public var autoRotationSpeed: Float
+    /// How a new badge is brought on: at its pose at once, unless given. A
+    /// new one plays at once on the badge on screen; a touch ends it where it
+    /// is. None plays while the system asks for reduced motion.
+    public var entrance: LusterEntrance
+    /// How long an entrance takes, seconds.
+    public var entranceDuration: TimeInterval
     public var onStateChange: (@MainActor (LusterState) -> Void)?
     /// Erased, so that the view's type is the same with a placeholder or
     /// without, whatever the placeholder is.
@@ -49,6 +84,12 @@ public struct LusterView: View {
         appearance: LusterAppearance = .init(),
         momentumEnabled: Bool = true,
         zoomEnabled: Bool = true,
+        restingTilt: Float = LusterView.restingTilt,
+        restingSpin: Float = LusterView.restingSpin,
+        autoRotationEnabled: Bool = false,
+        autoRotationSpeed: Float = LusterView.autoRotationSpeed,
+        entrance: LusterEntrance = .none,
+        entranceDuration: TimeInterval = LusterView.entranceDuration,
         onStateChange: (@MainActor (LusterState) -> Void)? = nil
     ) {
         self.source = source
@@ -56,6 +97,12 @@ public struct LusterView: View {
         self.appearance = appearance
         self.momentumEnabled = momentumEnabled
         self.zoomEnabled = zoomEnabled
+        self.restingTilt = restingTilt
+        self.restingSpin = restingSpin
+        self.autoRotationEnabled = autoRotationEnabled
+        self.autoRotationSpeed = autoRotationSpeed
+        self.entrance = entrance
+        self.entranceDuration = entranceDuration
         self.onStateChange = onStateChange
         placeholder = nil
     }
@@ -69,6 +116,12 @@ public struct LusterView: View {
         appearance: LusterAppearance = .init(),
         momentumEnabled: Bool = true,
         zoomEnabled: Bool = true,
+        restingTilt: Float = LusterView.restingTilt,
+        restingSpin: Float = LusterView.restingSpin,
+        autoRotationEnabled: Bool = false,
+        autoRotationSpeed: Float = LusterView.autoRotationSpeed,
+        entrance: LusterEntrance = .none,
+        entranceDuration: TimeInterval = LusterView.entranceDuration,
         onStateChange: (@MainActor (LusterState) -> Void)? = nil,
         @ViewBuilder placeholder: @escaping (LusterState) -> Placeholder
     ) {
@@ -77,6 +130,12 @@ public struct LusterView: View {
         self.appearance = appearance
         self.momentumEnabled = momentumEnabled
         self.zoomEnabled = zoomEnabled
+        self.restingTilt = restingTilt
+        self.restingSpin = restingSpin
+        self.autoRotationEnabled = autoRotationEnabled
+        self.autoRotationSpeed = autoRotationSpeed
+        self.entrance = entrance
+        self.entranceDuration = entranceDuration
         self.onStateChange = onStateChange
         self.placeholder = { AnyView(placeholder($0)) }
     }
@@ -123,6 +182,21 @@ public struct LusterView: View {
         }
         .onChange(of: zoomEnabled, initial: true) { _, zoom in
             stage.zoomEnabled = zoom
+        }
+        .onChange(of: SIMD2(restingTilt, restingSpin), initial: true) { _, pose in
+            stage.rest(at: pose)
+        }
+        .onChange(of: !reduceMotion && autoRotationEnabled, initial: true) { _, auto in
+            stage.autoRotationEnabled = auto
+        }
+        .onChange(of: autoRotationSpeed, initial: true) { _, speed in
+            stage.autoRotationSpeed = speed
+        }
+        .onChange(of: entranceDuration, initial: true) { _, duration in
+            stage.entranceDuration = duration
+        }
+        .onChange(of: reduceMotion ? LusterEntrance.none : entrance, initial: true) { _, entrance in
+            stage.entrance = entrance
         }
         .onChange(of: stage.change) {
             onStateChange?(stage.state)

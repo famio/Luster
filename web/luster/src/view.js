@@ -40,6 +40,9 @@ const TEMPLATE = `
 <div class="placeholder" part="placeholder"><slot></slot></div>
 `;
 
+/** The entrances a view knows; any other is none. */
+const ENTRANCES = ['spin-left', 'spin-right', 'flip-up', 'flip-down'];
+
 /** The slowest a frame may take while the badge turns before it is drawn
  *  coarser: 45 frames a second. */
 const SLOW_FRAME = 1 / 45;
@@ -83,7 +86,20 @@ const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'
  * source.
  */
 export class LusterView extends HTMLElement {
-  static observedAttributes = ['src', 'metal', 'lighting', 'metal-lines', 'without-hidden-faces', 'zoomable'];
+  static observedAttributes = [
+    'src',
+    'metal',
+    'lighting',
+    'metal-lines',
+    'without-hidden-faces',
+    'zoomable',
+    'resting-tilt',
+    'resting-spin',
+    'auto-rotate',
+    'auto-rotate-speed',
+    'entrance',
+    'entrance-duration',
+  ];
 
   #canvas;
   #context;
@@ -123,7 +139,18 @@ export class LusterView extends HTMLElement {
 
   #tilt = 0;
   #spin = 0;
+  /** The entrance under way, `{ kind, elapsed }`, elapsed in seconds. */
+  #entering = null;
+  /** The resting pose the badge was last turned to, `{ tilt, spin }`. */
+  #rested = null;
   #velocity = 0;
+  /** A touch has stopped the badge turning on its own, until it is turned
+   *  on again: whoever touched it wants to look. */
+  #halted = false;
+  /** Which way the badge turns on its own: the speed's, or the way it was
+   *  last flicked since. */
+  #direction = 1;
+  #motionChanged = () => this.#turnOn();
   #pointer = null;
   #samples = [];
   #frame = 0;
@@ -264,6 +291,87 @@ export class LusterView extends HTMLElement {
     this.setAttribute('zoomable', String(Boolean(value)));
   }
 
+  /** The tilt the badge opens on, about x, radians: the engine's, slightly
+   *  off-axis, unless given. A new one turns the badge to it. */
+  get restingTilt() {
+    return this.#number('resting-tilt') ?? this.#studio?.handling.restingTilt ?? 0;
+  }
+
+  set restingTilt(value) {
+    this.#setNumber('resting-tilt', value);
+  }
+
+  /** The spin the badge opens on, about y, radians. */
+  get restingSpin() {
+    return this.#number('resting-spin') ?? this.#studio?.handling.restingSpin ?? 0;
+  }
+
+  set restingSpin(value) {
+    this.#setNumber('resting-spin', value);
+  }
+
+  /** The attribute `name` as a number, or null if it is not one. */
+  #number(name) {
+    const text = this.getAttribute(name);
+    if (text === null || text.trim() === '') return null;
+    const value = Number(text);
+    return Number.isFinite(value) ? value : null;
+  }
+
+  #setNumber(name, value) {
+    if (value === null || value === undefined) this.removeAttribute(name);
+    else this.setAttribute(name, String(value));
+  }
+
+  /** Whether the badge keeps turning on its own. A touch stops it until
+   *  this is turned on again; never while the system asks for reduced
+   *  motion. Off unless set. */
+  get autoRotate() {
+    return this.hasAttribute('auto-rotate') && this.getAttribute('auto-rotate') !== 'false';
+  }
+
+  set autoRotate(value) {
+    this.toggleAttribute('auto-rotate', Boolean(value));
+  }
+
+  /** How fast the badge turns on its own, radians a second: the engine's,
+   *  about once in twelve seconds, unless given. Above zero it turns
+   *  counterclockwise seen from above, its face moving right, as a drag to
+   *  the right turns it; below zero the other way. A flick turns it the way
+   *  it was flicked. */
+  get autoRotateSpeed() {
+    return this.#number('auto-rotate-speed') ?? this.#studio?.handling.autoRotationSpeed ?? 0;
+  }
+
+  set autoRotateSpeed(value) {
+    this.#setNumber('auto-rotate-speed', value);
+  }
+
+  /** How a new badge is brought on: `none`, at its pose at once (unless
+   *  given), `spin-left` or `spin-right`, turning in about its own vertical
+   *  axis, or `flip-up` or `flip-down`, turning over from its back as a coin
+   *  does; each named for the way its face moves, as a drag that way would
+   *  move it. A new one plays at once on the badge on screen; a touch ends it
+   *  where it is. None plays while the system asks for reduced motion. */
+  get entrance() {
+    const value = this.getAttribute('entrance');
+    return ENTRANCES.includes(value) ? value : 'none';
+  }
+
+  set entrance(value) {
+    this.setAttribute('entrance', value);
+  }
+
+  /** How long an entrance takes, seconds: the engine's, a second, unless
+   *  given. */
+  get entranceDuration() {
+    return this.#number('entrance-duration') ?? this.#studio?.handling.entranceDuration ?? 1;
+  }
+
+  set entranceDuration(value) {
+    this.#setNumber('entrance-duration', value);
+  }
+
   /** `idle`, `minting`, `ready` or `failed`. */
   get state() {
     return this.#state;
@@ -295,6 +403,24 @@ export class LusterView extends HTMLElement {
         this.#gesture = null;
         this.#see(1, { x: 0, y: 0 }, { x: 0, y: 0 });
       }
+    } else if (name === 'resting-tilt' || name === 'resting-spin') {
+      this.#rest();
+    } else if (name === 'auto-rotate') {
+      // Turned on again, it turns again after a touch.
+      if (this.autoRotate) this.#halted = false;
+      this.#turnOn();
+    } else if (name === 'entrance') {
+      // A new one plays at once on the badge on screen.
+      if (this.#badge && this.#stage) this.#enter();
+    } else if (name === 'entrance-duration') {
+      // Read as the entrance plays.
+    } else if (name === 'auto-rotate-speed') {
+      // A new speed sets which way it turns, until a flick, and starts it
+      // again after a touch.
+      this.#halted = false;
+      const speed = this.autoRotateSpeed;
+      if (speed !== 0) this.#direction = Math.sign(speed);
+      this.#turnOn();
     } else {
       this.#appear();
     }
@@ -305,7 +431,22 @@ export class LusterView extends HTMLElement {
   connectedCallback() {
     // Set on the element before it was defined, they are its own and hide
     // the class's: set them again through it.
-    for (const name of ['source', 'src', 'metal', 'lighting', 'metalLines', 'withoutHiddenFaces', 'momentum', 'zoomable']) {
+    for (const name of [
+      'source',
+      'src',
+      'metal',
+      'lighting',
+      'metalLines',
+      'withoutHiddenFaces',
+      'momentum',
+      'zoomable',
+      'restingTilt',
+      'restingSpin',
+      'autoRotate',
+      'autoRotateSpeed',
+      'entrance',
+      'entranceDuration',
+    ]) {
       if (Object.hasOwn(this, name)) {
         const value = this[name];
         delete this[name];
@@ -326,7 +467,10 @@ export class LusterView extends HTMLElement {
     this.#intersect = new IntersectionObserver((entries) => {
       this.#visible = entries[entries.length - 1].isIntersecting;
       if (this.#visible && this.#dirty) this.#draw();
+      // Turning on its own only while it can be seen.
+      if (this.#visible) this.#turnOn();
     });
+    reducedMotion?.addEventListener?.('change', this.#motionChanged);
     this.#intersect.observe(this);
     this.#placeholder.classList.toggle('gone', this.#placeholderGone());
     this.#studioReady = this.#setUp();
@@ -346,6 +490,7 @@ export class LusterView extends HTMLElement {
     this.#live = false;
     this.#resize.disconnect();
     this.#intersect.disconnect();
+    reducedMotion?.removeEventListener?.('change', this.#motionChanged);
     if (this.#minting) {
       // Given up, not failed: minted again if the element comes back.
       this.#generation++;
@@ -361,6 +506,7 @@ export class LusterView extends HTMLElement {
     this.#pinch = null;
     this.#gesture = null;
     this.#velocity = 0;
+    this.#entering = null;
     // The GPU's copy goes; the badge stays, to show again if the element
     // comes back.
     this.#stage?.dispose();
@@ -379,14 +525,15 @@ export class LusterView extends HTMLElement {
       stage.onRestored = () => this.#draw();
       if (!this.#posed) {
         this.#posed = true;
-        this.#tilt = studio.handling.restingTilt;
-        this.#spin = studio.handling.restingSpin;
+        this.#rested = null;
+        this.#rest();
       }
-      stage.pose(this.#tilt, this.#spin);
+      this.#pose();
       if (this.#badge) {
         stage.show(this.#badge, this.#appearance());
         this.#draw();
         if (!this.#settled) this.#settle();
+        this.#turnOn();
       }
       return true;
     } catch (e) {
@@ -450,6 +597,7 @@ export class LusterView extends HTMLElement {
     this.#key = this.#currentKey();
     if (this.#empty()) {
       this.#badge = null;
+      this.#entering = null;
       this.#stage?.show(null, this.#appearance());
       this.#settled = false;
       this.#emptied++;
@@ -478,7 +626,7 @@ export class LusterView extends HTMLElement {
       this.#turningScale = 1;
       this.#tried = null;
       this.#stage?.show(badge, this.#appearance());
-      this.#draw();
+      this.#enter();
       this.#report('ready', badge, null);
       if (!this.#settled) this.#settle();
     } catch (e) {
@@ -567,12 +715,85 @@ export class LusterView extends HTMLElement {
   // MARK: Turning it
 
   get #moving() {
-    return this.#pointer !== null || this.#velocity !== 0;
+    return this.#pointer !== null || this.#velocity !== 0 || this.#entering !== null || this.#turningOnItsOwn;
+  }
+
+  /** What is left of the entrance under way: a flip about the badge's own
+   *  x, turned after the pose, and a spin to add to the pose's. */
+  #entranceLeft() {
+    const entering = this.#entering;
+    const engine = this.#studio?.engine;
+    if (!entering || !engine) return [0, 0];
+    const left = engine.entrance(entering.kind, entering.elapsed / Math.max(this.entranceDuration, 0.001));
+    return [left[0], left[1]];
+  }
+
+  /** Turns the badge on the stage to its pose, and what is left of the
+   *  entrance. */
+  #pose() {
+    const [flip, spin] = this.#entranceLeft();
+    this.#stage?.pose(this.#tilt, this.#spin + spin, flip);
+  }
+
+  /** Starts the entrance on the badge on screen, unless it has none. */
+  #enter() {
+    const kind = this.entrance;
+    this.#entering = kind === 'none' || reducedMotion?.matches || !(this.entranceDuration > 0) ? null : { kind, elapsed: 0 };
+    this.#pose();
+    this.#draw();
+    this.#turnOn();
+  }
+
+  /** A touch ends the entrance where it is. A spin is kept as it is; what is
+   *  left of a flip, which no tilt and spin can hold, is put into the tilt,
+   *  within the limit a drag has. */
+  #settleEntrance() {
+    if (!this.#entering) return;
+    const [flip, spin] = this.#entranceLeft();
+    const handling = this.#studio.handling;
+    this.#tilt = Math.min(handling.tiltLimit, Math.max(-handling.tiltLimit, this.#tilt + flip));
+    this.#spin += spin;
+    this.#entering = null;
+    this.#pose();
+  }
+
+  /** Whether the badge turns on its own now: asked to, with a badge on
+   *  screen and nothing holding it. */
+  get #turningOnItsOwn() {
+    return (
+      this.autoRotate &&
+      !this.#halted &&
+      this.autoRotateSpeed !== 0 &&
+      !reducedMotion?.matches &&
+      this.#visible &&
+      this.#badge !== null &&
+      this.#pointer === null &&
+      this.#pinch === null &&
+      this.#gesture === null
+    );
+  }
+
+  /** Turns the badge to its resting pose, if that is not the one it was last
+   *  turned to. Before the studio is set up, it is turned there as it is. */
+  #rest() {
+    const handling = this.#studio?.handling;
+    if (!handling || !this.#posed) return;
+    const tilt = Math.min(handling.tiltLimit, Math.max(-handling.tiltLimit, this.restingTilt));
+    const spin = this.restingSpin;
+    if (this.#rested && this.#rested.tilt === tilt && this.#rested.spin === spin) return;
+    this.#rested = { tilt, spin };
+    this.#velocity = 0;
+    this.#tilt = tilt;
+    this.#spin = spin;
+    this.#pose();
+    if (this.#badge) this.#draw();
   }
 
   #down(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!this.#badge) return;
+    this.#halted = true;
+    this.#settleEntrance();
     if (e.pointerType === 'touch') this.#touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.#touches.size === 2 && this.zoomable) {
       // A second finger: the drag gives way to a pinch, without a flick.
@@ -616,7 +837,7 @@ export class LusterView extends HTMLElement {
     pointer.y = e.clientY;
     this.#spin += dx * handling.spinPerPoint;
     this.#tilt = Math.min(handling.tiltLimit, Math.max(-handling.tiltLimit, this.#tilt + dy * handling.tiltPerPoint));
-    this.#stage?.pose(this.#tilt, this.#spin);
+    this.#pose();
     this.#samples.push({ t: e.timeStamp, x: e.clientX });
     while (this.#samples.length > 2 && e.timeStamp - this.#samples[0].t > FLICK_WINDOW) this.#samples.shift();
   }
@@ -627,6 +848,7 @@ export class LusterView extends HTMLElement {
     // still down carry it on from where they are.
     if (this.#pinch) {
       this.#pinch = this.#touches.size < 2 ? null : { spread: this.#spread(), zoom: this.#zoom, point: this.#under(this.#between()) };
+      if (!this.#pinch) this.#turnOn();
       return;
     }
     const pointer = this.#pointer;
@@ -635,6 +857,7 @@ export class LusterView extends HTMLElement {
     if (!cancelled) this.#tapped(pointer.from, e);
     const still = reducedMotion?.matches || !this.momentum;
     this.#velocity = cancelled || still ? 0 : this.#flick(e.timeStamp) * this.#studio.handling.spinPerPoint;
+    if (this.#velocity !== 0) this.#direction = Math.sign(this.#velocity);
     this.#turnOn();
   }
 
@@ -705,6 +928,7 @@ export class LusterView extends HTMLElement {
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.clientHeight : 1;
     if (e.ctrlKey) {
       e.preventDefault();
+      this.#halted = true;
       if (this.#gesture) return;
       const at = this.#at(e.clientX, e.clientY);
       this.#see(this.#zoom * Math.exp((-e.deltaY * unit) / 100), this.#under(at), at);
@@ -725,6 +949,7 @@ export class LusterView extends HTMLElement {
     if (!this.zoomable) return;
     e.preventDefault();
     if (!this.#badge || this.#touches.size > 0) return;
+    this.#halted = true;
     const at = this.#at(e.clientX, e.clientY);
     this.#gesture = { zoom: this.#zoom, point: this.#under(at), at };
   }
@@ -740,6 +965,7 @@ export class LusterView extends HTMLElement {
     if (!this.zoomable) return;
     e.preventDefault();
     this.#gesture = null;
+    this.#turnOn();
   }
 
   /** The finger's speed across as it let go, points a second: none if it
@@ -768,12 +994,23 @@ export class LusterView extends HTMLElement {
     this.#frame = 0;
     if (!this.#stage) return;
     this.#pace(dt);
-    if (this.#pointer === null && this.#velocity !== 0) {
+    if (this.#entering) {
+      this.#entering.elapsed += dt;
+      if (this.#entering.elapsed >= this.entranceDuration) this.#entering = null;
+      this.#pose();
+    }
+    const speed = Math.abs(this.autoRotateSpeed);
+    if (this.#turningOnItsOwn && Math.abs(this.#velocity) <= speed) {
+      // A flick slower than the turn on its own gives way to it.
+      this.#velocity = 0;
+      this.#spin += this.#direction * speed * dt;
+      this.#pose();
+    } else if (this.#pointer === null && this.#velocity !== 0) {
       const coast = this.#studio.engine.coast(this.#velocity, dt);
       this.#spin += coast.turn;
       this.#velocity = coast.velocity;
       coast.free();
-      this.#stage.pose(this.#tilt, this.#spin);
+      this.#pose();
     }
     if (this.#moving) {
       this.#draw();

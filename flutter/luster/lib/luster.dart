@@ -11,6 +11,7 @@ export 'src/luster.dart'
         LusterAppearance,
         LusterBadge,
         LusterColor,
+        LusterEntrance,
         LusterErrorKind,
         LusterException,
         LusterFailed,

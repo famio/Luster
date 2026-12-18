@@ -25,7 +25,8 @@ sealed interface LusterState {
 
 /**
  * A badge struck from an SVG, lit in the studio. Drag to turn it; it keeps
- * spinning briefly with momentum. Pinch to bring it closer and slide two
+ * spinning briefly with momentum, and with [autoRotationEnabled] goes on
+ * turning on its own. Pinch to bring it closer and slide two
  * fingers to look about it; a double tap puts it back.
  *
  * The view is clear round the badge: it draws the badge over whatever is
@@ -42,8 +43,26 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
     TextureView(context, attrs) {
 
     companion object {
-        /** Where the badge sits before it is touched: slightly off-axis. */
+        /**
+         * Where the badge sits before it is touched, slightly off-axis:
+         * [restingTilt] and [restingSpin], in that order.
+         */
         val restingPose: FloatArray get() = LusterStage.restingPose.copyOf()
+
+        /** How far the badge leans back at rest unless told otherwise, radians. */
+        val restingTilt: Float get() = LusterStage.restingPose[0]
+
+        /** How far the badge is turned at rest unless told otherwise, radians. */
+        val restingSpin: Float get() = LusterStage.restingPose[1]
+
+        /**
+         * How fast the badge turns on its own unless told otherwise, radians
+         * a second: about once in twelve seconds.
+         */
+        val autoRotationSpeed: Float get() = LusterStage.autoRotationSpeed
+
+        /** How long an entrance takes unless told otherwise, seconds: a second. */
+        val entranceDuration: Float get() = LusterStage.entranceDuration
     }
 
     private val stage = LusterStage(context)
@@ -84,6 +103,58 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
     var zoomEnabled: Boolean
         get() = stage.zoomEnabled
         set(value) { stage.zoomEnabled = value }
+
+    /**
+     * How far the badge leans back at rest, about the horizontal axis, radians:
+     * [LusterView.restingTilt] unless given. It is kept within the limit a drag
+     * has. A different one turns the badge to it.
+     */
+    var restingTilt: Float
+        get() = stage.restingPose[0]
+        set(value) { stage.restingPose = floatArrayOf(value, stage.restingPose[1]) }
+
+    /**
+     * How far the badge is turned at rest, about the vertical axis, radians:
+     * [LusterView.restingSpin] unless given. A different one turns the badge
+     * to it.
+     */
+    var restingSpin: Float
+        get() = stage.restingPose[1]
+        set(value) { stage.restingPose = floatArrayOf(stage.restingPose[0], value) }
+
+    /**
+     * Whether the badge keeps turning on its own. A touch stops it until this
+     * is turned on again. It never does while the system has animations
+     * turned off, whatever this says.
+     */
+    var autoRotationEnabled: Boolean
+        get() = stage.autoRotationEnabled
+        set(value) { stage.autoRotationEnabled = value }
+
+    /**
+     * How fast the badge turns on its own, radians a second:
+     * [LusterView.autoRotationSpeed] unless given. Above zero it turns
+     * counterclockwise seen from above, its face moving right, as a drag to
+     * the right turns it; below zero the other way. A flick turns it the way
+     * it was flicked.
+     */
+    var autoRotationSpeed: Float
+        get() = stage.autoRotationSpeed
+        set(value) { stage.autoRotationSpeed = value }
+
+    /**
+     * How a new badge is brought on: at its pose at once unless given. A new
+     * one plays at once on the badge on screen; a touch ends it where it is.
+     * None plays while the system has animations turned off.
+     */
+    var entrance: LusterEntrance
+        get() = stage.entrance
+        set(value) { stage.entrance = value }
+
+    /** How long an entrance takes, seconds: [LusterView.entranceDuration] unless given. */
+    var entranceDuration: Float
+        get() = stage.entranceDuration
+        set(value) { stage.entranceDuration = value }
 
     /**
      * Shown while a source is set and no badge is on screen: while the first

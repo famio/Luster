@@ -11,7 +11,8 @@ import 'rust/api/luster.dart' as rust;
 import 'stage.dart';
 
 /// A badge minted from an SVG, lit in the studio. Drag to turn it; it keeps
-/// spinning briefly with momentum, unless the system asks for reduced motion.
+/// spinning briefly with momentum, unless the system asks for reduced motion,
+/// and with [LusterView.autoRotationEnabled] goes on turning on its own.
 /// Pinch to bring it closer and slide two fingers to look about it; a double
 /// tap puts it back.
 ///
@@ -38,6 +39,12 @@ class LusterView extends StatefulWidget {
     this.appearance = const LusterAppearance(),
     this.momentumEnabled = true,
     this.zoomEnabled = true,
+    this.restingTilt,
+    this.restingSpin,
+    this.autoRotationEnabled = false,
+    this.autoRotationSpeed,
+    this.entrance = LusterEntrance.none,
+    this.entranceDuration,
     this.onStateChange,
     this.placeholder,
   });
@@ -53,6 +60,34 @@ class LusterView extends StatefulWidget {
   /// Whether a pinch brings the badge closer. Turned off, the badge is put
   /// back at its size.
   final bool zoomEnabled;
+
+  /// The tilt the badge opens on, about x, radians: the engine's, slightly
+  /// off-axis, unless given. A different one turns the badge to it; it is
+  /// kept within the limit a drag has.
+  final double? restingTilt;
+
+  /// The spin the badge opens on, about y, radians: the engine's unless
+  /// given. A different one turns the badge to it.
+  final double? restingSpin;
+
+  /// Whether the badge keeps turning on its own. A touch stops it until this
+  /// is turned on again; never while the system asks for reduced motion.
+  final bool autoRotationEnabled;
+
+  /// How fast the badge turns on its own, radians a second: the engine's,
+  /// about once in twelve seconds, unless given. Above zero it turns
+  /// counterclockwise seen from above, its face moving right, as a drag to
+  /// the right turns it; below zero the other way. A flick turns it the way
+  /// it was flicked.
+  final double? autoRotationSpeed;
+
+  /// How a new badge is brought on: at its pose at once unless given. A new
+  /// one plays at once on the badge on screen; a touch ends it where it is.
+  /// None plays while the system asks for reduced motion.
+  final LusterEntrance entrance;
+
+  /// How long an entrance takes: the engine's, a second, unless given.
+  final Duration? entranceDuration;
 
   /// Told of every change: minting, ready with a badge, or failed.
   final ValueChanged<LusterState>? onStateChange;
@@ -100,6 +135,78 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
   double velocity = 0;
   bool dragging = false;
 
+  /// Which way the badge turns on its own: the way it was last flicked.
+  double direction = 1;
+
+  /// A touch has stopped the badge turning on its own, until it is turned
+  /// on again: whoever touched it wants to look.
+  bool halted = false;
+
+  /// Whether the system asks for reduced motion, as last built.
+  bool still = false;
+
+  /// The resting pose the widget gives, or the engine's.
+  (double, double) get _restingPose => (
+    (widget.restingTilt ?? handling.restingTilt).clamp(-handling.tiltLimit, handling.tiltLimit),
+    widget.restingSpin ?? handling.restingSpin,
+  );
+
+  /// Turns the badge on its own the way the widget's speed says, until a
+  /// flick.
+  void _aim() {
+    final speed = widget.autoRotationSpeed ?? handling.autoRotationSpeed;
+    if (speed != 0) direction = speed.sign;
+  }
+
+  /// The entrance under way, and how far into it the badge is, seconds.
+  (LusterEntrance, double)? entering;
+
+  /// How long an entrance takes, seconds.
+  double get _entranceDuration =>
+      (widget.entranceDuration?.inMicroseconds ?? (handling.entranceDuration * 1e6)) / 1e6;
+
+  /// What is left of the entrance under way: a flip about the badge's own x,
+  /// turned after the pose, and a spin to add to the pose's.
+  (double, double) get _entranceLeft {
+    final entering = this.entering;
+    if (entering == null) return (0, 0);
+    final (kind, elapsed) = entering;
+    final left = rust.entrance(
+      kind: kind.engine,
+      progress: elapsed / math.max(_entranceDuration, 0.001),
+    );
+    return (left.flip, left.spin);
+  }
+
+  /// Starts the entrance on the badge on screen, unless it has none.
+  void _enter() {
+    final kind = widget.entrance;
+    entering = kind == LusterEntrance.none || still || _entranceDuration <= 0 ? null : (kind, 0);
+    _pose();
+    if (entering != null) _turnOn();
+  }
+
+  /// A touch ends the entrance where it is. A spin is kept as it is; what is
+  /// left of a flip, which no tilt and spin can hold, is put into the tilt,
+  /// within the limit a drag has.
+  void _settleEntrance() {
+    if (entering == null) return;
+    final (flipLeft, spinLeft) = _entranceLeft;
+    tilt = (tilt + flipLeft).clamp(-handling.tiltLimit, handling.tiltLimit);
+    spin += spinLeft;
+    entering = null;
+    _pose();
+  }
+
+  /// Turns the badge to the resting pose the widget gives, stopping it there.
+  void _rest() {
+    final (restingTilt, restingSpin) = _restingPose;
+    tilt = restingTilt;
+    spin = restingSpin;
+    velocity = 0;
+    _pose();
+  }
+
   static const rust.Look atRest = rust.Look(zoom: 1, x: 0, y: 0);
 
   /// How close a pinch has brought the badge, and where it looks. Kept
@@ -117,6 +224,8 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    _rest();
+    _aim();
     _setUp();
   }
 
@@ -156,6 +265,22 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     // must not be told while it is still building.
     if (old.source != widget.source || old.options != widget.options) {
       Future.microtask(() => _load(widget.source));
+    }
+    if (old.restingTilt != widget.restingTilt || old.restingSpin != widget.restingSpin) {
+      _rest();
+    }
+    if (old.autoRotationSpeed != widget.autoRotationSpeed) {
+      _aim();
+      // A new speed starts it again after a touch.
+      halted = false;
+    }
+    // Turned on again, it turns again after a touch.
+    if (!old.autoRotationEnabled && widget.autoRotationEnabled) halted = false;
+    // A new entrance plays at once on the badge on screen.
+    if (old.entrance != widget.entrance &&
+        widget.entrance != LusterEntrance.none &&
+        stage.showing) {
+      _enter();
     }
     if (old.zoomEnabled && !widget.zoomEnabled) {
       pinch = null;
@@ -204,6 +329,7 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     _giveUp();
     final mine = ++generation;
     if (source == null) {
+      entering = null;
       stage.show(null, widget.appearance);
       settled = false;
       emptied++;
@@ -223,6 +349,7 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
       }
       if (!mounted || mine != generation) return;
       stage.show(badge.engine, widget.appearance);
+      _enter();
       setState(() {});
       _report(LusterReady(badge), source);
       if (!settled) unawaited(_settle(emptied));
@@ -319,7 +446,10 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
 
   // MARK: Turning it
 
-  void _pose() => stage.pose(tilt, spin);
+  void _pose() {
+    final (flipLeft, spinLeft) = _entranceLeft;
+    stage.pose(tilt, spin + spinLeft, flipLeft);
+  }
 
   // MARK: Bringing it closer
 
@@ -390,6 +520,21 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
 
   void _tick(double dt) {
     _pace(dt);
+    final entering = this.entering;
+    if (entering != null) {
+      final (kind, elapsed) = entering;
+      final now = elapsed + dt;
+      this.entering = now < _entranceDuration ? (kind, now) : null;
+      _pose();
+    }
+    final speed = (widget.autoRotationSpeed ?? handling.autoRotationSpeed).abs();
+    if (_turningOnItsOwn && velocity.abs() <= speed) {
+      // A flick slower than the turn on its own gives way to it.
+      velocity = 0;
+      spin += direction * speed * dt;
+      _pose();
+      return;
+    }
     if (dragging || velocity == 0) return;
     final coast = rust.coast(velocity: velocity, dt: dt);
     spin += coast.turn;
@@ -515,12 +660,30 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
   /// changes. Drawing a still badge sixty times a second keeps the GPU
   /// flat out for nothing, heats a phone until it slows down, and holds up
   /// the UI thread while each frame waits for the last.
-  bool get _moving => dragging || velocity != 0;
+  bool get _moving => dragging || velocity != 0 || entering != null || _turningOnItsOwn;
+
+  /// Whether the badge turns on its own now: asked to, on screen, and with
+  /// nothing holding it.
+  bool get _turningOnItsOwn =>
+      widget.autoRotationEnabled &&
+      !halted &&
+      widget.autoRotationSpeed != 0 &&
+      !still &&
+      stage.showing &&
+      !dragging &&
+      pinch == null &&
+      _down == 0;
 
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final moving = _moving;
+    // Turning on its own, once it is built with a badge and nothing holds it.
+    if (_turningOnItsOwn && !_frames.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _moving) _turnOn();
+      });
+    }
     if (!moving) _turned = 0;
     scene.renderScale = moving ? _turningScale : 1;
     // Drawn coarser, it is smoothed after the fact rather than sampled four
@@ -535,6 +698,9 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     // finger moving after starts another.
     final view = GestureDetector(
       onScaleStart: (d) {
+        // A trackpad's pinch puts no pointer down.
+        halted = true;
+        _settleEntrance();
         if (widget.zoomEnabled && d.pointerCount >= 2) {
           _pinchStarted(d.localFocalPoint);
           return;
@@ -567,6 +733,7 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
         final flick = dragging && d.pointerCount == 0 && !still && widget.momentumEnabled;
         dragging = false;
         velocity = flick ? d.velocity.pixelsPerSecond.dx * handling.spinPerPoint : 0;
+        if (velocity != 0) direction = velocity.sign;
       }),
       onDoubleTap: () => _see(atRest),
       child: LayoutBuilder(
@@ -591,7 +758,10 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     // after another lifted: the fingers are counted here, and the pinch is
     // over once none is down.
     final counted = Listener(
-      onPointerDown: (_) => _down++,
+      onPointerDown: (_) {
+        _down++;
+        halted = true;
+      },
       onPointerUp: (_) => _lifted(),
       onPointerCancel: (_) => _lifted(),
       child: view,
@@ -607,5 +777,7 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     if (_down > 0) return;
     pinch = null;
     pinched = false;
+    // Turning on its own again, if it was.
+    if (_turningOnItsOwn) _turnOn();
   }
 }

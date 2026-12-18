@@ -48,6 +48,180 @@ import Testing
     #expect(stage.pose == rested)
 }
 
+@MainActor
+@Test func aBadgeTurnsOnItsOwnOnlyWhenAskedTo() {
+    let stage = LusterStage()
+    let start = stage.pose
+    for _ in 0..<60 { stage.step(1.0 / 60) }
+    #expect(stage.pose == start)
+    stage.autoRotationEnabled = true
+    for _ in 0..<60 { stage.step(1.0 / 60) }
+    #expect(abs(stage.pose.y - start.y - LusterView.autoRotationSpeed) < 0.001)
+    #expect(stage.pose.x == start.x)
+}
+
+@MainActor
+@Test func aBadgeTurnsOnItsOwnAtTheSpeedItIsGiven() {
+    let stage = LusterStage()
+    stage.autoRotationEnabled = true
+    stage.autoRotationSpeed = 2
+    let start = stage.pose
+    for _ in 0..<60 { stage.step(1.0 / 60) }
+    #expect(abs(stage.pose.y - start.y - 2) < 0.001)
+}
+
+@MainActor
+@Test func aSpeedBelowZeroTurnsTheBadgeTheOtherWayUntilAFlick() {
+    let stage = LusterStage()
+    stage.autoRotationEnabled = true
+    stage.autoRotationSpeed = -1
+    let start = stage.pose.y
+    for _ in 0..<60 { stage.step(1.0 / 60) }
+    #expect(abs(stage.pose.y - start + 1) < 0.001)
+    stage.dragChanged(CGSize(width: 10, height: 0))
+    stage.dragEnded(velocity: CGSize(width: 900, height: 0))
+    for _ in 0..<600 { stage.step(1.0 / 60) }
+    stage.autoRotationEnabled = false
+    stage.autoRotationEnabled = true
+    let before = stage.pose.y
+    stage.step(1.0 / 60)
+    #expect(stage.pose.y > before)
+}
+
+@MainActor
+@Test func aFingerOnTheBadgeStopsItTurningOnItsOwn() {
+    let stage = LusterStage()
+    stage.autoRotationEnabled = true
+    stage.dragChanged(.zero)
+    let held = stage.pose
+    for _ in 0..<30 { stage.step(1.0 / 60) }
+    #expect(stage.pose == held)
+}
+
+/// Whoever touched the badge wants to look at it: it stays where it was let
+/// go until it is turned on again.
+@MainActor
+@Test func aTouchStopsTheBadgeTurningOnItsOwnUntilItIsTurnedOnAgain() {
+    let stage = LusterStage()
+    stage.autoRotationEnabled = true
+    stage.dragChanged(.zero)
+    stage.dragEnded(velocity: .zero)
+    let letGo = stage.pose
+    for _ in 0..<60 { stage.step(1.0 / 60) }
+    #expect(stage.pose == letGo)
+    stage.autoRotationEnabled = false
+    stage.autoRotationEnabled = true
+    stage.step(1.0 / 60)
+    #expect(stage.pose != letGo)
+}
+
+/// A flick the other way turns it the other way once the flick has slowed.
+@MainActor
+@Test func aBadgeTurnsOnItsOwnTheWayItWasLastFlicked() {
+    let stage = LusterStage()
+    stage.autoRotationEnabled = true
+    stage.dragChanged(CGSize(width: -10, height: 0))
+    stage.dragEnded(velocity: CGSize(width: -900, height: 0))
+    for _ in 0..<600 { stage.step(1.0 / 60) }
+    #expect(stage.velocity == 0)
+    // A touch stops it; turned on again, it turns the way it was flicked.
+    stage.autoRotationEnabled = false
+    stage.autoRotationEnabled = true
+    let before = stage.pose.y
+    stage.step(1.0 / 60)
+    #expect(stage.pose.y < before)
+}
+
+@MainActor
+@Test func aRestingPoseTurnsTheBadgeAndKeepsItsTiltWithinTheLimit() {
+    let stage = LusterStage()
+    stage.rest(at: SIMD2(0, 1))
+    #expect(stage.pose == SIMD2(0, 1))
+    stage.rest(at: SIMD2(10, 0))
+    #expect(stage.pose == SIMD2(LusterStage.tiltLimit, 0))
+}
+
+/// The same pose again, as a view coming back on screen asks for, leaves
+/// the badge where it was turned to.
+@MainActor
+@Test func theSameRestingPoseAgainLeavesTheBadgeWhereItIs() {
+    let stage = LusterStage()
+    stage.rest(at: SIMD2(0.2, 0.3))
+    stage.dragChanged(CGSize(width: 50, height: 0))
+    stage.dragEnded(velocity: .zero)
+    let turned = stage.pose
+    stage.rest(at: SIMD2(0.2, 0.3))
+    #expect(stage.pose == turned)
+}
+
+/// A new badge comes on turned by the entrance, and ends at its pose.
+@MainActor
+@Test func aNewBadgeComesOnByItsEntranceAndEndsAtItsPose() async throws {
+    let data = try sampleBadge()
+    let stage = LusterStage()
+    stage.entrance = .spinRight
+    await stage.load(.data(data), options: .init(), appearance: .init())
+    #expect(stage.entering != nil)
+    #expect(stage.scene?.pose != stage.pose)
+    for _ in 0..<70 { stage.step(1.0 / 60) }
+    #expect(stage.entering == nil)
+    #expect(stage.scene?.pose == stage.pose)
+}
+
+/// An entrance waits while the view's first frames come slowly, as they can
+/// before any reaches the screen, and then plays from its start; but not for
+/// ever, when every frame is slow.
+@MainActor
+@Test func anEntranceWaitsForFramesToComeAtPace() async throws {
+    let data = try sampleBadge()
+    let stage = LusterStage()
+    stage.entrance = .flipUp
+    await stage.load(.data(data), options: .init(), appearance: .init())
+    for _ in 0..<7 { stage.step(0.117) }
+    #expect(stage.entering?.elapsed == 0)
+    stage.step(1.0 / 60)
+    #expect(stage.entering?.elapsed == 1.0 / 60)
+    // Once begun, it keeps time whatever the frames.
+    stage.step(0.117)
+    #expect(stage.entering?.elapsed == 1.0 / 60 + 0.117)
+
+    let slow = LusterStage()
+    slow.entrance = .flipUp
+    await slow.load(.data(data), options: .init(), appearance: .init())
+    for _ in 0..<30 { slow.step(0.117) }
+    #expect(slow.entering == nil)
+}
+
+/// A touch ends the entrance where it has the badge, rather than jumping.
+@MainActor
+@Test func aTouchEndsTheEntranceWhereItIs() async throws {
+    let data = try sampleBadge()
+    let stage = LusterStage()
+    stage.entrance = .spinRight
+    await stage.load(.data(data), options: .init(), appearance: .init())
+    for _ in 0..<10 { stage.step(1.0 / 60) }
+    let shown = stage.shownPose
+    stage.dragChanged(.zero)
+    #expect(stage.entering == nil)
+    #expect(stage.pose == shown)
+}
+
+/// A flip is shown as a turn after the pose, about the badge's own axis, and
+/// ends with the pose as it was.
+@MainActor
+@Test func aFlipTurnsTheBadgeOverAfterItsPose() async throws {
+    let data = try sampleBadge()
+    let stage = LusterStage()
+    stage.entrance = .flipDown
+    stage.rest(at: SIMD2(0.12, 1.3))
+    await stage.load(.data(data), options: .init(), appearance: .init())
+    #expect(stage.scene?.flip != 0)
+    #expect(stage.scene?.pose == stage.pose)
+    for _ in 0..<70 { stage.step(1.0 / 60) }
+    #expect(stage.scene?.flip == 0)
+    #expect(stage.scene?.pose == SIMD2(0.12, 1.3))
+}
+
 /// An appearance chosen while a badge is being struck is the one it arrives in,
 /// not the one the strike started with.
 @MainActor
