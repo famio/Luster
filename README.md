@@ -103,7 +103,8 @@ on the web) keeps it turning on its own at `autoRotationSpeed` radians a second
 (`auto-rotate-speed`; above zero counterclockwise seen from above, below zero the other
 way) until it is touched, unless the system asks for reduced motion. `entrance`
 brings each new badge on turning in (`.spinLeft` or `.spinRight`) or turning over from
-its back (`.flipUp` or `.flipDown`), in `entranceDuration`, a second unless given (the defaults are on `LusterView`, as
+its back (`.flipUp` or `.flipDown`), in `entranceDuration`, a second unless given
+(`entranceDurationMillis` on Android, in milliseconds, as its animations take them; the defaults are on `LusterView`, as
 `LusterView.restingTilt` and so on); each
 is named for the way the face moves, as a drag that way would move it, so with a negative
 `autoRotationSpeed`, `.spinLeft` carries on into the turning (`entrance="spin-left"` and

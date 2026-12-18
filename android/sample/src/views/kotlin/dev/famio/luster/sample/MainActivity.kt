@@ -307,7 +307,7 @@ class MainActivity : AppCompatActivity() {
         badge.autoRotationEnabled = settings.spin != 0f
         badge.autoRotationSpeed = settings.spin
         badge.entrance = settings.entrance
-        badge.entranceDuration = settings.entranceDuration
+        badge.entranceDurationMillis = settings.entranceDurationMillis
 
         sourceRow.findViewById<TextView>(R.id.value).text = documentTitle
         for ((menu, row) in menuRows) {

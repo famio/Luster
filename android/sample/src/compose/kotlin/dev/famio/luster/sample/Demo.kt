@@ -146,7 +146,7 @@ fun Demo(state: DemoState, dark: Boolean, showStatus: Boolean, modifier: Modifie
                 autoRotationEnabled = state.settings.spin != 0f,
                 autoRotationSpeed = state.settings.spin,
                 entrance = state.settings.entrance,
-                entranceDuration = state.settings.entranceDuration,
+                entranceDurationMillis = state.settings.entranceDurationMillis,
                 placeholder = { badge ->
                     when (badge) {
                         is LusterState.Failed -> Failure(badge.error, foreground)

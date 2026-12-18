@@ -33,8 +33,11 @@ data class DemoSettings(
      */
     val entrance: LusterEntrance = LusterEntrance.NONE,
     /** How long an entrance takes, seconds. */
-    val entranceDuration: Float = LusterView.entranceDuration,
+    val entranceDuration: Float = LusterView.entranceDurationMillis / 1000f,
 ) {
+    /** How long an entrance takes, milliseconds, as the views take it. */
+    val entranceDurationMillis get() = Math.round(entranceDuration * 1000)
+
     val options get() = LusterOptions(metalLines = metalLines)
 
     val appearance get() = LusterAppearance(metal, lighting)
@@ -179,7 +182,7 @@ class DemoSlider(
 
         val entranceDuration = DemoSlider(
             "Entrance duration", "entranceDuration", R.drawable.ic_timer, 0.2f..3f, 10,
-            LusterView.entranceDuration,
+            LusterView.entranceDurationMillis / 1000f,
             { it.entranceDuration }, { copy(entranceDuration = it) },
             { String.format(Locale.ROOT, "%.1f s", it) },
         )

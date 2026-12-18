@@ -104,8 +104,8 @@ fun LusterView(
      * has animations off.
      */
     entrance: LusterEntrance = LusterEntrance.NONE,
-    /** How long an entrance takes, seconds. */
-    entranceDuration: Float = dev.famio.luster.LusterView.entranceDuration,
+    /** How long an entrance takes, milliseconds. */
+    entranceDurationMillis: Int = dev.famio.luster.LusterView.entranceDurationMillis,
     /**
      * Shown over the view, in the middle, while a source is set and no badge
      * is on screen: while the first is struck, given [LusterState.Minting],
@@ -135,7 +135,7 @@ fun LusterView(
         stage.restingPose = floatArrayOf(restingTilt, restingSpin)
         stage.autoRotationEnabled = autoRotationEnabled
         stage.autoRotationSpeed = autoRotationSpeed
-        stage.entranceDuration = entranceDuration
+        stage.entranceDurationMillis = entranceDurationMillis
         stage.entrance = entrance
         // The options before the document, so a first mint is struck with them.
         stage.options = options

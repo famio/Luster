@@ -61,8 +61,8 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
          */
         val autoRotationSpeed: Float get() = LusterStage.autoRotationSpeed
 
-        /** How long an entrance takes unless told otherwise, seconds: a second. */
-        val entranceDuration: Float get() = LusterStage.entranceDuration
+        /** How long an entrance takes unless told otherwise, milliseconds: a second. */
+        val entranceDurationMillis: Int get() = LusterStage.entranceDurationMillis
     }
 
     private val stage = LusterStage(context)
@@ -152,10 +152,10 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
         get() = stage.entrance
         set(value) { stage.entrance = value }
 
-    /** How long an entrance takes, seconds: [LusterView.entranceDuration] unless given. */
-    var entranceDuration: Float
-        get() = stage.entranceDuration
-        set(value) { stage.entranceDuration = value }
+    /** How long an entrance takes, milliseconds: [LusterView.entranceDurationMillis] unless given. */
+    var entranceDurationMillis: Int
+        get() = stage.entranceDurationMillis
+        set(value) { stage.entranceDurationMillis = value }
 
     /**
      * Shown while a source is set and no badge is on screen: while the first
