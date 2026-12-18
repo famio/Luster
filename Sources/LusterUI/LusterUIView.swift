@@ -169,7 +169,13 @@ public final class LusterUIView: UIView {
             }
         }
 
-        addGestureRecognizer(DragGestureRecognizer(target: self, action: #selector(drag)))
+        let drag = DragGestureRecognizer(target: self, action: #selector(drag))
+        drag.onTap = { [weak self] in
+            guard let self, !self.placeholderUp else { return }
+            self.stage.dragChanged(.zero)
+            self.stage.dragEnded(velocity: .zero)
+        }
+        addGestureRecognizer(drag)
         let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch))
         pinch.delegate = alongside
         addGestureRecognizer(pinch)
@@ -374,6 +380,12 @@ struct LusterReport {
 /// reports the translation from there, in points. Its velocity at release is
 /// the last tenth of a second's, as Android's and Flutter's are: a finger held
 /// still before lifting leaves none, where SwiftUI's keeps the last movement's.
+///
+/// Within a scroll view that can scroll, it waits instead until the finger
+/// has moved `slop` and leaves a drag the way the scroll view scrolls to it,
+/// so that the page still scrolls under a finger on the badge; the scroll
+/// view waits for it to decide. There a tap stops a turning badge, through
+/// `onTap`, and a finger that scrolls the page leaves it turning.
 private final class DragGestureRecognizer: UIGestureRecognizer {
     private(set) var translation = CGSize.zero
     private(set) var velocity = CGSize.zero
@@ -382,27 +394,57 @@ private final class DragGestureRecognizer: UIGestureRecognizer {
     private var samples: [(time: TimeInterval, point: CGPoint)] = []
     /// How far back the velocity looks.
     private static let window: TimeInterval = 0.1
+    /// How far a finger moves within a scroll view before the drag is the
+    /// badge's or the scroll view's, points.
+    private static let slop: CGFloat = 10
+    /// The scroll views round the view that can scroll, while the drag is
+    /// deciding; empty once it has.
+    private var scrollers: [UIScrollView] = []
+    /// The finger the drag follows: the first down. Any other is the pinch's.
+    private var tracked: UITouch?
+    /// Told of a tap on the badge within a scroll view, which is no drag but
+    /// is a touch: it stops the badge as a drag would.
+    var onTap: (() -> Void)?
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard state == .possible, let touch = touches.first else {
-            for touch in touches { ignore(touch, for: event) }
+        guard state == .possible, tracked == nil, let touch = touches.first else {
+            for touch in touches where touch !== tracked { ignore(touch, for: event) }
             return
         }
+        for other in touches where other !== touch { ignore(other, for: event) }
+        tracked = touch
         start = touch.location(in: view)
         translation = .zero
         velocity = .zero
         samples = [(touch.timestamp, start)]
-        state = .began
+        scrollers = enclosingScrollers()
+        if scrollers.isEmpty { state = .began }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard let touch = touches.first else { return }
+        guard let touch = tracked, touches.contains(touch) else { return }
         record(touch)
-        state = .changed
+        guard !scrollers.isEmpty else {
+            state = .changed
+            return
+        }
+        guard max(abs(translation.width), abs(translation.height)) >= Self.slop else { return }
+        let vertical = abs(translation.height) > abs(translation.width)
+        let scrolls = scrollers.contains {
+            vertical ? $0.scrollsVertically : $0.scrollsHorizontally
+        }
+        scrollers = []
+        state = scrolls ? .failed : .began
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard let touch = touches.first else { return }
+        guard let touch = tracked, touches.contains(touch) else { return }
+        // A tap within a scroll view is not a drag, but it stops the badge.
+        guard scrollers.isEmpty else {
+            onTap?()
+            state = .failed
+            return
+        }
         record(touch)
         // A finger held still before lifting leaves no velocity.
         let recent = samples.filter { touch.timestamp - $0.time <= Self.window }
@@ -419,7 +461,35 @@ private final class DragGestureRecognizer: UIGestureRecognizer {
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
         velocity = .zero
-        state = .cancelled
+        state = scrollers.isEmpty ? .cancelled : .failed
+    }
+
+    override func reset() {
+        super.reset()
+        scrollers = []
+        tracked = nil
+    }
+
+    /// A scroll view round the view waits for the drag to decide.
+    override func shouldBeRequiredToFail(by other: UIGestureRecognizer) -> Bool {
+        guard let scroller = other.view as? UIScrollView, other === scroller.panGestureRecognizer,
+            let view
+        else { return super.shouldBeRequiredToFail(by: other) }
+        return view.isDescendant(of: scroller)
+    }
+
+    private func enclosingScrollers() -> [UIScrollView] {
+        var found: [UIScrollView] = []
+        var next = view?.superview
+        while let each = next {
+            if let scroller = each as? UIScrollView, scroller.isScrollEnabled,
+                scroller.scrollsVertically || scroller.scrollsHorizontally
+            {
+                found.append(scroller)
+            }
+            next = each.superview
+        }
+        return found
     }
 
     private func record(_ touch: UITouch) {
@@ -427,6 +497,22 @@ private final class DragGestureRecognizer: UIGestureRecognizer {
         translation = CGSize(width: point.x - start.x, height: point.y - start.y)
         samples.append((touch.timestamp, point))
         samples.removeAll { touch.timestamp - $0.time > Self.window }
+    }
+}
+
+extension UIScrollView {
+    /// Whether a vertical drag scrolls it.
+    fileprivate var scrollsVertically: Bool {
+        alwaysBounceVertical
+            || contentSize.height + adjustedContentInset.top + adjustedContentInset.bottom
+                > bounds.height + 0.5
+    }
+
+    /// Whether a horizontal drag scrolls it.
+    fileprivate var scrollsHorizontally: Bool {
+        alwaysBounceHorizontal
+            || contentSize.width + adjustedContentInset.left + adjustedContentInset.right
+                > bounds.width + 0.5
     }
 }
 #endif
