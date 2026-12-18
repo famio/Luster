@@ -10,8 +10,8 @@ import UIKit.UIGestureRecognizerSubclass
 /// camera, so neither SwiftUI nor a hosting controller is inside it, and it
 /// goes wherever a view can.
 ///
-/// It draws the same scene as `LusterView`, from the same stage: the same
-/// minting, pose, drag, momentum and pinch.
+/// On iOS `LusterView` is this view, wrapped for SwiftUI: the same minting,
+/// pose, drag, momentum and pinch.
 public final class LusterUIView: UIView {
     public var source: LusterSource? {
         didSet {
@@ -109,7 +109,13 @@ public final class LusterUIView: UIView {
     /// What the placeholder's `translatesAutoresizingMaskIntoConstraints` was
     /// before the view laid it out, to be given back with it.
     private var placedTranslating = true
+    /// The view's own: two views never share one, as a lazy container may
+    /// keep one view aside while it makes another for the same item.
     private let stage = LusterStage()
+    /// Whether `LusterView` shows a placeholder of its own over the view.
+    var placeholderOverlaid = false
+    /// Told what `LusterView` shows of the stage, each time its state is set.
+    var onReport: (@MainActor (LusterReport) -> Void)?
     private let arView = ARView(
         frame: .zero, cameraMode: .nonAR,
         automaticallyConfigureSession: false)
@@ -121,8 +127,14 @@ public final class LusterUIView: UIView {
     private var loading: Task<Void, Never>?
     private var applying: Task<Void, Never>?
 
-    public init(source: LusterSource? = nil, appearance: LusterAppearance = .init()) {
+    public convenience init(source: LusterSource? = nil, appearance: LusterAppearance = .init()) {
+        self.init(source: source, options: .init(), appearance: appearance)
+    }
+
+    /// With `options` from the start, for the first badge to be minted once.
+    init(source: LusterSource?, options: LusterOptions, appearance: LusterAppearance) {
         self.source = source
+        self.options = options
         self.badgeAppearance = appearance
         super.init(frame: .zero)
 
@@ -189,7 +201,22 @@ public final class LusterUIView: UIView {
         stage.size = bounds.size
     }
 
+    /// A new source and options together, minted once.
+    func set(source: LusterSource?, options: LusterOptions) {
+        guard source != self.source || options != self.options else { return }
+        // Neither's own observer mints: the source's would before the options
+        // were in.
+        settingBoth = true
+        self.options = options
+        self.source = source
+        settingBoth = false
+        reload()
+        updatePlaceholder(animated: false)
+    }
+    private var settingBoth = false
+
     private func reload() {
+        guard !settingBoth else { return }
         loading?.cancel()
         let (source, options, appearance) = (source, options, badgeAppearance)
         loading = Task { [stage] in
@@ -211,11 +238,19 @@ public final class LusterUIView: UIView {
             Task { @MainActor in
                 guard let self else { return }
                 self.onStateChange?(self.stage.state)
+                self.onReport?(self.report)
                 // A badge comes and goes only with a new state.
                 self.updatePlaceholder(animated: true)
                 self.watchState()
             }
         }
+    }
+
+    /// What `LusterView` shows of the stage now.
+    var report: LusterReport {
+        LusterReport(
+            state: stage.state, change: stage.change, showing: stage.showing,
+            placeholder: stage.placeholderState(for: source, options: options))
     }
 
     // MARK: The placeholder
@@ -243,12 +278,12 @@ public final class LusterUIView: UIView {
     }
 
     private var placeholderUp: Bool {
-        placeholderView != nil && source != nil && !stage.showing
+        (placeholderView != nil || placeholderOverlaid) && source != nil && !stage.showing
     }
 
     private func updatePlaceholder(animated: Bool) {
         let box = placeholderBox
-        if placeholderUp {
+        if placeholderUp, placeholderView != nil {
             box.layer.removeAllAnimations()
             box.alpha = 1
             box.isHidden = false
@@ -302,7 +337,17 @@ public final class LusterUIView: UIView {
     /// Whether any of the view is within its window's bounds.
     private var isOnScreen: Bool {
         guard let window else { return false }
-        return convert(bounds, to: window).intersects(window.bounds)
+        // Within the window, and within each view round it that clips, as a
+        // scroll view does: one scrolled out of a carousel is not seen.
+        var visible = convert(bounds, to: window).intersection(window.bounds)
+        var next = superview
+        while let each = next, each !== window, !visible.isNull {
+            if each.clipsToBounds {
+                visible = visible.intersection(each.convert(each.bounds, to: window))
+            }
+            next = each.superview
+        }
+        return !visible.isNull && !visible.isEmpty
     }
 
     @objc private func reduceMotionChanged() {
@@ -311,6 +356,17 @@ public final class LusterUIView: UIView {
         stage.reducesMotion = UIAccessibility.isReduceMotionEnabled
         stage.entrance = entrance
     }
+}
+
+/// What `LusterView` shows of a `LusterUIView`'s stage: its state, for
+/// `onStateChange`, and whether a badge is on screen, for the placeholder.
+struct LusterReport {
+    var state = LusterState.idle
+    /// Moves on with each state set, as the stage's does.
+    var change = 0
+    var showing = false
+    /// What the placeholder is given.
+    var placeholder = LusterState.minting
 }
 
 /// SwiftUI's `DragGesture(minimumDistance: 0)` in UIKit: it begins as the

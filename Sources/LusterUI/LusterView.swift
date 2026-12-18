@@ -73,12 +73,17 @@ public struct LusterView: View {
     /// own over the view.
     var onPlaceholderChange: (@MainActor (Bool) -> Void)?
 
+    #if canImport(UIKit)
+    /// What the badge view last told of its stage.
+    @State private var report = LusterReport()
+    #else
     @State private var stage = LusterStage()
-    /// Up while a finger or a trackpad is on the view: a gesture cancelled
+    /// Up while the mouse or a trackpad is on the view: a gesture cancelled
     /// says so only by these going down.
     @GestureState private var dragging = false
     @GestureState private var pinching = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #endif
 
     public init(
         source: LusterSource?, options: LusterOptions = .init(),
@@ -142,9 +147,58 @@ public struct LusterView: View {
     }
 
     /// Whether a source is set and no badge is on screen.
-    private var placeholderDue: Bool { source != nil && !stage.showing }
+    private var placeholderDue: Bool { source != nil && !showing }
+
+    #if canImport(UIKit)
+    private var change: Int { report.change }
+    private var state: LusterState { report.state }
+    private var showing: Bool { report.showing }
+    private var placeholderState: LusterState { report.placeholder }
+    #else
+    private var change: Int { stage.change }
+    private var state: LusterState { stage.state }
+    private var showing: Bool { stage.showing }
+    private var placeholderState: LusterState {
+        stage.placeholderState(for: source, options: options)
+    }
+    #endif
 
     public var body: some View {
+        badge
+            .onChange(of: change) {
+                onStateChange?(state)
+            }
+            .onChange(of: placeholderDue, initial: true) { _, due in
+                onPlaceholderChange?(due)
+            }
+            .accessibilityElement()
+            .accessibilityLabel(Text("Badge"))
+            // Outside the badge's element, so that what it says is heard.
+            .overlay {
+                if let placeholder {
+                    ZStack {
+                        if placeholderDue {
+                            placeholder(placeholderState)
+                                // There from the first frame, and fading as
+                                // the badge arrives: the fade covers the frame
+                                // or two a badge can take to be drawn.
+                                .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                        }
+                    }
+                    .animation(.easeOut(duration: 0.2), value: placeholderDue)
+                }
+            }
+    }
+
+    #if canImport(UIKit)
+    /// `LusterUIView`, drawn by an `ARView`: a `RealityView` taken off the
+    /// screen slows the whole app on a device for about a second, every other
+    /// time, and an `ARView` does not.
+    private var badge: some View {
+        BadgeView(view: self, report: $report)
+    }
+    #else
+    private var badge: some View {
         RealityView { content in
             // The studio's values are set against a standard range; letting
             // the view stretch them would light the badge differently from
@@ -207,32 +261,51 @@ public struct LusterView: View {
         .onScrollVisibilityChange(threshold: 0.01) { visible in
             stage.onScreen = visible
         }
-        .onChange(of: stage.change) {
-            onStateChange?(stage.state)
-        }
-        .onChange(of: placeholderDue, initial: true) { _, due in
-            onPlaceholderChange?(due)
-        }
-        .accessibilityElement()
-        .accessibilityLabel(Text("Badge"))
-        // Outside the badge's element, so that what it says is heard.
-        .overlay {
-            if let placeholder {
-                ZStack {
-                    if placeholderDue {
-                        placeholder(stage.placeholderState(for: source, options: options))
-                            // There from the first frame, and fading as the
-                            // badge arrives: the fade covers the frame or two
-                            // a badge can take to be drawn.
-                            .transition(.asymmetric(insertion: .identity, removal: .opacity))
-                    }
-                }
-                .animation(.easeOut(duration: 0.2), value: placeholderDue)
-            }
+    }
+    #endif
+}
+
+#if canImport(UIKit)
+/// `LusterUIView`, given the view's arguments as they change, telling the
+/// view of its stage. It sees for itself how large it is, whether it is on
+/// the screen and whether the system asks for reduced motion. SwiftUI may
+/// hand it to another item, in a lazy grid say: it is then given that item's
+/// arguments, and mints its badge.
+private struct BadgeView: UIViewRepresentable {
+    let view: LusterView
+    @Binding var report: LusterReport
+
+    func makeUIView(context: Context) -> LusterUIView {
+        LusterUIView(source: view.source, options: view.options, appearance: view.appearance)
+    }
+
+    func updateUIView(_ badge: LusterUIView, context: Context) {
+        badge.set(source: view.source, options: view.options)
+        badge.badgeAppearance = view.appearance
+        badge.momentumEnabled = view.momentumEnabled
+        badge.zoomEnabled = view.zoomEnabled
+        badge.restingTilt = view.restingTilt
+        badge.restingSpin = view.restingSpin
+        badge.autoRotationEnabled = view.autoRotationEnabled
+        badge.autoRotationSpeed = view.autoRotationSpeed
+        badge.entranceDuration = view.entranceDuration
+        badge.entrance = view.entrance
+        // The placeholder is the view's, over this one; while it is up a
+        // touch is left to it.
+        badge.placeholderOverlaid = view.placeholder != nil
+        // Told later, as the stage's state is set: not while SwiftUI updates.
+        let report = $report
+        badge.onReport = { report.wrappedValue = $0 }
+        // A view handed over from another item tells of its own stage.
+        let now = badge.report
+        if now.change != self.report.change || now.showing != self.report.showing {
+            Task { @MainActor in report.wrappedValue = badge.report }
         }
     }
 }
+#endif
 
+#if !canImport(UIKit)
 /// Two values SwiftUI can watch together.
 private struct Pair<A: Hashable & Sendable, B: Hashable & Sendable>: Hashable, Sendable {
     let a: A
@@ -243,6 +316,7 @@ private struct Pair<A: Hashable & Sendable, B: Hashable & Sendable>: Hashable, S
         self.b = b
     }
 }
+#endif
 
 extension Color {
     /// A colour from the engine's palette, in sRGB.

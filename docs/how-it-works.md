@@ -116,8 +116,10 @@ for the enamel, it shows the colours the document paints.
 
 ## Renderers
 
-- **Apple** — RealityKit. `LusterUIView` and `LusterNSView` are drawn by an `ARView`
-  with no camera rather than by SwiftUI.
+- **Apple** — RealityKit. On iOS, `LusterView` and `LusterUIView` are drawn by an
+  `ARView` with no camera: a SwiftUI `RealityView` taken off the screen slows the whole
+  app on a device for about a second, every other time, and an `ARView` does not. On
+  macOS, `LusterView` and `LusterNSView` are drawn by a `RealityView`.
 - **Android** — Filament, straight from the engine's buffers and textures with no glTF
   in between, shaded with gltfio's ubershaders as the same badge's glTF would be. The
   studio is built as a cubemap at runtime, so no baked environment travels with the

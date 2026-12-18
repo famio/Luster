@@ -113,9 +113,8 @@ runs off the UI thread, and the previous badge stays on screen while a new one i
 struck.
 
 To show another badge, give the same view a new `source` rather than making the view
-anew (with `.id`, say). On iOS, a SwiftUI `LusterView` taken off the screen slows the
-whole app for about a second while RealityKit lets it go; a badge view made in that time
-moves its entrance on by a frame at a time through the slow frames, so that it is seen.
+anew (with `.id`, say): the badge on screen stays until the new one is struck, where a
+new view starts empty.
 
 The view draws nothing behind the badge, so the background is yours: a colour, a
 gradient, a photo, or nothing.
