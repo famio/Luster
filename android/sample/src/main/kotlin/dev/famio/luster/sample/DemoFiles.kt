@@ -2,45 +2,17 @@ package dev.famio.luster.sample
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.view.Choreographer
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import android.widget.Toast
+import androidx.annotation.StringRes
 import dev.famio.luster.LusterBadge
 import dev.famio.luster.LusterColor
 import dev.famio.luster.LusterSource
+import dev.famio.luster.LusterState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-/**
- * What the demo shows: the document, what the SVG button calls it, and the
- * menus' settings. The same whichever view draws the badge.
- */
-class DemoState(source: LusterSource, title: String, settings: DemoSettings) {
-    var source by mutableStateOf(source)
-    var title by mutableStateOf(title)
-    var settings by mutableStateOf(settings)
-
-    companion object {
-        /** The document the demo opens on; any other is opened from a file. */
-        const val SAMPLE = "namiura"
-        const val SAMPLE_TITLE = "Namiura"
-
-        fun of(context: Context, launch: Launch) = when (val url = launch.url) {
-            null -> DemoState(
-                sample(context, launch.sample),
-                if (launch.sample == SAMPLE) SAMPLE_TITLE else launch.sample,
-                launch.settings,
-            )
-            else -> DemoState(
-                LusterSource.url(url),
-                url.substringAfterLast('/').replace(Regex("\\.svg$", RegexOption.IGNORE_CASE), ""),
-                launch.settings,
-            )
-        }
-    }
-}
 
 /** A bundled SVG, by its asset name. */
 fun sample(context: Context, name: String): LusterSource =
@@ -64,11 +36,44 @@ suspend fun writeGlb(context: Context, uri: Uri, badge: LusterBadge, metal: Lust
     return glb.size
 }
 
+/** What went wrong, for a person to read. */
+val Throwable.reason: String get() = message ?: toString()
+
+/** Tells the user, briefly, what saving or opening a file came to. */
+fun Context.toast(@StringRes text: Int, vararg args: Any) =
+    Toast.makeText(this, getString(text, *args), Toast.LENGTH_SHORT).show()
+
+/**
+ * The status line: what the badge reports, and for a badge that is ready, how
+ * long it took and the longest gap between frames meanwhile. [start] it while
+ * the screen is shown.
+ */
+class MintStatus {
+    private val gaps = FrameGaps()
+    private var started = 0L
+
+    fun start() = gaps.start()
+
+    fun stop() = gaps.stop()
+
+    fun of(state: LusterState): String = when (state) {
+        is LusterState.Idle -> "idle"
+        is LusterState.Minting -> {
+            gaps.reset()
+            started = SystemClock.elapsedRealtime()
+            "minting…"
+        }
+        is LusterState.Ready -> "ready ${state.badge.designKey.take(6)} · " +
+            "${SystemClock.elapsedRealtime() - started} ms · longest frame gap ${gaps.longest} ms"
+        is LusterState.Failed -> "failed: ${state.error}"
+    }
+}
+
 /**
  * The longest time between frames since [reset], in milliseconds. A mint
  * that blocked the main thread shows up as a long gap.
  */
-class FrameGaps {
+private class FrameGaps {
     var longest = 0L
         private set
     private var last = 0L

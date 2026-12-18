@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The line between rows, from under the names to the edge. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetLeft="52dp">
+    <shape android:shape="rectangle">
+        <solid android:color="@color/divider" />
+        <size android:height="0.5dp" />
+    </shape>
+</inset>

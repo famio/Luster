@@ -11,6 +11,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('a badge is struck and shown', (tester) async {
+    app.showStatus = true;
     app.main();
     // The mint runs on the engine's threads, out of `pumpAndSettle`'s sight:
     // wait instead for the view to say the badge is ready.
@@ -40,7 +41,7 @@ void main() {
     ]);
     expect(both[1], both[0]);
 
-    // The GLB button's bytes: a glTF binary, the same every time for the
+    // The Export GLB row's bytes: a glTF binary, the same every time for the
     // same badge and metal, and another metal plates it differently.
     final glb = await badge.glb();
     expect(String.fromCharCodes(glb.sublist(0, 4)), 'glTF');

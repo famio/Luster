@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    A slider's row: its value, which can be copied into an app, over the slider that sets it, with
+    a button that resets it under the icon.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <include
+        android:id="@+id/heading"
+        layout="@layout/row" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="12dp">
+
+        <!--
+            Centred under the row's icon. It reaches into the slider's own padding, so the slider
+            starts where it would without it. Named after its slider in code.
+        -->
+        <ImageButton
+            android:id="@+id/reset"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="9dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_reset"
+            app:tint="@color/reset_tint"
+            tools:ignore="ContentDescription" />
+
+        <SeekBar
+            android:id="@+id/slider"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-9dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+</LinearLayout>

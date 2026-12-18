@@ -108,13 +108,15 @@ jobs:
       - run: Scripts/build-xcframework.sh release
       - run: swift test --package-path Apps/LusterMac
       - run: swift build --package-path Tools/LusterShot
-      - name: The demo builds for the iOS simulator
+      - name: The demos build for the iOS simulator
         working-directory: Examples/LusterDemo
         run: |
           brew install xcodegen
           xcodegen generate
-          xcodebuild build -project LusterDemo.xcodeproj -scheme LusterDemo-iOS \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+          for scheme in LusterDemo-SwiftUI LusterDemo-UIKit; do
+            xcodebuild build -project LusterDemo.xcodeproj -scheme "$scheme" \
+              -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+          done
       # What the engine makes of the fixtures must still be what the dumps say.
       - run: Scripts/parity.sh
 
@@ -132,7 +134,7 @@ jobs:
       - run: Scripts/build-android.sh
       - name: Generated bindings are up to date
         run: git diff --exit-code android/luster/src/main/kotlin/dev/famio/luster/core
-      - run: ./gradlew :luster:testDebugUnitTest :luster:assembleRelease :luster-compose:assembleRelease :sample:assembleDebug lint
+      - run: ./gradlew :luster:testDebugUnitTest :luster:assembleRelease :luster-compose:assembleRelease :sample:assembleDebug lint :sample:lintViewsDebug
         working-directory: android
 
   flutter:

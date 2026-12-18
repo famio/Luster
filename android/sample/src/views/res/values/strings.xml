@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Luster View</string>
+    <!-- The status line, as the Compose app's. -->
+    <string name="saving">saving %1$s.glb…</string>
+    <string name="exported">exported %1$s.glb · %2$d KB</string>
+    <string name="not_saved">not saved</string>
+    <string name="failed">failed: %1$s</string>
+</resources>

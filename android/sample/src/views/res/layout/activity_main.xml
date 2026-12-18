@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The badge, a square as wide as the window, then the table scrolling in
+     what is left, down to the bottom edge, then the status line if it is
+     asked for. The navigation bar's height is set in code: under the table,
+     or under the status line when it is shown. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <dev.famio.luster.sample.SquareLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <dev.famio.luster.LusterView
+            android:id="@+id/badge"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- The badge's placeholder: the view shows it until the badge is on screen. -->
+        <FrameLayout
+            android:id="@+id/placeholder"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <ProgressBar
+                android:id="@+id/spinner"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center" />
+
+            <!-- In the spinner's place when the badge could not be made: that it could not, and why. -->
+            <LinearLayout
+                android:id="@+id/failure"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="24dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_warning"
+                    app:tint="@color/secondary_label" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/badge_failed"
+                    android:textColor="@color/label"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/failure_reason"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="4"
+                    android:textColor="@color/secondary_label"
+                    android:textSize="13sp"
+                    tools:text="the document has nothing to mint" />
+            </LinearLayout>
+        </FrameLayout>
+    </dev.famio.luster.sample.SquareLayout>
+
+    <ScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:id="@+id/table"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/table"
+            android:divider="@drawable/divider"
+            android:orientation="vertical"
+            android:showDividers="middle" />
+    </ScrollView>
+
+    <TextView
+        android:id="@+id/status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="middle"
+        android:fontFamily="monospace"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="8dp"
+        android:singleLine="true"
+        android:textColor="@color/secondary_label"
+        android:textSize="11sp"
+        android:visibility="gone"
+        tools:text="ready 3f9a1c · 412 ms · longest frame gap 18 ms" />
+</LinearLayout>

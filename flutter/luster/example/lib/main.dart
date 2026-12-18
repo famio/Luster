@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -24,12 +25,22 @@ const sample = (asset: 'assets/svg/namiura.svg', title: 'Namiura');
 /// `--dart-define=LUSTER_URL=<url>` opens on a document on the web instead.
 const startingUrl = String.fromEnvironment('LUSTER_URL');
 
+/// `--dart-define=LUSTER_STATUS=true` shows the status line under the table:
+/// what the badge reports, and how long a mint took.
+/// A variable, so that the integration test can show it.
+var showStatus = const bool.fromEnvironment('LUSTER_STATUS');
+
 void main() {
   // Start the engine without waiting: the badge view waits for it, so the rest
   // of the UI shows at once.
   unawaited(Luster.init());
   runApp(const DemoApp());
 }
+
+/// The engine's resting pose and entrance length (luster-core's style.rs):
+/// the sliders start on them. The library reads its own from the engine,
+/// which is not up yet when the demo's state is made.
+const engineRestingTilt = 0.12, engineRestingSpin = -0.35, engineEntranceDuration = 1.0;
 
 /// Follows the system's light or dark appearance, in greys, as the iOS demo
 /// does.
@@ -55,8 +66,9 @@ class DemoApp extends StatelessWidget {
   );
 }
 
-/// The choices the menus offer, as the iOS demo names them.
-const lines = [('Plated', false), ('Metal', true)];
+/// The choices the menus offer, as the iOS demo names them. Each menu is
+/// called after the argument it sets.
+const metalLinesChoices = [('Off', false), ('On', true)];
 
 /// Each metal is read from the engine when it is used, as the engine may
 /// still be loading while the menus show.
@@ -66,6 +78,82 @@ final metals = <(String, LusterColor? Function())>[
   ('Copper', () => LusterColor.copper),
 ];
 const lightings = [('Showcase', LusterLighting.showcase), ('Off', LusterLighting.off)];
+
+/// One of the demo's sliders: what it is called, after the argument it sets,
+/// its ends, how many stops there are to one unit, the value its reset
+/// button sets, and how the value it sets reads, as it can be copied into an
+/// app.
+typedef SliderSpec = ({
+  String title,
+  IconData icon,
+  double min,
+  double max,
+  int perUnit,
+  double reset,
+  String Function(double value) text,
+});
+
+/// [value] on [spec]'s nearest stop, within its ends: stops land on whole
+/// fractions of a unit, and exactly 0 at 0.
+double _stop(SliderSpec spec, double value) =>
+    ((value * spec.perUnit).round() / spec.perUnit).clamp(spec.min, spec.max);
+
+String _radians(double value) => '${value >= 0 ? '+' : ''}${value.toStringAsFixed(2)} rad';
+
+/// How far the badge leans back at rest, radians, within the limit a drag has.
+final SliderSpec restingTiltSlider = (
+  title: 'Resting tilt',
+  icon: CupertinoIcons.arrow_up_down,
+  min: -0.55,
+  max: 0.55,
+  perUnit: 100,
+  reset: engineRestingTilt,
+  text: _radians,
+);
+
+/// How far the badge is turned at rest, radians.
+final SliderSpec restingSpinSlider = (
+  title: 'Resting spin',
+  icon: CupertinoIcons.rotate_right,
+  min: -3.14,
+  max: 3.14,
+  perUnit: 100,
+  reset: engineRestingSpin,
+  text: _radians,
+);
+
+/// How fast the badge turns on its own, radians a second: 0 is off, and to
+/// the right the face moves right.
+final SliderSpec autoRotationSpeedSlider = (
+  title: 'Auto rotation speed',
+  icon: CupertinoIcons.arrow_2_circlepath,
+  min: -3.0,
+  max: 3.0,
+  perUnit: 20,
+  reset: 0,
+  text: (double v) => v == 0 ? 'Off' : '${v > 0 ? '+' : ''}${v.toStringAsFixed(2)} rad/s',
+);
+
+/// How long an entrance takes, seconds.
+final SliderSpec entranceDurationSlider = (
+  title: 'Entrance duration',
+  icon: CupertinoIcons.timer,
+  min: 0.2,
+  max: 3.0,
+  perUnit: 10,
+  reset: engineEntranceDuration,
+  text: (double v) => '${v.toStringAsFixed(1)} s',
+);
+
+/// How a new badge is brought on. Picking one makes the badge view again, so
+/// it plays as it would where a view brings a badge on.
+const entrances = [
+  ('None', LusterEntrance.none),
+  ('Spin left', LusterEntrance.spinLeft),
+  ('Spin right', LusterEntrance.spinRight),
+  ('Flip up', LusterEntrance.flipUp),
+  ('Flip down', LusterEntrance.flipDown),
+];
 
 class DemoPage extends StatefulWidget {
   const DemoPage({super.key});
@@ -85,9 +173,24 @@ class _DemoPageState extends State<DemoPage> {
     'off' => LusterLighting.off,
     _ => LusterLighting.showcase,
   };
+
+  /// How fast the badge turns on its own, radians a second; 0, it does not.
+  /// Negative turns it the other way.
+  double spin = 0;
+  double restingTilt = engineRestingTilt;
+  double restingSpin = engineRestingSpin;
+  LusterEntrance entrance = LusterEntrance.none;
+
+  /// How long an entrance takes, seconds.
+  double entranceDuration = engineEntranceDuration;
+
+  /// How many times an entrance has been picked: the badge view is made
+  /// again for each, so it mints the source again and plays the entrance from
+  /// the resting pose, with nothing left of a drag or a turn on its own.
+  int entrancesPicked = 0;
   String status = 'loading';
 
-  /// The badge on screen, once it is ready: what the GLB button writes out.
+  /// The badge on screen, once it is ready: what the Export GLB row writes out.
   LusterBadge? badge;
   bool exporting = false;
   Duration longestFrame = Duration.zero;
@@ -157,7 +260,17 @@ class _DemoPageState extends State<DemoPage> {
       });
     } catch (error) {
       setState(() => status = 'failed: $error');
+      _tell("Couldn't open: ${_reason(error)}");
     }
+  }
+
+  /// What went wrong, for a person to read.
+  static String _reason(Object error) => error is LusterException ? error.message : '$error';
+
+  /// Tells the user, briefly, what saving or opening a file came to.
+  void _tell(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Writes the badge on screen as a GLB, in the metal it is shown in, where
@@ -175,11 +288,18 @@ class _DemoPageState extends State<DemoPage> {
         type: FileType.custom,
         allowedExtensions: ['glb'],
       );
+      if (!mounted) return;
       if (saved != null) {
         setState(() => status = 'exported $svgTitle.glb · ${bytes.length ~/ 1024} KB');
+        _tell('Saved $svgTitle.glb (${bytes.length ~/ 1024} KB)');
+      } else {
+        setState(() => status = 'not saved');
+        _tell('Not saved');
       }
     } catch (error) {
+      if (!mounted) return;
       setState(() => status = 'failed: $error');
+      _tell("Couldn't save: ${_reason(error)}");
     } finally {
       if (mounted) setState(() => exporting = false);
     }
@@ -212,97 +332,152 @@ class _DemoPageState extends State<DemoPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.of(context);
+    // The window is drawn under the system's bars: what they cover at the sides and the bottom,
+    // and at least a margin.
+    final insets = MediaQuery.paddingOf(context);
+    final sides = EdgeInsets.only(left: 16 + insets.left, right: 16 + insets.right);
+    final bottom = math.max(16.0, insets.bottom);
     return Scaffold(
       body: Column(
         children: [
-          Expanded(
+          // A square as wide as the window; the table scrolls in what is left.
+          AspectRatio(
+            aspectRatio: 1,
             child: LusterView(
+              key: ValueKey(entrancesPicked),
               source: source,
               options: LusterOptions(metalLines: metalLines),
               appearance: LusterAppearance(
                 metal: metals.firstWhere((m) => m.$1 == metal).$2(),
                 lighting: lighting,
               ),
+              restingTilt: restingTilt,
+              restingSpin: restingSpin,
+              autoRotationEnabled: spin != 0,
+              autoRotationSpeed: spin,
+              entrance: entrance,
+              entranceDuration: Duration(microseconds: (entranceDuration * 1e6).round()),
               onStateChange: _onState,
-              // The status line says why a badge failed.
-              placeholder: (context, state) => state is LusterMinting
-                  ? const CircularProgressIndicator()
-                  : const SizedBox.shrink(),
+              placeholder: (context, state) => switch (state) {
+                LusterFailed(:final error) => Failure(reason: _reason(error)),
+                LusterMinting() => const CircularProgressIndicator(),
+                _ => const SizedBox.shrink(),
+              },
             ),
           ),
-          SafeArea(
-            top: false,
-            minimum: const EdgeInsets.only(bottom: 16),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    spacing: 4,
+          // Down to the window's bottom edge, under the home indicator or the navigation bar,
+          // unless the status line is there: the last row scrolls up clear of it.
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: sides.copyWith(top: 16, bottom: showStatus ? 8 : bottom),
                     children: [
-                      Expanded(
-                        child: BarButton(
-                          icon: CupertinoIcons.folder,
-                          label: svgTitle,
-                          onPressed: _open,
-                        ),
-                      ),
-                      Expanded(
-                        child: ChoiceMenu(
-                          title: 'Lines',
-                          icon: CupertinoIcons.scribble,
-                          choices: lines,
-                          selected: metalLines,
-                          onSelected: (v) => setState(() => metalLines = v),
-                        ),
-                      ),
-                      Expanded(
-                        child: ChoiceMenu(
-                          title: 'Metal',
-                          icon: CupertinoIcons.paintbrush,
-                          choices: [for (final (name, _) in metals) (name, name)],
-                          selected: metal,
-                          // Only gold is shown until the engine is ready.
-                          onSelected: (v) async {
-                            await Luster.init();
-                            if (mounted) setState(() => metal = v);
-                          },
-                        ),
-                      ),
-                      Expanded(
-                        child: ChoiceMenu(
-                          title: 'Light',
-                          icon: CupertinoIcons.lightbulb,
-                          choices: lightings,
-                          selected: lighting,
-                          onSelected: (v) => setState(() => lighting = v),
-                        ),
-                      ),
-                      Expanded(
-                        child: BarButton(
-                          icon: CupertinoIcons.square_arrow_up,
-                          label: 'GLB',
-                          // Until a badge is ready there is nothing to write.
-                          onPressed: badge == null || exporting ? null : _export,
+                      Material(
+                        color: scheme.surfaceContainerHigh,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: ListTile.divideTiles(
+                            context: context,
+                            tiles: [
+                              SettingRow(
+                                icon: CupertinoIcons.folder,
+                                title: 'Source',
+                                value: svgTitle,
+                                accessory: CupertinoIcons.chevron_right,
+                                onPressed: _open,
+                              ),
+                              ChoiceMenu(
+                                title: 'Metal lines',
+                                icon: CupertinoIcons.scribble,
+                                choices: metalLinesChoices,
+                                selected: metalLines,
+                                onSelected: (v) => setState(() => metalLines = v),
+                              ),
+                              ChoiceMenu(
+                                title: 'Metal',
+                                icon: CupertinoIcons.paintbrush,
+                                choices: [for (final (name, _) in metals) (name, name)],
+                                selected: metal,
+                                // Only gold is shown until the engine is ready.
+                                onSelected: (v) async {
+                                  await Luster.init();
+                                  if (mounted) setState(() => metal = v);
+                                },
+                              ),
+                              ChoiceMenu(
+                                title: 'Lighting',
+                                icon: CupertinoIcons.lightbulb,
+                                choices: lightings,
+                                selected: lighting,
+                                onSelected: (v) => setState(() => lighting = v),
+                              ),
+                              SliderRow(
+                                spec: restingTiltSlider,
+                                value: restingTilt,
+                                onChanged: (v) => setState(() => restingTilt = v),
+                              ),
+                              SliderRow(
+                                spec: restingSpinSlider,
+                                value: restingSpin,
+                                onChanged: (v) => setState(() => restingSpin = v),
+                              ),
+                              SliderRow(
+                                spec: autoRotationSpeedSlider,
+                                value: spin,
+                                onChanged: (v) => setState(() => spin = v),
+                              ),
+                              ChoiceMenu(
+                                title: 'Entrance',
+                                icon: CupertinoIcons.sparkles,
+                                choices: entrances,
+                                selected: entrance,
+                                // Any choice, the one already set too, makes the view again.
+                                onSelected: (v) => setState(() {
+                                  entrance = v;
+                                  entrancesPicked++;
+                                  // The badge it is over goes with the view.
+                                  badge = null;
+                                }),
+                              ),
+                              SliderRow(
+                                spec: entranceDurationSlider,
+                                value: entranceDuration,
+                                onChanged: (v) => setState(() => entranceDuration = v),
+                              ),
+                              SettingRow(
+                                icon: CupertinoIcons.square_arrow_up,
+                                title: 'Export GLB',
+                                // Until a badge is ready there is nothing to write.
+                                onPressed: badge == null || exporting ? null : _export,
+                              ),
+                            ],
+                          ).toList(),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    status,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Menlo',
-                      fontFamilyFallback: const ['monospace'],
-                      fontSize: 11,
-                      color: scheme.onSurfaceVariant,
+                ),
+                if (showStatus)
+                  Padding(
+                    padding: sides.copyWith(bottom: bottom),
+                    child: Text(
+                      status,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Menlo',
+                        fontFamilyFallback: const ['monospace'],
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
           ),
         ],
@@ -311,39 +486,31 @@ class _DemoPageState extends State<DemoPage> {
   }
 }
 
-/// A grey capsule with an icon over a caption, like the iOS demo's buttons.
-class BarButton extends StatelessWidget {
-  const BarButton({super.key, required this.icon, required this.label, required this.onPressed});
+/// Where the badge would be, when it could not be made: that it could not,
+/// and why.
+class Failure extends StatelessWidget {
+  const Failure({super.key, required this.reason});
 
-  final IconData icon;
-  final String label;
-  final VoidCallback? onPressed;
+  final String reason;
 
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.of(context);
-    return FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: scheme.surfaceContainerHighest,
-        foregroundColor: scheme.onSurface,
-        minimumSize: const Size.fromHeight(56),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-        shape: const StadiumBorder(),
-      ),
+    return Padding(
+      padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        spacing: 4,
         children: [
-          Icon(icon, size: 22),
-          const SizedBox(height: 3),
-          // A longer name ("Showcase") shrinks a little rather than being cut.
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-            ),
+          Icon(CupertinoIcons.exclamationmark_triangle, size: 36, color: scheme.onSurfaceVariant),
+          const SizedBox(height: 4),
+          Text("Couldn't make a badge", style: TextTheme.of(context).bodyLarge),
+          Text(
+            reason,
+            textAlign: TextAlign.center,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: TextTheme.of(context).bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -351,8 +518,121 @@ class BarButton extends StatelessWidget {
   }
 }
 
-/// A bar button that opens a menu of choices, checking the one that is set,
-/// and shows that one as its caption.
+/// A row of the table: an icon and a name, then what is set, then a mark of
+/// what a tap does. Greyed out while [onPressed] is null, unless it is a
+/// heading that is not [dimmed].
+class SettingRow extends StatelessWidget {
+  const SettingRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.value,
+    this.accessory,
+    required this.onPressed,
+    this.dimmed = true,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? value;
+  final IconData? accessory;
+  final VoidCallback? onPressed;
+
+  /// Whether a row with no [onPressed] is greyed out; a heading is not.
+  final bool dimmed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ColorScheme.of(context);
+    return ListTile(
+      enabled: onPressed != null || !dimmed,
+      onTap: onPressed,
+      minTileHeight: 48,
+      leading: Icon(icon, color: scheme.primary),
+      title: Text(title),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          if (value case final value?)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 180),
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+            ),
+          if (accessory case final accessory?) Icon(accessory, size: 16, color: scheme.outline),
+        ],
+      ),
+    );
+  }
+}
+
+/// A slider's row: its value, which can be copied into an app, over the
+/// slider that sets it. Under the icon, a button sets the value back; it is
+/// off while the value is on its reset value.
+class SliderRow extends StatelessWidget {
+  const SliderRow({super.key, required this.spec, required this.value, required this.onChanged});
+
+  final SliderSpec spec;
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final perUnit = spec.perUnit;
+    final reset = _stop(spec, spec.reset);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SettingRow(
+          icon: spec.icon,
+          title: spec.title,
+          value: spec.text(value),
+          onPressed: null,
+          dimmed: false,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          // The button is centred under the row's icon and reaches into the
+          // slider's own padding, so the slider starts where it would without it.
+          child: Stack(
+            alignment: AlignmentDirectional.centerStart,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 40, end: 8),
+                child: Slider(
+                  value: value,
+                  min: spec.min,
+                  max: spec.max,
+                  divisions: ((spec.max - spec.min) * perUnit).round(),
+                  semanticFormatterCallback: spec.text,
+                  onChanged: (v) => onChanged(_stop(spec, v)),
+                ),
+              ),
+              PositionedDirectional(
+                start: 8,
+                child: IconButton(
+                  icon: const Icon(CupertinoIcons.arrow_counterclockwise, size: 18),
+                  tooltip: 'Reset ${spec.title}',
+                  color: ColorScheme.of(context).primary,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _stop(spec, value) == reset ? null : () => onChanged(reset),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A row that opens a menu of choices, checking the one that is set, and
+/// shows that one as its value.
 class ChoiceMenu<T> extends StatelessWidget {
   const ChoiceMenu({
     super.key,
@@ -373,6 +653,8 @@ class ChoiceMenu<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final current = choices.where((c) => c.$2 == selected).firstOrNull;
     return MenuAnchor(
+      // The choices open at the row's end, under what is set.
+      style: const MenuStyle(alignment: AlignmentDirectional.bottomEnd),
       menuChildren: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -387,9 +669,11 @@ class ChoiceMenu<T> extends StatelessWidget {
             child: Text(name),
           ),
       ],
-      builder: (context, controller, _) => BarButton(
+      builder: (context, controller, _) => SettingRow(
         icon: icon,
-        label: current?.$1 ?? '—',
+        title: title,
+        value: current?.$1 ?? '—',
+        accessory: CupertinoIcons.chevron_up_chevron_down,
         onPressed: () => controller.isOpen ? controller.close() : controller.open(),
       ),
     );

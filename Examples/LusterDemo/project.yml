@@ -15,11 +15,14 @@ settings:
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 targets:
-  LusterDemo-iOS:
+  # The same demo twice, once in each UI framework, as an app of that kind
+  # would use the badge view: SwiftUI's LusterView and UIKit's LusterUIView.
+  LusterDemo-SwiftUI:
     type: application
     platform: iOS
     sources:
-      - Sources
+      - SwiftUI
+      - Shared
       - path: ../../fixtures/svg
         type: folder
         buildPhase: resources
@@ -27,34 +30,79 @@ targets:
       - package: Luster
         product: LusterUI
     info:
-      path: Info.plist
+      path: SwiftUI/Info.plist
       properties:
         UILaunchScreen: {}
-        CFBundleDisplayName: Luster
+        CFBundleDisplayName: Luster SwiftUI
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.famio.luster.demo
         TARGETED_DEVICE_FAMILY: "1,2"
-  LusterDemo-iOSUITests:
+  LusterDemo-UIKit:
+    type: application
+    platform: iOS
+    sources:
+      - UIKit
+      - Shared
+      - path: ../../fixtures/svg
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: Luster
+        product: LusterUI
+    info:
+      path: UIKit/Info.plist
+      properties:
+        UILaunchScreen: {}
+        CFBundleDisplayName: Luster UIKit
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.famio.luster.demo.uikit
+        TARGETED_DEVICE_FAMILY: "1,2"
+  LusterDemo-SwiftUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [UITests]
+    sources: [UITests/SwiftUI, UITests/Shared]
     dependencies:
-      - target: LusterDemo-iOS
+      - target: LusterDemo-SwiftUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.famio.luster.demo.uitests
-        TEST_TARGET_NAME: LusterDemo-iOS
+        TEST_TARGET_NAME: LusterDemo-SwiftUI
+        GENERATE_INFOPLIST_FILE: YES
+  LusterDemo-UIKitTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests/UIKit, UITests/Shared]
+    dependencies:
+      - target: LusterDemo-UIKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.famio.luster.demo.uikit.uitests
+        TEST_TARGET_NAME: LusterDemo-UIKit
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  LusterDemo-iOS:
+  LusterDemo-SwiftUI:
     build:
       targets:
-        LusterDemo-iOS: all
-        LusterDemo-iOSUITests: [test]
+        LusterDemo-SwiftUI: all
+        LusterDemo-SwiftUITests: [test]
     test:
-      targets: [LusterDemo-iOSUITests]
+      targets: [LusterDemo-SwiftUITests]
+      environmentVariables:
+        LUSTER_SHOTS: $(LUSTER_SHOTS)
+  LusterDemo-UIKit:
+    build:
+      targets:
+        LusterDemo-UIKit: all
+        LusterDemo-UIKitTests: [test]
+    test:
+      targets: [LusterDemo-UIKitTests]
       environmentVariables:
         LUSTER_SHOTS: $(LUSTER_SHOTS)

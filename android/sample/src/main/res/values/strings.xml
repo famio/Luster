@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Where the badge would be, when it could not be made. -->
+    <string name="badge_failed">Couldn\'t make a badge</string>
+    <!-- What saving the GLB or opening an SVG came to, in a toast. -->
+    <string name="saved">Saved %1$s.glb (%2$d KB)</string>
+    <string name="save_cancelled">Not saved</string>
+    <string name="save_failed">Couldn\'t save: %1$s</string>
+    <string name="open_failed">Couldn\'t open: %1$s</string>
+</resources>

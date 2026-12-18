@@ -64,25 +64,27 @@ work — because a badge someone actually draws is nothing like a test shape.
 
 ## Demos and tools
 
-**`Examples/LusterDemo`** (iOS) takes these launch arguments:
+**`Examples/LusterDemo`** (iOS, the `LusterDemo-SwiftUI` and `LusterDemo-UIKit` apps) takes these launch arguments:
 
 | | |
 | --- | --- |
-| `-tab uikit` | Open on the UIKit tab |
 | `-url <url>` | Open on a document on the web |
+| `-status` | Show the status line: how long the badge took, the longest frame gap, what was saved. The UI tests set it |
 | `-cycle` | Measure minting and the longest main-thread frame gap |
-| `-compare` | Set `LusterView` above `LusterUIView`, to see that they draw alike |
+| `-compare` | The SwiftUI app only: set `LusterView` above `LusterUIView`, to see that they draw alike |
 
-**`android/sample`** takes these intent extras:
+**`android/sample`** (the `compose` and `views` flavors; the second is opened as `dev.famio.luster.sample.views/dev.famio.luster.sample.MainActivity`) takes these intent extras:
 
 | | |
 | --- | --- |
 | `--es url <url>` | Open on a document on the web (a debug build may fetch plain HTTP from the development machine, 10.0.2.2) |
-| `--ez bare true --es tab view` | Show one tab's badge alone, to compare stills |
-| `--ez list true` | Set badges in a scrolling list; with `--ez stills true`, stills (`LusterSnapshot`) instead |
+| `--ez bare true` | Show the app's badge alone, to compare stills |
+| `--ez list true` | The Compose app only: set badges in a scrolling list; with `--ez stills true`, stills (`LusterSnapshot`) instead |
+| `--ez status true` | Show the status line under the table: what the badge reports, how long a mint took, and the longest frame gap |
 
 **`flutter/luster/example`** opens on a document on the web with
-`--dart-define=LUSTER_URL=<url>`.
+`--dart-define=LUSTER_URL=<url>`, and shows the status line under the table with
+`--dart-define=LUSTER_STATUS=true`.
 
 **`Tools/LusterShot`** is a headless renderer:
 
