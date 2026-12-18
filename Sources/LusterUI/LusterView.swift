@@ -150,10 +150,12 @@ public struct LusterView: View {
             // every still taken of it.
             content.renderingEffects.dynamicRange = .standard
             content.add(stage.root)
-            let stage = stage
-            stage.updates = content.subscribe(to: SceneEvents.Update.self) { event in
-                MainActor.assumeIsolated { stage.step(event.deltaTime) }
-            }
+            // Held weakly, so that the stage, and with it the subscription,
+            // goes when the view does.
+            stage.updates = LusterSubscription(
+                content.subscribe(to: SceneEvents.Update.self) { [weak stage = stage] event in
+                    MainActor.assumeIsolated { stage?.step(event.deltaTime) }
+                })
         }
         .onGeometryChange(for: CGSize.self) { geometry in
             geometry.size
