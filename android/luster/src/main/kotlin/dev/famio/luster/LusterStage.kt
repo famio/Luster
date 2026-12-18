@@ -76,8 +76,8 @@ class LusterStage(private val context: Context) {
         val restingPose = floatArrayOf(handling.restingTilt, handling.restingSpin)
         /** How fast a view turns the badge on its own unless told otherwise, radians a second. */
         val autoRotationSpeed = handling.autoRotationSpeed
-        /** How long an entrance takes unless a view is told otherwise, seconds. */
-        val entranceDuration = handling.entranceDuration
+        /** How long an entrance takes unless a view is told otherwise, milliseconds. */
+        val entranceDurationMillis = Math.round(handling.entranceDuration * 1000)
         private val atRest = Look(1f, 0f, 0f)
         /**
          * What the studio's environment and camera are worth to this
@@ -183,8 +183,11 @@ class LusterStage(private val context: Context) {
             if (changed && value != LusterEntrance.NONE && model != null) enter()
         }
 
+    /** How long an entrance takes, milliseconds. */
+    var entranceDurationMillis = Companion.entranceDurationMillis
+
     /** How long an entrance takes, seconds. */
-    var entranceDuration = Companion.entranceDuration
+    private val entranceDuration get() = entranceDurationMillis / 1000f
 
     /** The entrance under way, and how far into it the badge is, seconds. */
     private var entering: Pair<LusterEntrance, Float>? = null
