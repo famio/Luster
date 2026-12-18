@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A slider's reset button: dimmed while the slider is on its reset value. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.38" android:color="@color/tint" android:state_enabled="false" />
+    <item android:color="@color/tint" />
+</selector>

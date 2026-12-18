@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The table's colours, as the Compose app's and the iOS one's. -->
+<resources>
+    <color name="table">#FFF2F2F7</color>
+    <color name="divider">#FFC6C6C8</color>
+    <color name="label">#FF000000</color>
+    <color name="secondary_label">#FF8E8E93</color>
+    <color name="accessory">#FFC7C7CC</color>
+    <color name="tint">#FF0A84FF</color>
+</resources>

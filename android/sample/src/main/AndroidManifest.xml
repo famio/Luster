@@ -3,7 +3,7 @@
     <!-- For the url extra: a document on the web. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="Luster"
+        android:label="@string/app_name"
         android:theme="@style/Theme.Luster"
         android:supportsRtl="true">
         <activity

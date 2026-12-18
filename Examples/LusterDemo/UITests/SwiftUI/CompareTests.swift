@@ -4,7 +4,7 @@ import XCTest
 /// can be compared. Written to $LUSTER_SHOTS. Run it once for each view:
 ///
 ///     LUSTER_SHOTS=<dir> TEST_RUNNER_LUSTER_COMPARE_VIEW=swiftui xcodebuild test \
-///         -scheme LusterDemo-iOS -only-testing:LusterDemo-iOSUITests/CompareTests …
+///         -scheme LusterDemo-SwiftUI -only-testing:LusterDemo-SwiftUITests/CompareTests …
 ///     LUSTER_SHOTS=<dir> xcodebuild test … (the same, for LusterUIView)
 ///
 /// then compare s-<name>.png with u-<name>.png: drawn alike, they match pixel
@@ -29,19 +29,19 @@ final class CompareTests: XCTestCase {
         }
         ready()
         shot(app, "\(tag)-1-showcase")
-        pick(app, menu: "Light", "Off")
+        pick(app, menu: "Lighting", "Off")
         shot(app, "\(tag)-2-off")
-        pick(app, menu: "Light", "Showcase")
+        pick(app, menu: "Lighting", "Showcase")
         pick(app, menu: "Metal", "Silver")
         shot(app, "\(tag)-3-silver")
         pick(app, menu: "Metal", "Copper")
         shot(app, "\(tag)-4-copper")
         pick(app, menu: "Metal", "Gold")
-        pick(app, menu: "Lines", "Metal")
+        pick(app, menu: "Metal lines", "On")
         ready()
         shot(app, "\(tag)-5-metal-lines")
-        pick(app, menu: "Lines", "Plated")
-        app.buttons.matching(identifier: "SVG").firstMatch.tap()
+        pick(app, menu: "Metal lines", "Off")
+        app.buttons.matching(identifier: "Source").firstMatch.tap()
         sleep(1)
         ready()
         shot(app, "\(tag)-6-next-sample")
@@ -81,16 +81,5 @@ final class CompareTests: XCTestCase {
         // The choice, inside the open menu: "Metal" is a menu's name as well.
         app.collectionViews.buttons[choice].firstMatch.tap()
         sleep(2)
-    }
-
-    private func shot(_ app: XCUIApplication, _ name: String) {
-        let png = app.screenshot().pngRepresentation
-        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        if let dir = ProcessInfo.processInfo.environment["LUSTER_SHOTS"] {
-            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
-        }
     }
 }

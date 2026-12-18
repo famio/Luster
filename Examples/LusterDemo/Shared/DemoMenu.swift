@@ -1,0 +1,212 @@
+import Foundation
+import LusterUI
+
+/// Everything the demo's menus set.
+struct DemoSettings: Equatable {
+    /// `-url <url>` opens on a document on the web instead of the first sample.
+    var source: LusterSource? =
+        DemoSettings.startingURL.map { .url($0) }
+        ?? Sample.first.map { .url($0.url) }
+    /// What the SVG row shows: the name of the document on the badge.
+    var sourceTitle =
+        DemoSettings.startingURL.map { $0.deletingPathExtension().lastPathComponent }
+        ?? Sample.first?.title ?? "—"
+
+    private static var startingURL: URL? {
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: "-url"), index + 1 < arguments.endIndex
+        else { return nil }
+        return URL(string: arguments[index + 1])
+    }
+    /// The lines and the edge's top left in the metal rather than plated in
+    /// the art's colours. `-metal-lines` opens on it, for screenshots.
+    var metalLines = CommandLine.arguments.contains("-metal-lines")
+    /// The metal and the light. `-lighting off` opens on the lamps' light,
+    /// for screenshots.
+    var appearance = LusterAppearance(lighting: DemoSettings.startingLighting)
+
+    private static var startingLighting: LusterLighting {
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: "-lighting"), index + 1 < arguments.endIndex
+        else { return .showcase }
+        return LusterLighting(rawValue: arguments[index + 1]) ?? .showcase
+    }
+
+    /// How fast the badge turns on its own, radians a second; 0, it does
+    /// not. Negative turns it the other way.
+    var autoRotationSpeed: Float = 0
+    /// The pose the badge opens on, and is turned to when another is set.
+    var restingTilt = LusterView.restingTilt
+    var restingSpin = LusterView.restingSpin
+    /// How a new badge is brought on.
+    var entrance = LusterEntrance.none
+    /// How long it takes, seconds.
+    var entranceDuration = Float(LusterView.entranceDuration)
+    /// Counts the entrances picked: each makes the view anew, so that it is
+    /// seen as an app would show it, coming on at its resting pose.
+    var entrancePicks = 0
+
+    var options: LusterOptions { LusterOptions(metalLines: metalLines) }
+
+    /// Puts `source` on the badge, under `title`.
+    mutating func show(_ source: LusterSource, titled title: String) {
+        self.source = source
+        sourceTitle = title
+    }
+
+    /// Puts a file the user picked on the badge, under its name.
+    mutating func open(_ url: URL) {
+        show(.url(url), titled: url.deletingPathExtension().lastPathComponent)
+    }
+}
+
+/// One of the demo's menus: what it is called, its choices, and which one is
+/// set. Each is called after the argument it sets, and its choices after the
+/// values, so that a row reads as the code that would set it. The SVG and the GLB are not menus: one has a row that opens a
+/// file, the other a row that saves one. Nor is the turning: its row has a
+/// slider for the speed.
+struct DemoMenu: Identifiable {
+    struct Item: Identifiable {
+        let title: String
+        let isOn: (DemoSettings) -> Bool
+        let apply: (inout DemoSettings) -> Void
+        var id: String { title }
+    }
+
+    let title: String
+    let symbol: String
+    let items: [Item]
+    var id: String { title }
+
+    /// What the menu's row shows: the choice that is set.
+    func current(_ settings: DemoSettings) -> String {
+        items.first { $0.isOn(settings) }?.title ?? "—"
+    }
+
+    /// The row before the menus, which opens an SVG file: `source`.
+    static let openTitle = "Source"
+    static let openSymbol = "folder"
+
+    /// The row after the menus, which saves the badge as a GLB.
+    static let exportTitle = "Export GLB"
+    static let exportSymbol = "square.and.arrow.up"
+
+    @MainActor static let lines = choices(
+        "Metal lines", "scribble.variable", \.metalLines,
+        [("Off", false), ("On", true)])
+
+    @MainActor static let metal = choices(
+        "Metal", "paintpalette", \.appearance.metal,
+        [
+            ("Gold", .gold),
+            ("Silver", .silver),
+            ("Copper", .copper),
+        ])
+
+    @MainActor static let light = choices(
+        "Lighting", "lightbulb", \.appearance.lighting,
+        [("Showcase", .showcase), ("Off", .off)])
+
+    /// Picking one, even the one set, makes the view anew to show it.
+    @MainActor static let intro = DemoMenu(
+        title: "Entrance", symbol: "sparkles",
+        items: [
+            ("None", LusterEntrance.none),
+            ("Spin left", .spinLeft),
+            ("Spin right", .spinRight),
+            ("Flip up", .flipUp),
+            ("Flip down", .flipDown),
+        ].map { name, value in
+            Item(
+                title: name, isOn: { $0.entrance == value },
+                apply: {
+                    $0.entrance = value
+                    $0.entrancePicks += 1
+                })
+        })
+
+    @MainActor private static func choices<Value: Equatable>(
+        _ title: String, _ symbol: String,
+        _ path: WritableKeyPath<DemoSettings, Value>,
+        _ values: [(String, Value)]
+    ) -> DemoMenu {
+        DemoMenu(
+            title: title, symbol: symbol,
+            items: values.map { name, value in
+                Item(
+                    title: name, isOn: { $0[keyPath: path] == value },
+                    apply: { $0[keyPath: path] = value })
+            })
+    }
+}
+
+/// One of the demo's sliders, for an argument that is a number: what it is
+/// called, its ends and step, and how its value reads.
+struct DemoSlider: Identifiable {
+    let title: String
+    let symbol: String
+    let range: ClosedRange<Float>
+    let step: Float
+    let value: WritableKeyPath<DemoSettings, Float>
+    /// What the row's ↺ puts back: the value the demo opens on.
+    let reset: Float
+    let describe: (Float) -> String
+    var id: String { title }
+
+    /// The name of the row's ↺, for VoiceOver and the UI tests.
+    var resetTitle: String { "Reset \(title)" }
+
+    /// Within the limit a drag has.
+    @MainActor static let restingTilt = DemoSlider(
+        title: "Resting tilt", symbol: "arrow.up.and.down.circle", range: -0.55...0.55,
+        step: 0.01, value: \.restingTilt, reset: LusterView.restingTilt,
+        describe: { String(format: "%+.2f rad", $0) })
+
+    @MainActor static let restingSpin = DemoSlider(
+        title: "Resting spin", symbol: "arrow.left.and.right.circle", range: -3.14...3.14,
+        step: 0.01, value: \.restingSpin, reset: LusterView.restingSpin,
+        describe: { String(format: "%+.2f rad", $0) })
+
+    /// 0 is off; to the right the face moves right.
+    @MainActor static let autoRotationSpeed = DemoSlider(
+        title: "Auto rotation speed", symbol: "arrow.triangle.2.circlepath", range: -3...3,
+        step: 0.05, value: \.autoRotationSpeed, reset: 0,
+        describe: { $0 == 0 ? "Off" : String(format: "%+.2f rad/s", $0) })
+
+    @MainActor static let entranceDuration = DemoSlider(
+        title: "Entrance duration", symbol: "timer", range: 0.2...3, step: 0.1,
+        value: \.entranceDuration, reset: Float(LusterView.entranceDuration),
+        describe: { String(format: "%.1f s", $0) })
+
+    /// Whether `value` is off the one the ↺ puts back, by more than the
+    /// slider's steps can miss it.
+    func isMoved(_ value: Float) -> Bool { abs(value - reset) > step / 2 }
+
+    /// The value nearest `raw` on the slider's steps.
+    func snapped(_ raw: Float) -> Float {
+        min(range.upperBound, max(range.lowerBound, (raw / step).rounded() * step))
+    }
+}
+
+/// The demo's table, top to bottom.
+enum DemoRow: Identifiable {
+    case open
+    case menu(DemoMenu)
+    case slider(DemoSlider)
+    case export
+
+    var id: String {
+        switch self {
+        case .open: DemoMenu.openTitle
+        case .menu(let menu): menu.title
+        case .slider(let slider): slider.title
+        case .export: DemoMenu.exportTitle
+        }
+    }
+
+    @MainActor static let all: [DemoRow] = [
+        .open, .menu(DemoMenu.lines), .menu(DemoMenu.metal), .menu(DemoMenu.light),
+        .slider(.restingTilt), .slider(.restingSpin), .slider(.autoRotationSpeed),
+        .menu(DemoMenu.intro), .slider(.entranceDuration), .export,
+    ]
+}

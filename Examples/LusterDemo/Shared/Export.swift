@@ -1,6 +1,5 @@
 import Foundation
 import LusterUI
-import SwiftUI
 import UniformTypeIdentifiers
 
 extension UTType {
@@ -28,20 +27,4 @@ extension DemoSettings {
 
     /// What the status line says when the save sheet is dismissed unsaved.
     static let notSaved = "not saved"
-}
-
-/// A GLB for SwiftUI's file exporter. It is only ever written.
-struct GLBFile: FileDocument {
-    static let readableContentTypes: [UTType] = [.glb]
-    let data: Data
-
-    init(_ data: Data) { self.data = data }
-
-    init(configuration: ReadConfiguration) throws {
-        throw CocoaError(.featureUnsupported)
-    }
-
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: data)
-    }
 }
