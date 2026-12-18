@@ -222,6 +222,21 @@ import Testing
     #expect(stage.pose == shown)
 }
 
+/// An entrance waits while the view is off the screen, and plays once it is
+/// on.
+@MainActor
+@Test func anEntranceWaitsOffTheScreen() async throws {
+    let stage = LusterStage()
+    stage.entrance = .spinLeft
+    stage.onScreen = false
+    await stage.load(.data(try sampleBadge()), options: .init(), appearance: .init())
+    for _ in 0..<30 { stage.step(1.0 / 60) }
+    #expect(stage.entering?.elapsed == 0)
+    stage.onScreen = true
+    stage.step(1.0 / 60)
+    #expect(stage.entering?.elapsed == 1.0 / 60)
+}
+
 /// A flip, which no tilt and spin can hold, runs on to its end under a
 /// touch.
 @MainActor
