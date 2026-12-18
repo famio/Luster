@@ -7,8 +7,6 @@ package struct LusterHandling: Sendable {
     package let spinPerPoint: Float
     package let tiltPerPoint: Float
     package let tiltLimit: Float
-    /// How fast a view turns the badge on its own, radians per second.
-    package let autoRotationSpeed: Float
     /// The closest a pinch brings the badge, times its size at rest.
     package let closest: Float
 
@@ -16,8 +14,7 @@ package struct LusterHandling: Sendable {
         let h = LusterCore.handling()
         return LusterHandling(
             spinPerPoint: h.spinPerPoint, tiltPerPoint: h.tiltPerPoint,
-            tiltLimit: h.tiltLimit, autoRotationSpeed: h.autoRotationSpeed,
-            closest: h.closest)
+            tiltLimit: h.tiltLimit, closest: h.closest)
     }()
 
     /// Brings the badge `zoom` times closer with `point` of its frame seen at

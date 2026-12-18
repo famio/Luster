@@ -65,8 +65,9 @@ public final class LusterUIView: UIView {
         didSet { stage.autoRotationSpeed = autoRotationSpeed }
     }
     /// How a new badge is brought on: at its pose at once, unless given. A
-    /// new one plays at once on the badge on screen; a touch ends it where it
-    /// is. None plays while the system asks for reduced motion.
+    /// new one plays at once on the badge on screen. A touch ends a spin
+    /// where it is, and a flip runs on to its end. None plays while the
+    /// system asks for reduced motion.
     public var entrance = LusterEntrance.none {
         didSet { reduceMotionChanged() }
     }
@@ -298,7 +299,8 @@ public final class LusterUIView: UIView {
     @objc private func reduceMotionChanged() {
         stage.momentumEnabled = momentumEnabled && !UIAccessibility.isReduceMotionEnabled
         stage.autoRotationEnabled = autoRotationEnabled && !UIAccessibility.isReduceMotionEnabled
-        stage.entrance = UIAccessibility.isReduceMotionEnabled ? .none : entrance
+        stage.reducesMotion = UIAccessibility.isReduceMotionEnabled
+        stage.entrance = entrance
     }
 }
 

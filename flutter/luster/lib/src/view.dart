@@ -82,8 +82,9 @@ class LusterView extends StatefulWidget {
   final double? autoRotationSpeed;
 
   /// How a new badge is brought on: at its pose at once unless given. A new
-  /// one plays at once on the badge on screen; a touch ends it where it is.
-  /// None plays while the system asks for reduced motion.
+  /// one plays at once on the badge on screen, and waits while the widget is
+  /// off the screen. A touch ends a spin where it is, and a flip runs on to
+  /// its end. None plays while the system asks for reduced motion.
   final LusterEntrance entrance;
 
   /// How long an entrance takes: the engine's, a second, unless given.
@@ -145,6 +146,17 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
   /// Whether the system asks for reduced motion, as last built.
   bool still = false;
 
+  /// The screen's size, as last built.
+  Size _screen = Size.zero;
+
+  /// Whether any of the widget is on the screen: an entrance moves on only
+  /// then, so that it is not played out unseen, in a list's cache, say.
+  bool get _onScreen {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || _screen.isEmpty) return true;
+    return (box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & _screen);
+  }
+
   /// The resting pose the widget gives, or the engine's.
   (double, double) get _restingPose => (
     (widget.restingTilt ?? handling.restingTilt).clamp(-handling.tiltLimit, handling.tiltLimit),
@@ -186,14 +198,13 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     if (entering != null) _turnOn();
   }
 
-  /// A touch ends the entrance where it is. A spin is kept as it is; what is
-  /// left of a flip, which no tilt and spin can hold, is put into the tilt,
-  /// within the limit a drag has.
+  /// A touch ends a spin entrance where it is, the spin kept in the pose. A
+  /// flip, which no tilt and spin can hold, runs on to its end under the
+  /// finger.
   void _settleEntrance() {
-    if (entering == null) return;
-    final (flipLeft, spinLeft) = _entranceLeft;
-    tilt = (tilt + flipLeft).clamp(-handling.tiltLimit, handling.tiltLimit);
-    spin += spinLeft;
+    final kind = entering?.$1;
+    if (kind != LusterEntrance.spinLeft && kind != LusterEntrance.spinRight) return;
+    spin += _entranceLeft.$2;
     entering = null;
     _pose();
   }
@@ -521,7 +532,7 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
   void _tick(double dt) {
     _pace(dt);
     final entering = this.entering;
-    if (entering != null) {
+    if (entering != null && _onScreen) {
       final (kind, elapsed) = entering;
       final now = elapsed + dt;
       this.entering = now < _entranceDuration ? (kind, now) : null;
@@ -677,6 +688,7 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _screen = MediaQuery.maybeSizeOf(context) ?? Size.zero;
     final moving = _moving;
     // Turning on its own, once it is built with a badge and nothing holds it.
     if (_turningOnItsOwn && !_frames.isActive) {
@@ -698,8 +710,9 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     // finger moving after starts another.
     final view = GestureDetector(
       onScaleStart: (d) {
-        // A trackpad's pinch puts no pointer down.
-        halted = true;
+        // A trackpad's pinch puts no pointer down. A touch before a badge
+        // is on screen leaves the one to come turning.
+        if (stage.showing) halted = true;
         _settleEntrance();
         if (widget.zoomEnabled && d.pointerCount >= 2) {
           _pinchStarted(d.localFocalPoint);
@@ -760,7 +773,7 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     final counted = Listener(
       onPointerDown: (_) {
         _down++;
-        halted = true;
+        if (stage.showing) halted = true;
       },
       onPointerUp: (_) => _lifted(),
       onPointerCancel: (_) => _lifted(),

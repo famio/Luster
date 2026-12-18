@@ -59,8 +59,9 @@ public struct LusterView: View {
     /// below zero the other way. A flick turns it the way it was flicked.
     public var autoRotationSpeed: Float
     /// How a new badge is brought on: at its pose at once, unless given. A
-    /// new one plays at once on the badge on screen; a touch ends it where it
-    /// is. None plays while the system asks for reduced motion.
+    /// new one plays at once on the badge on screen. A touch ends a spin
+    /// where it is, and a flip runs on to its end. None plays while the
+    /// system asks for reduced motion.
     public var entrance: LusterEntrance
     /// How long an entrance takes, seconds.
     public var entranceDuration: TimeInterval
@@ -197,7 +198,10 @@ public struct LusterView: View {
         .onChange(of: entranceDuration, initial: true) { _, duration in
             stage.entranceDuration = duration
         }
-        .onChange(of: reduceMotion ? LusterEntrance.none : entrance, initial: true) { _, entrance in
+        .onChange(of: reduceMotion, initial: true) { _, reduce in
+            stage.reducesMotion = reduce
+        }
+        .onChange(of: entrance, initial: true) { _, entrance in
             stage.entrance = entrance
         }
         .onChange(of: stage.change) {

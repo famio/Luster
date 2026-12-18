@@ -70,8 +70,10 @@ export class LusterView extends HTMLElement {
    *  given), `spin-left` or `spin-right`, turning in about its own vertical
    *  axis, or `flip-up` or `flip-down`, turning over from its back as a coin
    *  does; each named for the way its face moves, as a drag that way would
-   *  move it. A new one plays at once on the badge on screen; a touch ends it
-   *  where it is. None plays while the system asks for reduced motion. */
+   *  move it. A new one plays at once on the badge on screen, and waits while
+   *  the element is off the screen. A touch ends a spin where it is, and a
+   *  flip runs on to its end. None plays while the system asks for reduced
+   *  motion. */
   entrance: 'none' | 'spin-left' | 'spin-right' | 'flip-up' | 'flip-down';
   /** How long an entrance takes, seconds: a second unless given. */
   entranceDuration: number;

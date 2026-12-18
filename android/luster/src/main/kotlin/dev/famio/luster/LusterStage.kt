@@ -172,8 +172,9 @@ class LusterStage(private val context: Context) {
 
     /**
      * How a new badge is brought on. A new one plays at once on the badge on
-     * screen; a touch ends it where it is. None plays while the system has
-     * animations turned off.
+     * screen, and waits while the view is off the screen. A touch ends a spin
+     * where it is, and a flip runs on to its end. None plays while the system
+     * has animations turned off.
      */
     var entrance = LusterEntrance.NONE
         set(value) {
@@ -187,6 +188,12 @@ class LusterStage(private val context: Context) {
 
     /** The entrance under way, and how far into it the badge is, seconds. */
     private var entering: Pair<LusterEntrance, Float>? = null
+
+    /**
+     * Whether any of the view is on the screen, as its view last found: an
+     * entrance moves on only then, so that it is not played out unseen.
+     */
+    var onScreen = true
 
     /** Which way the badge turns on its own: the way it was last flicked. */
     private var direction = 1f
@@ -358,7 +365,7 @@ class LusterStage(private val context: Context) {
         if (released) return
         val dt = if (lastFrame == 0L) 0f else (frameTimeNanos - lastFrame) / 1_000_000_000f
         lastFrame = frameTimeNanos
-        entering?.let { (kind, elapsed) ->
+        entering?.takeIf { onScreen }?.let { (kind, elapsed) ->
             val now = elapsed + dt
             entering = if (now < entranceDuration) kind to now else null
             turn()
@@ -412,7 +419,8 @@ class LusterStage(private val context: Context) {
     fun dragStarted() {
         settleEntrance()
         dragging = true
-        halted = true
+        // A touch before a badge is on screen leaves the one to come turning.
+        if (model != null) halted = true
         velocity = 0f
     }
 
@@ -703,15 +711,14 @@ class LusterStage(private val context: Context) {
     }
 
     /**
-     * A touch ends the entrance where it is. A spin is kept as it is; what is
-     * left of a flip, which no tilt and spin can hold, is put into the tilt,
-     * within the limit a drag has.
+     * A touch ends a spin entrance where it is, the spin kept in the pose. A
+     * flip, which no tilt and spin can hold, runs on to its end under the
+     * finger.
      */
     private fun settleEntrance() {
-        if (entering == null) return
-        val (tilt, spin, flip) = shownPose()
-        pose[0] = min(handling.tiltLimit, max(-handling.tiltLimit, tilt + flip))
-        pose[1] = spin
+        val kind = entering?.first
+        if (kind != LusterEntrance.SPIN_LEFT && kind != LusterEntrance.SPIN_RIGHT) return
+        pose[1] = shownPose().second
         entering = null
         turn()
     }

@@ -98,11 +98,37 @@ import Testing
     #expect(stage.pose == held)
 }
 
+/// A touch before a badge is on screen, on the placeholder, leaves the
+/// badge to come turning.
+@MainActor
+@Test func aTouchBeforeTheBadgeLeavesItTurning() async throws {
+    let stage = LusterStage()
+    stage.autoRotationEnabled = true
+    stage.dragChanged(.zero)
+    stage.dragEnded(velocity: .zero)
+    await stage.load(.data(try sampleBadge()), options: .init(), appearance: .init())
+    let start = stage.pose
+    stage.step(1.0 / 60)
+    #expect(stage.pose != start)
+}
+
+/// At a speed of nought it turns no way, and the scene is left alone.
+@MainActor
+@Test func aSpeedOfNoughtLeavesTheBadgeStill() {
+    let stage = LusterStage()
+    stage.autoRotationEnabled = true
+    stage.autoRotationSpeed = 0
+    let start = stage.pose
+    for _ in 0..<10 { stage.step(1.0 / 60) }
+    #expect(stage.pose == start)
+}
+
 /// Whoever touched the badge wants to look at it: it stays where it was let
 /// go until it is turned on again.
 @MainActor
-@Test func aTouchStopsTheBadgeTurningOnItsOwnUntilItIsTurnedOnAgain() {
+@Test func aTouchStopsTheBadgeTurningOnItsOwnUntilItIsTurnedOnAgain() async throws {
     let stage = LusterStage()
+    await stage.load(.data(try sampleBadge()), options: .init(), appearance: .init())
     stage.autoRotationEnabled = true
     stage.dragChanged(.zero)
     stage.dragEnded(velocity: .zero)
@@ -168,28 +194,18 @@ import Testing
     #expect(stage.scene?.pose == stage.pose)
 }
 
-/// An entrance waits while the view's first frames come slowly, as they can
-/// before any reaches the screen, and then plays from its start; but not for
-/// ever, when every frame is slow.
+/// A frame too slow to be at pace moves an entrance on by one frame at 60 Hz
+/// only, so that it is not played out unseen; frames at pace keep its time.
 @MainActor
-@Test func anEntranceWaitsForFramesToComeAtPace() async throws {
+@Test func aSlowFrameMovesAnEntranceOnByOneFrame() async throws {
     let data = try sampleBadge()
     let stage = LusterStage()
     stage.entrance = .flipUp
     await stage.load(.data(data), options: .init(), appearance: .init())
     for _ in 0..<7 { stage.step(0.117) }
-    #expect(stage.entering?.elapsed == 0)
-    stage.step(1.0 / 60)
-    #expect(stage.entering?.elapsed == 1.0 / 60)
-    // Once begun, it keeps time whatever the frames.
-    stage.step(0.117)
-    #expect(stage.entering?.elapsed == 1.0 / 60 + 0.117)
-
-    let slow = LusterStage()
-    slow.entrance = .flipUp
-    await slow.load(.data(data), options: .init(), appearance: .init())
-    for _ in 0..<30 { slow.step(0.117) }
-    #expect(slow.entering == nil)
+    #expect(abs(stage.entering!.elapsed - 7.0 / 60) < 1e-9)
+    stage.step(1.0 / 30)
+    #expect(abs(stage.entering!.elapsed - 9.0 / 60) < 1e-9)
 }
 
 /// A touch ends the entrance where it has the badge, rather than jumping.
@@ -204,6 +220,47 @@ import Testing
     stage.dragChanged(.zero)
     #expect(stage.entering == nil)
     #expect(stage.pose == shown)
+}
+
+/// A flip, which no tilt and spin can hold, runs on to its end under a
+/// touch.
+@MainActor
+@Test func aFlipRunsOnUnderATouch() async throws {
+    let data = try sampleBadge()
+    let stage = LusterStage()
+    stage.entrance = .flipDown
+    await stage.load(.data(data), options: .init(), appearance: .init())
+    for _ in 0..<10 { stage.step(1.0 / 60) }
+    let pose = stage.pose
+    let flip = stage.shownFlip
+    stage.dragChanged(.zero)
+    #expect(stage.pose == pose)
+    #expect(stage.shownFlip == flip)
+    for _ in 0..<70 { stage.step(1.0 / 60) }
+    #expect(stage.entering == nil)
+}
+
+/// No entrance plays while the system asks for reduced motion; asked for
+/// midway, the one under way ends; and when it no longer asks, none plays
+/// again on the badge on screen.
+@MainActor
+@Test func reducedMotionPlaysNoEntrance() async throws {
+    let data = try sampleBadge()
+    let stage = LusterStage()
+    stage.entrance = .flipUp
+    stage.reducesMotion = true
+    await stage.load(.data(data), options: .init(), appearance: .init())
+    #expect(stage.entering == nil)
+    stage.reducesMotion = false
+    #expect(stage.entering == nil)
+
+    let midway = LusterStage()
+    midway.entrance = .spinLeft
+    await midway.load(.data(data), options: .init(), appearance: .init())
+    midway.step(1.0 / 60)
+    midway.reducesMotion = true
+    #expect(midway.entering == nil)
+    #expect(midway.scene?.pose == midway.pose)
 }
 
 /// A flip is shown as a turn after the pose, about the badge's own axis, and

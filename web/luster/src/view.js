@@ -150,7 +150,15 @@ export class LusterView extends HTMLElement {
   /** Which way the badge turns on its own: the speed's, or the way it was
    *  last flicked since. */
   #direction = 1;
-  #motionChanged = () => this.#turnOn();
+  #motionChanged = () => {
+    // Asked for reduced motion midway, the entrance ends where it was going.
+    if (reducedMotion?.matches && this.#entering) {
+      this.#entering = null;
+      this.#pose();
+      this.#draw();
+    }
+    this.#turnOn();
+  };
   #pointer = null;
   #samples = [];
   #frame = 0;
@@ -351,8 +359,10 @@ export class LusterView extends HTMLElement {
    *  given), `spin-left` or `spin-right`, turning in about its own vertical
    *  axis, or `flip-up` or `flip-down`, turning over from its back as a coin
    *  does; each named for the way its face moves, as a drag that way would
-   *  move it. A new one plays at once on the badge on screen; a touch ends it
-   *  where it is. None plays while the system asks for reduced motion. */
+   *  move it. A new one plays at once on the badge on screen, and waits while
+   *  the element is off the screen. A touch ends a spin where it is, and a
+   *  flip runs on to its end. None plays while the system asks for reduced
+   *  motion. */
   get entrance() {
     const value = this.getAttribute('entrance');
     return ENTRANCES.includes(value) ? value : 'none';
@@ -715,7 +725,13 @@ export class LusterView extends HTMLElement {
   // MARK: Turning it
 
   get #moving() {
-    return this.#pointer !== null || this.#velocity !== 0 || this.#entering !== null || this.#turningOnItsOwn;
+    return this.#pointer !== null || this.#velocity !== 0 || this.#entranceRunning || this.#turningOnItsOwn;
+  }
+
+  /** Whether the entrance moves on: only while it can be seen, so that it
+   *  is not played out off the screen. */
+  get #entranceRunning() {
+    return this.#entering !== null && this.#visible;
   }
 
   /** What is left of the entrance under way: a flip about the badge's own
@@ -744,15 +760,13 @@ export class LusterView extends HTMLElement {
     this.#turnOn();
   }
 
-  /** A touch ends the entrance where it is. A spin is kept as it is; what is
-   *  left of a flip, which no tilt and spin can hold, is put into the tilt,
-   *  within the limit a drag has. */
+  /** A touch ends a spin entrance where it is, the spin kept in the pose.
+   *  A flip, which no tilt and spin can hold, runs on to its end under the
+   *  finger. */
   #settleEntrance() {
-    if (!this.#entering) return;
-    const [flip, spin] = this.#entranceLeft();
-    const handling = this.#studio.handling;
-    this.#tilt = Math.min(handling.tiltLimit, Math.max(-handling.tiltLimit, this.#tilt + flip));
-    this.#spin += spin;
+    const kind = this.#entering?.kind;
+    if (kind !== 'spin-left' && kind !== 'spin-right') return;
+    this.#spin += this.#entranceLeft()[1];
     this.#entering = null;
     this.#pose();
   }
@@ -994,7 +1008,7 @@ export class LusterView extends HTMLElement {
     this.#frame = 0;
     if (!this.#stage) return;
     this.#pace(dt);
-    if (this.#entering) {
+    if (this.#entranceRunning) {
       this.#entering.elapsed += dt;
       if (this.#entering.elapsed >= this.entranceDuration) this.#entering = null;
       this.#pose();

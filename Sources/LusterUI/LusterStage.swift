@@ -93,18 +93,23 @@ final class LusterStage {
             if entrance != oldValue, entrance != .none, scene != nil { enter() }
         }
     }
+    /// Whether the system asks for reduced motion: no entrance plays, and
+    /// one under way ends where it was going.
+    @ObservationIgnored var reducesMotion = false {
+        didSet {
+            guard reducesMotion, entering != nil else { return }
+            entering = nil
+            turnScene()
+        }
+    }
     /// How long an entrance takes, seconds.
     @ObservationIgnored var entranceDuration = LusterScene.entranceDuration
     /// The entrance under way, and how far into it the badge is, seconds.
     @ObservationIgnored private(set) var entering: (kind: LusterEntrance, elapsed: TimeInterval)?
-    /// How long the entrance under way has waited for frames to come at
-    /// pace, seconds.
-    @ObservationIgnored private var entranceWait: TimeInterval = 0
-    /// A frame slower than this, before an entrance has begun, is taken for
-    /// the view still getting ready to draw.
+    /// A frame slower than this moves an entrance on by one frame at 60 Hz
+    /// only: frames that slow are a view not yet drawing at its pace, which
+    /// would leave the entrance unseen.
     static let slowFrame: TimeInterval = 0.05
-    /// The longest an entrance waits for frames to come at pace, seconds.
-    static let longestEntranceWait: TimeInterval = 1.5
 
     /// What is left of the entrance: a flip about the badge's own x, and a
     /// spin to add to the pose's.
@@ -129,19 +134,19 @@ final class LusterStage {
     }
 
     private func enter() {
-        entering = entrance == .none || entranceDuration <= 0 ? nil : (entrance, 0)
-        entranceWait = 0
+        entering = entrance == .none || reducesMotion || entranceDuration <= 0 ? nil : (entrance, 0)
         turnScene()
     }
 
-    /// A touch ends the entrance where it is. A spin is kept as it is; what
-    /// is left of a flip, which no tilt and spin can hold, is put into the
-    /// tilt, within the limit a drag has.
+    /// A touch ends a spin entrance where it is, the spin kept in the pose.
+    /// A flip, which no tilt and spin can hold, runs on to its end under the
+    /// finger.
     private func settleEntrance() {
-        guard entering != nil else { return }
-        let left = entranceLeft
-        pose = SIMD2(min(Self.tiltLimit, max(-Self.tiltLimit, pose.x + left.x)), pose.y + left.y)
-        entering = nil
+        guard let entering, entering.kind == .spinLeft || entering.kind == .spinRight else {
+            return
+        }
+        pose.y += entranceLeft.y
+        self.entering = nil
         turnScene()
     }
 
@@ -244,7 +249,9 @@ final class LusterStage {
         if !dragging {
             settleEntrance()
             dragging = true
-            autoRotationHalted = true
+            // A touch before a badge is on screen leaves the one to come
+            // turning.
+            if scene != nil { autoRotationHalted = true }
             velocity = 0
             lastTranslation = .zero
         }
@@ -349,20 +356,15 @@ final class LusterStage {
     func step(_ dt: TimeInterval) {
         var moved = false
         if var entering {
-            // A new view's first frames can come slowly, before any of them
-            // reach the screen: the entrance waits for them to come at pace,
-            // for a while at most, so that it is seen from its start.
-            if entering.elapsed == 0, dt > Self.slowFrame, entranceWait < Self.longestEntranceWait {
-                entranceWait += dt
-            } else {
-                entering.elapsed += dt
-            }
+            entering.elapsed += dt > Self.slowFrame ? 1.0 / 60 : dt
             self.entering = entering.elapsed < entranceDuration ? entering : nil
             moved = true
         }
         if !dragging, !touching {
             let speed = abs(autoRotationSpeed)
-            if autoRotationEnabled, !autoRotationHalted, pinch == nil, abs(velocity) <= speed {
+            if autoRotationEnabled, !autoRotationHalted, speed > 0, pinch == nil,
+                abs(velocity) <= speed
+            {
                 velocity = 0
                 pose.y += autoRotationDirection * speed * Float(dt)
                 moved = true
