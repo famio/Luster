@@ -6,7 +6,8 @@
 //! can therefore ask for a huge tree (uses of uses of uses) or one deep enough
 //! to overflow the stack. Nesting is first measured on the raw text, before
 //! roxmltree sees it (`nesting`); then the parsed XML is measured with every
-//! reference followed (`check`). Neither recurses.
+//! reference followed (`check`), including those a `<style>` sheet adds, matched
+//! the way usvg matches them. Neither recurses.
 
 use usvg::roxmltree::{Document, Node};
 
@@ -123,6 +124,15 @@ fn doctype(text: &str, from: usize) -> Result<usize, Error> {
 
 pub fn check(doc: &Document) -> Result<(), Error> {
     let ids: Ids = doc.descendants().filter_map(|n| Some((n.attribute("id")?, n))).collect();
+    let sheet = style_sheet(doc);
+    // Only the rules that name something can add a reference.
+    let rules: Vec<(&simplecss::Selector, Vec<&str>)> = sheet
+        .rules
+        .iter()
+        .map(|rule| (&rule.selector, rule.declarations.iter().flat_map(|d| url_ids(d.value)).collect::<Vec<_>>()))
+        .filter(|(_, named)| !named.is_empty())
+        .collect();
+    let refs = Refs { ids, rules };
     let mut state = vec![State::Unvisited; doc.descendants().count()];
     let index = |node: Node| node.id().get_usize();
     let mut stack = vec![(doc.root_element(), false)];
@@ -133,13 +143,13 @@ pub fn check(doc: &Document) -> Result<(), Error> {
             }
             state[index(node)] = State::InProgress;
             stack.push((node, true));
-            stack.extend(edges(node, &ids).into_iter().map(|e| (e.to, false)));
+            stack.extend(edges(node, &refs).into_iter().map(|e| (e.to, false)));
             continue;
         }
         // Everything pushed above this node is done by now, except a target
         // that leads back to it: usvg drops such a loop, so it counts nothing.
         let (mut depth, mut nodes) = (0usize, 1usize);
-        for edge in edges(node, &ids) {
+        for edge in edges(node, &refs) {
             if let State::Done { depth: d, nodes: n } = state[index(edge.to)] {
                 depth = depth.max(d);
                 if edge.copied {
@@ -161,7 +171,53 @@ pub fn check(doc: &Document) -> Result<(), Error> {
 
 type Ids<'a, 'input> = std::collections::HashMap<&'a str, Node<'a, 'input>>;
 
-fn edges<'a, 'input>(node: Node<'a, 'input>, ids: &Ids<'a, 'input>) -> Vec<Edge<'a, 'input>> {
+/// What an element's references are looked up in.
+struct Refs<'a, 'input, 's> {
+    ids: Ids<'a, 'input>,
+    /// Style-sheet rules with the ids their declarations name.
+    rules: Vec<(&'s simplecss::Selector<'s>, Vec<&'s str>)>,
+}
+
+/// The `<style>` sheets, read as usvg reads them.
+fn style_sheet<'a>(doc: &'a Document) -> simplecss::StyleSheet<'a> {
+    let mut sheet = simplecss::StyleSheet::new();
+    for node in doc.descendants().filter(|n| n.has_tag_name("style")) {
+        if matches!(node.attribute("type"), None | Some("text/css"))
+            && let Some(text) = node.text()
+        {
+            sheet.parse_more(text);
+        }
+    }
+    sheet
+}
+
+/// An element as simplecss matches it, the way usvg wraps one.
+struct Css<'a, 'input>(Node<'a, 'input>);
+
+impl simplecss::Element for Css<'_, '_> {
+    fn parent_element(&self) -> Option<Self> {
+        self.0.parent_element().map(Css)
+    }
+
+    fn prev_sibling_element(&self) -> Option<Self> {
+        self.0.prev_sibling_element().map(Css)
+    }
+
+    fn has_local_name(&self, local_name: &str) -> bool {
+        self.0.tag_name().name() == local_name
+    }
+
+    fn attribute_matches(&self, local_name: &str, operator: simplecss::AttributeOperator) -> bool {
+        self.0.attribute(local_name).is_some_and(|value| operator.matches(value))
+    }
+
+    fn pseudo_class_matches(&self, class: simplecss::PseudoClass) -> bool {
+        matches!(class, simplecss::PseudoClass::FirstChild) && self.prev_sibling_element().is_none()
+    }
+}
+
+fn edges<'a, 'input>(node: Node<'a, 'input>, refs: &Refs<'a, 'input, '_>) -> Vec<Edge<'a, 'input>> {
+    let ids = &refs.ids;
     let mut out: Vec<Edge> = node.children().filter(Node::is_element).map(|to| Edge { to, copied: true }).collect();
     let is_use = node.tag_name().name() == "use";
     for attribute in node.attributes() {
@@ -171,6 +227,11 @@ fn edges<'a, 'input>(node: Node<'a, 'input>, ids: &Ids<'a, 'input>) -> Vec<Edge<
             out.push(Edge { to: *to, copied: is_use });
         }
         out.extend(url_ids(value).filter_map(|id| ids.get(id)).map(|to| Edge { to: *to, copied: false }));
+    }
+    for (selector, named) in &refs.rules {
+        if selector.matches(&Css(node)) {
+            out.extend(named.iter().filter_map(|id| ids.get(id)).map(|to| Edge { to: *to, copied: false }));
+        }
     }
     out
 }
@@ -255,6 +316,38 @@ mod tests {
         }
         svg += &format!(r##"</defs><rect width="1" height="1" clip-path="url(#c{})"/></svg>"##, MAX_DEPTH - 1);
         assert!(matches!(check_str(&svg), Err(Error::InputTooComplex(_))));
+    }
+
+    #[test]
+    fn a_chain_of_references_in_a_style_sheet_counts_as_nesting() {
+        let mut style = String::new();
+        let mut defs = String::from(r#"<clipPath id="c0"><rect width="1" height="1"/></clipPath>"#);
+        for i in 1..MAX_DEPTH {
+            style += &format!(".k{i} {{ clip-path: url(#c{p}) }}", p = i - 1);
+            defs += &format!(r#"<clipPath id="c{i}" class="k{i}"><rect width="1" height="1"/></clipPath>"#);
+        }
+        style += &format!("#top {{ clip-path: url(#c{}) }}", MAX_DEPTH - 1);
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg"><style>{style}</style><defs>{defs}</defs><rect id="top" width="1" height="1"/></svg>"#
+        );
+        assert!(matches!(check_str(&svg), Err(Error::InputTooComplex(_))));
+    }
+
+    #[test]
+    fn gradients_named_from_a_style_sheet_are_fine() {
+        // As Illustrator writes them: one class per gradient.
+        let mut svg = String::from(r#"<svg xmlns="http://www.w3.org/2000/svg"><style>"#);
+        for i in 0..200 {
+            svg += &format!(".st{i}{{fill:url(#SVGID_{i}_);}}");
+        }
+        svg += "</style>";
+        for i in 0..200 {
+            svg += &format!(
+                r#"<linearGradient id="SVGID_{i}_"><stop offset="0"/><stop offset="1"/></linearGradient><rect class="st{i}" width="1" height="1"/>"#
+            );
+        }
+        svg += "</svg>";
+        assert!(check_str(&svg).is_ok());
     }
 
     #[test]
