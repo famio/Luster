@@ -49,7 +49,13 @@ struct ContentView: View {
             LusterView(
                 source: model.svgData.map { .data($0) },
                 options: model.options,
-                appearance: model.appearance
+                appearance: model.appearance,
+                restingTilt: model.restingTilt,
+                restingSpin: model.restingSpin,
+                autoRotationEnabled: model.autoRotation,
+                autoRotationSpeed: model.autoRotationSpeed,
+                entrance: model.entrance,
+                entranceDuration: model.entranceDuration
             ) { state in
                 switch state {
                 case .ready(let badge): model.badge = badge
@@ -57,6 +63,9 @@ struct ContentView: View {
                 case .idle, .minting: break
                 }
             }
+            // Made anew for a replay: the same entrance plays only on a new
+            // view or a new badge.
+            .id(model.entranceReplays)
             if model.svgData == nil {
                 Text("Open an SVG to make a 3D badge.")
                     .font(.system(size: 12))

@@ -1,5 +1,6 @@
 // Luster on the web: drop an SVG, pick the metal, the lighting and the lines,
-// export a GLB. The badge is minted and drawn here, in the browser.
+// set how the badge rests, turns and comes on, and export a GLB. The badge
+// is minted and drawn here, in the browser.
 import '@famio/luster/view';
 import { Luster } from '@famio/luster';
 import { lang, t } from './strings.js';
@@ -11,6 +12,7 @@ const exportButton = $('export');
 
 document.documentElement.lang = lang;
 for (const element of document.querySelectorAll('[data-text]')) element.textContent = t[element.dataset.text];
+for (const element of document.querySelectorAll('[data-label]')) element.setAttribute('aria-label', t[element.dataset.label]);
 
 /** The file on stage, as the caption shows it. */
 let fileName = '';
@@ -38,6 +40,123 @@ view.metal = metal;
 
 $('shine').onchange = (e) => (view.lighting = e.target.checked ? 'showcase' : 'off');
 $('metal-lines').onchange = (e) => (view.metalLines = e.target.checked);
+
+// Angle: the pose the badge rests at, in degrees here and radians to the
+// view. Untouched, the view keeps the engine's, which the sliders show.
+
+const tilt = $('tilt');
+const spin = $('spin');
+const degrees = (radians) => (radians * 180) / Math.PI;
+const radians = (degrees) => (degrees * Math.PI) / 180;
+// Within the limit a drag has.
+tilt.min = -31;
+tilt.max = 31;
+spin.min = -180;
+spin.max = 180;
+for (const slider of [tilt, spin]) slider.step = 1;
+/** Whether the sliders have been moved off the engine's pose. */
+let angleMoved = false;
+
+const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `\u2212${-value}` : '0');
+
+function showAngle() {
+  $('tilt-value').textContent = `${signed(Number(tilt.value))}°`;
+  $('spin-value').textContent = `${signed(Number(spin.value))}°`;
+  $('angle-reset').hidden = !angleMoved;
+}
+
+/** The sliders at the view's pose, while they have not been moved. */
+function syncAngle() {
+  if (angleMoved) return;
+  tilt.value = Math.round(degrees(view.restingTilt));
+  spin.value = Math.round(degrees(view.restingSpin));
+  showAngle();
+}
+
+tilt.oninput = () => {
+  angleMoved = true;
+  view.restingTilt = radians(Number(tilt.value));
+  showAngle();
+};
+spin.oninput = () => {
+  angleMoved = true;
+  view.restingSpin = radians(Number(spin.value));
+  showAngle();
+};
+$('angle-reset').onclick = () => {
+  angleMoved = false;
+  view.restingTilt = null;
+  view.restingSpin = null;
+  syncAngle();
+};
+// The engine's pose, until the view has the studio to say its own.
+tilt.value = 7;
+spin.value = -20;
+showAngle();
+
+// Motion: turning on its own, how fast, and which way the face moves.
+
+const speed = $('speed');
+speed.min = 0.15;
+speed.max = 2.5;
+speed.step = 0.05;
+// The engine's: about once in twelve seconds.
+speed.value = 0.5;
+let direction = 1;
+
+function turnOnItsOwn() {
+  const on = $('auto-rotate').checked;
+  view.autoRotateSpeed = direction * Number(speed.value);
+  view.autoRotate = on;
+  $('speed-value').textContent = t.perTurn(Math.round((2 * Math.PI) / Number(speed.value)));
+  $('motion-settings').classList.toggle('off', !on);
+  for (const input of $('motion-settings').querySelectorAll('input')) input.disabled = !on;
+}
+
+$('auto-rotate').onchange = turnOnItsOwn;
+speed.oninput = turnOnItsOwn;
+for (const choice of document.querySelectorAll('input[name="direction"]')) {
+  choice.onchange = () => {
+    direction = Number(choice.value);
+    turnOnItsOwn();
+  };
+}
+turnOnItsOwn();
+
+// Entrance: how a new badge comes on. A new one plays at once on the badge
+// on screen; Replay plays it again.
+
+const entrance = $('entrance');
+const duration = $('duration');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function showEntrance() {
+  const none = entrance.value === 'none';
+  duration.disabled = none;
+  $('duration-value').textContent = t.seconds(Number(duration.value).toFixed(1));
+  $('replay').disabled = none || !badge || reducedMotion.matches;
+}
+
+entrance.onchange = () => {
+  view.entrance = entrance.value;
+  showEntrance();
+};
+duration.oninput = () => {
+  view.entranceDuration = Number(duration.value);
+  showEntrance();
+};
+// The same entrance set again plays again.
+$('replay').onclick = () => (view.entrance = entrance.value);
+view.entrance = entrance.value;
+view.entranceDuration = Number(duration.value);
+showEntrance();
+
+function showReducedMotion() {
+  $('reduced-motion').hidden = !reducedMotion.matches;
+  showEntrance();
+}
+reducedMotion.addEventListener('change', showReducedMotion);
+showReducedMotion();
 
 // Opening
 
@@ -87,11 +206,13 @@ view.addEventListener('statechange', ({ detail }) => {
     badge = detail.badge;
     badgeName = fileName;
     $('file').textContent = fileName;
+    syncAngle();
   } else if (detail.state === 'failed') {
     if (fileName) $('file').textContent = caption(fileName, true);
     alert(t.cannotMake, detail.error?.message ?? '');
   }
   settleExport();
+  showEntrance();
 });
 
 /** Export writes the badge on stage, and none while another is being struck

@@ -2,42 +2,56 @@ import Luster
 import LusterMacKit
 import SwiftUI
 
-/// The controls column: metal, lighting, lines, and export.
+/// The controls column: metal, lighting, lines, the badge's angle, motion
+/// and entrance, and export.
 struct SidebarView: View {
     @ObservedObject var model: AppModel
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(spacing: 0) {
-            section {
-                label("Metal")
-                HStack(spacing: 9) {
-                    ForEach(AppModel.metals, id: \.name) { metal in
-                        metalSwatch(metal.name, metal.color)
+            // The settings scroll in a short window; export stays in sight.
+            ScrollView {
+                VStack(spacing: 0) {
+                    section {
+                        label("Metal")
+                        HStack(spacing: 9) {
+                            ForEach(AppModel.metals, id: \.name) { metal in
+                                metalSwatch(metal.name, metal.color)
+                            }
+                        }
                     }
+
+                    hairline
+
+                    section {
+                        label("Lighting")
+                        // Off is for checking a badge's shape: lamps alone, no
+                        // reflections.
+                        switchRow(
+                            "Shine and reflections",
+                            isOn: Binding(
+                                get: { model.lighting == .showcase },
+                                set: { model.lighting = $0 ? .showcase : .off }))
+                    }
+
+                    hairline
+
+                    section {
+                        label("Lines")
+                        switchRow("Lines and edge top in metal", isOn: $model.metalLines)
+                    }
+
+                    hairline
+                    angleSection
+                    hairline
+                    motionSection
+                    hairline
+                    entranceSection
                 }
             }
 
-            hairline
-
-            section {
-                label("Lighting")
-                // Off is for checking a badge's shape: lamps alone, no
-                // reflections.
-                switchRow(
-                    "Shine and reflections",
-                    isOn: Binding(
-                        get: { model.lighting == .showcase },
-                        set: { model.lighting = $0 ? .showcase : .off }))
-            }
-
-            hairline
-
-            section {
-                label("Lines")
-                switchRow("Lines and edge top in metal", isOn: $model.metalLines)
-            }
-
-            Spacer(minLength: 18)
             hairline
 
             section {
@@ -54,6 +68,107 @@ struct SidebarView: View {
         }
         .frame(width: Palette.sidebarWidth)
         .background(Palette.sidebar)
+    }
+
+    // MARK: Angle, motion, entrance
+
+    /// The pose the badge rests at, in degrees here and radians to the view.
+    private var angleSection: some View {
+        section {
+            HStack {
+                label("Angle")
+                Spacer()
+                if model.isAngleMoved {
+                    Button("Reset") { model.resetAngle() }
+                        .controlSize(.small)
+                }
+            }
+            .frame(height: 16)
+            // Within the limit a drag has.
+            sliderRow(
+                "Tilt", value: degrees(\.restingTilt), in: -31...31, step: 1,
+                describe: Self.signedDegrees)
+            sliderRow(
+                "Turn", value: degrees(\.restingSpin), in: -180...180, step: 1,
+                describe: Self.signedDegrees)
+        }
+    }
+
+    private var motionSection: some View {
+        section {
+            label("Motion")
+            switchRow("Turn on its own", isOn: $model.autoRotation)
+            Group {
+                sliderRow(
+                    "Speed", value: $model.rotationSpeed, in: 0.15...2.5, step: 0.05,
+                    describe: { speed in
+                        let seconds = Int((2 * Float.pi / speed).rounded())
+                        return String(localized: "\(seconds) s a turn")
+                    })
+                Picker("Direction", selection: $model.rotationDirection) {
+                    Text("← Left").tag(Float(-1))
+                    Text("Right →").tag(Float(1))
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+            .disabled(!model.autoRotation)
+            if reduceMotion {
+                Text("Reduce Motion is on, so the badge won’t turn on its own or play an entrance.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.fileText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// A new entrance plays at once on the badge on screen; Replay plays it
+    /// again.
+    private var entranceSection: some View {
+        section {
+            HStack {
+                label("Entrance")
+                Spacer()
+                Button("Replay") { model.replayEntrance() }
+                    .controlSize(.small)
+                    .disabled(model.entrance == .none || model.svgData == nil || reduceMotion)
+            }
+            .frame(height: 16)
+            Picker("Entrance", selection: $model.entrance) {
+                ForEach(Self.entrances, id: \.value) { entrance in
+                    Text(entrance.name).tag(entrance.value)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            sliderRow(
+                "Duration",
+                value: Binding(
+                    get: { Float(model.entranceDuration) },
+                    set: { model.entranceDuration = TimeInterval($0) }),
+                in: 0.2...3, step: 0.1,
+                describe: { String(localized: "\(String(format: "%.1f", $0)) s") })
+            .disabled(model.entrance == .none)
+        }
+    }
+
+    private static var entrances: [(name: LocalizedStringKey, value: LusterEntrance)] {
+        [
+            ("None", .none), ("Spin left", .spinLeft), ("Spin right", .spinRight),
+            ("Flip up", .flipUp), ("Flip down", .flipDown),
+        ]
+    }
+
+    /// A pose in radians, as degrees for a slider.
+    private func degrees(_ path: ReferenceWritableKeyPath<AppModel, Float>) -> Binding<Float> {
+        Binding(
+            get: { (model[keyPath: path] * 180 / .pi).rounded() },
+            set: { model[keyPath: path] = $0 * .pi / 180 })
+    }
+
+    private static func signedDegrees(_ value: Float) -> String {
+        let whole = Int(value.rounded())
+        return whole > 0 ? "+\(whole)°" : whole < 0 ? "\u{2212}\(-whole)°" : "0°"
     }
 
     // MARK: Pieces
@@ -81,6 +196,29 @@ struct SidebarView: View {
                 .toggleStyle(.switch)
                 .tint(Palette.accent)
                 .labelsHidden()
+        }
+    }
+
+    /// A setting's name with its value at the column's right edge, the
+    /// slider below them.
+    private func sliderRow(
+        _ title: LocalizedStringKey, value: Binding<Float>, in range: ClosedRange<Float>,
+        step: Float, describe: @escaping (Float) -> String
+    ) -> some View {
+        VStack(spacing: 4) {
+            HStack {
+                Text(title)
+                    .font(.system(size: 11))
+                Spacer()
+                Text(verbatim: describe(value.wrappedValue))
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(Palette.fileText)
+            }
+            Slider(value: value, in: range, step: step) { Text(title) }
+                .labelsHidden()
+                .tint(Palette.accent)
+                .controlSize(.small)
+                .accessibilityValue(Text(verbatim: describe(value.wrappedValue)))
         }
     }
 

@@ -7,6 +7,36 @@
     "%@ can’t be read. %@": {
       "comment": "An error message; English for now"
     },
+    "%@ s": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 秒"
+          }
+        }
+      }
+    },
+    "%lld s a turn": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 回転 %lld 秒"
+          }
+        }
+      }
+    },
+    "Angle": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "角度"
+          }
+        }
+      }
+    },
     "Badge": {
       "comment": "The badge view's accessibility label, from LusterUI",
       "localizations": {
@@ -78,12 +108,42 @@
         }
       }
     },
+    "Direction": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回る向き"
+          }
+        }
+      }
+    },
     "Drop an SVG": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "SVG をドロップ"
+          }
+        }
+      }
+    },
+    "Duration": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長さ"
+          }
+        }
+      }
+    },
+    "Entrance": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登場"
           }
         }
       }
@@ -114,6 +174,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "書き出し中…"
+          }
+        }
+      }
+    },
+    "Flip down": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下にフリップ"
+          }
+        }
+      }
+    },
+    "Flip up": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上にフリップ"
           }
         }
       }
@@ -178,6 +258,26 @@
         }
       }
     },
+    "Motion": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動き"
+          }
+        }
+      }
+    },
+    "None": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なし"
+          }
+        }
+      }
+    },
     "Open SVG": {
       "localizations": {
         "ja": {
@@ -208,6 +308,46 @@
         }
       }
     },
+    "Reduce Motion is on, so the badge won’t turn on its own or play an entrance.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「視差効果を減らす」がオンのため、自動の回転と登場は止まっています。"
+          }
+        }
+      }
+    },
+    "Replay": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度"
+          }
+        }
+      }
+    },
+    "Reset": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リセット"
+          }
+        }
+      }
+    },
+    "Right →": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右へ →"
+          }
+        }
+      }
+    },
     "Shine and reflections": {
       "localizations": {
         "ja": {
@@ -228,6 +368,36 @@
         }
       }
     },
+    "Speed": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速さ"
+          }
+        }
+      }
+    },
+    "Spin left": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左にスピン"
+          }
+        }
+      }
+    },
+    "Spin right": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右にスピン"
+          }
+        }
+      }
+    },
     "The cause is unknown.": {
       "comment": "An error message; English for now"
     },
@@ -236,6 +406,36 @@
     },
     "There’s no SVG in what was dropped.": {
       "comment": "An error message; English for now"
+    },
+    "Tilt": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "傾き"
+          }
+        }
+      }
+    },
+    "Turn": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向き"
+          }
+        }
+      }
+    },
+    "Turn on its own": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動で回す"
+          }
+        }
+      }
     },
     "Where to save the GLB": {
       "localizations": {
@@ -254,6 +454,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "読み込めません"
+          }
+        }
+      }
+    },
+    "← Left": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "← 左へ"
           }
         }
       }
