@@ -223,8 +223,9 @@ struct SidebarView: View {
                 value: Binding(
                     get: { value.wrappedValue },
                     set: { raw in
-                        let snapped = (raw / step).rounded() * step
-                        value.wrappedValue = min(range.upperBound, max(range.lowerBound, snapped))
+                        let snapped = min(
+                            range.upperBound, max(range.lowerBound, (raw / step).rounded() * step))
+                        if snapped != value.wrappedValue { value.wrappedValue = snapped }
                     }),
                 in: range
             ) { Text(title) }

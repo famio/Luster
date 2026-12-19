@@ -39,11 +39,16 @@ final class AppModel: ObservableObject {
     @Published var rotationSpeed = abs(LusterView.autoRotationSpeed)
     @Published var rotationDirection: Float = LusterView.autoRotationSpeed < 0 ? -1 : 1
     /// How a new badge comes on, and how long it takes.
-    @Published var entrance = LusterEntrance.none
+    @Published var entrance = LusterEntrance.none {
+        didSet { playedEntrance = entrance }
+    }
     @Published var entranceDuration = LusterView.entranceDuration
-    /// Counts the replays asked for: each makes the stage's view anew, which
-    /// is how the same entrance plays again.
-    @Published private(set) var entranceReplays = 0
+    /// The entrance the view is given: `entrance`, but for a moment none
+    /// while Replay asks for it again, since the view plays one only when it
+    /// changes. Making the view anew would play it too, at the cost of a new
+    /// RealityKit view and the badge's scene struck again.
+    @Published private(set) var playedEntrance = LusterEntrance.none
+    private var replay: Task<Void, Never>?
     /// The stage caption.
     @Published private(set) var fileName: String = BadgeFileName.placeholder
     /// The source SVG bytes; nil until a file is loaded.
@@ -81,7 +86,15 @@ final class AppModel: ObservableObject {
     }
 
     func replayEntrance() {
-        entranceReplays += 1
+        guard entrance != .none else { return }
+        replay?.cancel()
+        playedEntrance = .none
+        // A frame later, so the view sees none before the entrance again.
+        replay = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(20))
+            guard let self, !Task.isCancelled else { return }
+            playedEntrance = entrance
+        }
     }
 
     // MARK: Loading

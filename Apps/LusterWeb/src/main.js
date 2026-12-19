@@ -54,8 +54,11 @@ tilt.max = 31;
 spin.min = -180;
 spin.max = 180;
 for (const slider of [tilt, spin]) slider.step = 1;
-/** Whether the sliders have been moved off the engine's pose. */
+/** Whether the sliders have been moved off the engine's pose, in the whole
+ *  degrees they show it in. */
 let angleMoved = false;
+let restingDegrees = { tilt: 7, spin: -20 };
+const offRest = () => Number(tilt.value) !== restingDegrees.tilt || Number(spin.value) !== restingDegrees.spin;
 
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `\u2212${-value}` : '0');
 
@@ -68,19 +71,23 @@ function showAngle() {
 /** The sliders at the view's pose, while they have not been moved. */
 function syncAngle() {
   if (angleMoved) return;
-  tilt.value = Math.round(degrees(view.restingTilt));
-  spin.value = Math.round(degrees(view.restingSpin));
+  restingDegrees = { tilt: Math.round(degrees(view.restingTilt)), spin: Math.round(degrees(view.restingSpin)) };
+  tilt.value = restingDegrees.tilt;
+  spin.value = restingDegrees.spin;
   showAngle();
 }
 
+// Back on the engine's pose, the view is left to keep its own.
 tilt.oninput = () => {
-  angleMoved = true;
-  view.restingTilt = radians(Number(tilt.value));
+  angleMoved = offRest();
+  view.restingTilt = angleMoved ? radians(Number(tilt.value)) : null;
+  if (!angleMoved) view.restingSpin = null;
   showAngle();
 };
 spin.oninput = () => {
-  angleMoved = true;
-  view.restingSpin = radians(Number(spin.value));
+  angleMoved = offRest();
+  view.restingSpin = angleMoved ? radians(Number(spin.value)) : null;
+  if (!angleMoved) view.restingTilt = null;
   showAngle();
 };
 $('angle-reset').onclick = () => {
@@ -90,8 +97,8 @@ $('angle-reset').onclick = () => {
   syncAngle();
 };
 // The engine's pose, until the view has the studio to say its own.
-tilt.value = 7;
-spin.value = -20;
+tilt.value = restingDegrees.tilt;
+spin.value = restingDegrees.spin;
 showAngle();
 
 // Motion: turning on its own, how fast, and which way the face moves.
