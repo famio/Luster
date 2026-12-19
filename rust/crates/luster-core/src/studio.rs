@@ -48,7 +48,7 @@ pub struct Studio {
 /// badge, so it keeps its shape wherever it hangs, rather than a shape drawn
 /// on the panorama and stretched toward the poles.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct Panel {
     /// Where its centre is.
     pub azimuth: f32,
@@ -89,7 +89,7 @@ pub enum Shape {
 /// A lamp: a directional light, or with a `distance` a point light, or with
 /// a `cone` as well a spot aimed at the badge.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct Lamp {
     /// Where the light comes from.
     pub azimuth: f32,
@@ -117,6 +117,7 @@ pub struct Lamp {
 
 /// The surround's colour at an elevation; between stops it is graded.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Stop {
     pub elevation: f32,
     pub color: [f32; 3],
@@ -159,6 +160,48 @@ impl Panel {
 impl Lamp {
     fn default_cone_softness() -> f32 {
         0.2
+    }
+}
+
+/// What a panel left out of JSON takes: a small white softbox straight
+/// ahead, as bright as the showcase's dimmest strip.
+impl Default for Panel {
+    fn default() -> Self {
+        Self {
+            azimuth: 0.0,
+            elevation: 0.0,
+            width: 0.5,
+            height: 0.5,
+            roll: 0.0,
+            shape: Shape::default(),
+            softness: Self::default_softness(),
+            color: white(),
+            intensity: 3.5,
+            falloff: Self::default_falloff(),
+        }
+    }
+}
+
+/// And a lamp: a white directional light from straight ahead, as bright as
+/// the lamps' lighting's key.
+impl Default for Lamp {
+    fn default() -> Self {
+        Self {
+            azimuth: 0.0,
+            elevation: 0.0,
+            color: white(),
+            intensity: 110.0,
+            distance: None,
+            cone: None,
+            cone_softness: Self::default_cone_softness(),
+            follows_camera: false,
+        }
+    }
+}
+
+impl Default for Stop {
+    fn default() -> Self {
+        Self { elevation: 0.0, color: [0.0; 3] }
     }
 }
 
@@ -585,10 +628,18 @@ mod tests {
     }
 
     #[test]
+    fn a_panel_or_a_lamp_may_leave_out_anything() {
+        let studio = Studio::from_json(r#"{"panels":[{"azimuth":0.5}],"lamps":[{}],"surround":[{"elevation":1}]}"#).unwrap();
+        assert_eq!(studio.panels[0], Panel { azimuth: 0.5, ..Panel::default() });
+        assert_eq!(studio.lamps[0], Lamp::default());
+        assert_eq!(studio.surround, vec![Stop { elevation: 1.0, color: [0.0; 3] }]);
+    }
+
+    #[test]
     fn json_from_a_newer_engine_or_not_json_at_all_is_refused() {
         assert_eq!(Studio::from_json(r#"{"version":2}"#), Err(StudioError::Version(2)));
         assert!(matches!(Studio::from_json("{"), Err(StudioError::Invalid(_))));
-        assert!(matches!(Studio::from_json(r#"{"panels":[{"azimuth":0}]}"#), Err(StudioError::Invalid(_))));
+        assert!(matches!(Studio::from_json(r#"{"panels":[{"azimuth":"left"}]}"#), Err(StudioError::Invalid(_))));
         assert_eq!(Studio::from_json("{}").unwrap(), Studio::default());
     }
 
