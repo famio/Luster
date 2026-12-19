@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_scene/scene.dart';
 
+import 'lighting.dart';
 import 'rust/api/luster.dart' as rust;
 import 'rust/frb_generated.dart';
 
@@ -232,6 +233,10 @@ enum LusterErrorKind {
 
   /// The engine itself went wrong: a bug, not the document's doing.
   engineFailure,
+
+  /// A lighting's JSON is no lighting, or of a newer version than this
+  /// engine reads.
+  invalidLighting,
 }
 
 /// Why a badge could not be made: the document, its source, or the engine.
@@ -250,6 +255,7 @@ final class LusterException implements Exception {
         // Minting turns the engine's cancellation into MintCancelled.
         rust.LusterErrorKind.cancelled ||
         rust.LusterErrorKind.internal => LusterErrorKind.engineFailure,
+        rust.LusterErrorKind.invalidLighting => LusterErrorKind.invalidLighting,
       },
       message = e.reason;
 
@@ -322,25 +328,6 @@ enum LusterEntrance {
     spinRight => rust.Entrance.spinRight,
     flipUp => rust.Entrance.flipUp,
     flipDown => rust.Entrance.flipDown,
-  };
-}
-
-/// How a badge is lit.
-enum LusterLighting {
-  /// A product photographer's studio: strip lights that sweep across the
-  /// enamel as a band of sheen when the badge turns, over a dim tent that
-  /// keeps plated lines their colour at any angle, and no lamps. The enamel
-  /// shows the colours the document paints.
-  showcase,
-
-  /// For checking a badge's shape: lamps alone, no reflections, and nothing
-  /// that shines.
-  off;
-
-  /// The engine's name for it.
-  rust.Lighting get engine => switch (this) {
-    showcase => rust.Lighting.showcase,
-    off => rust.Lighting.off,
   };
 }
 

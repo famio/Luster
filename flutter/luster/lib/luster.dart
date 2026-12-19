@@ -3,6 +3,14 @@
 /// The app must enable Flutter GPU (see the README).
 library;
 
+export 'src/lighting.dart'
+    show
+        LusterLamp,
+        LusterLighting,
+        LusterPanel,
+        LusterPanelShape,
+        LusterSurfaces,
+        LusterSurroundStop;
 export 'src/snapshot.dart' show LusterSnapshot;
 export 'src/view.dart' show LusterView;
 export 'src/luster.dart'
@@ -17,7 +25,6 @@ export 'src/luster.dart'
         LusterFailed,
         lusterHttpLoader,
         LusterIdle,
-        LusterLighting,
         LusterLoader,
         LusterMinting,
         LusterOptions,

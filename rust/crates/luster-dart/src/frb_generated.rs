@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1258237236;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1735787301;
 
 // Section: executor
 
@@ -393,37 +393,6 @@ fn wire__crate__api__luster__field_of_view_impl(
         },
     )
 }
-fn wire__crate__api__luster__finish_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "finish",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_role = <crate::api::luster::MaterialRole>::sse_decode(&mut deserializer);
-            let api_lighting = <crate::api::luster::Lighting>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
-                let output_ok = Ok::<_, ()>(crate::api::luster::finish(api_role, api_lighting))?;
-                std::result::Result::Ok(output_ok)
-            })())
-        },
-    )
-}
 fn wire__crate__api__luster__handling_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -453,14 +422,14 @@ fn wire__crate__api__luster__handling_impl(
         },
     )
 }
-fn wire__crate__api__luster__lamp_impl(
+fn wire__crate__api__luster__lighting_json_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "lamp",
+            debug_name: "lighting_json",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
@@ -474,11 +443,10 @@ fn wire__crate__api__luster__lamp_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_role = <crate::api::luster::LightRole>::sse_decode(&mut deserializer);
-            let api_lighting = <crate::api::luster::Lighting>::sse_decode(&mut deserializer);
+            let api_lighting = <String>::sse_decode(&mut deserializer);
             deserializer.end();
-            transform_result_sse::<_, ()>((move || {
-                let output_ok = Ok::<_, ()>(crate::api::luster::lamp(api_role, api_lighting))?;
+            transform_result_sse::<_, crate::api::luster::LusterError>((move || {
+                let output_ok = crate::api::luster::lighting_json(api_lighting)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -505,10 +473,11 @@ fn wire__crate__api__luster__lighting_preset_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_lighting = <crate::api::luster::Lighting>::sse_decode(&mut deserializer);
+            let api_lighting = <String>::sse_decode(&mut deserializer);
+            let api_range = <f32>::sse_decode(&mut deserializer);
             deserializer.end();
-            transform_result_sse::<_, ()>((move || {
-                let output_ok = Ok::<_, ()>(crate::api::luster::lighting_preset(api_lighting))?;
+            transform_result_sse::<_, crate::api::luster::LusterError>((move || {
+                let output_ok = crate::api::luster::lighting_preset(api_lighting, api_range)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -647,38 +616,6 @@ fn wire__crate__api__luster__scene_calibration_impl(
         },
     )
 }
-fn wire__crate__api__luster__showcase_environment_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "showcase_environment",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, ()>((move || {
-                    let output_ok = Ok::<_, ()>(crate::api::luster::showcase_environment())?;
-                    std::result::Result::Ok(output_ok)
-                })())
-            }
-        },
-    )
-}
 fn wire__crate__api__luster__silver_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -737,14 +674,47 @@ fn wire__crate__api__luster__studio_camera_impl(
         },
     )
 }
-fn wire__crate__api__luster__studio_lights_impl(
+fn wire__crate__api__luster__studio_environment_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "studio_environment",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_lighting = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::luster::LusterError>((move || {
+                    let output_ok = crate::api::luster::studio_environment(api_lighting)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__luster__studio_lighting_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "studio_lights",
+            debug_name: "studio_lighting",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
@@ -758,9 +728,13 @@ fn wire__crate__api__luster__studio_lights_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_lighting = <String>::sse_decode(&mut deserializer);
+            let api_exposure = <f32>::sse_decode(&mut deserializer);
+            let api_rotation = <f32>::sse_decode(&mut deserializer);
             deserializer.end();
-            transform_result_sse::<_, ()>((move || {
-                let output_ok = Ok::<_, ()>(crate::api::luster::studio_lights())?;
+            transform_result_sse::<_, crate::api::luster::LusterError>((move || {
+                let output_ok =
+                    crate::api::luster::studio_lighting(api_lighting, api_exposure, api_rotation)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -963,42 +937,15 @@ impl SseDecode for i32 {
     }
 }
 
-impl SseDecode for crate::api::luster::Light {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_role = <crate::api::luster::LightRole>::sse_decode(deserializer);
-        let mut var_color = <crate::api::luster::Rgba>::sse_decode(deserializer);
-        let mut var_direction = <Vec<f32>>::sse_decode(deserializer);
-        return crate::api::luster::Light {
-            role: var_role,
-            color: var_color,
-            direction: var_direction,
-        };
-    }
-}
-
-impl SseDecode for crate::api::luster::LightRole {
+impl SseDecode for crate::api::luster::LampKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
-            0 => crate::api::luster::LightRole::Key,
-            1 => crate::api::luster::LightRole::Fill,
-            2 => crate::api::luster::LightRole::Back,
-            3 => crate::api::luster::LightRole::Headlight,
-            _ => unreachable!("Invalid variant for LightRole: {}", inner),
-        };
-    }
-}
-
-impl SseDecode for crate::api::luster::Lighting {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <i32>::sse_decode(deserializer);
-        return match inner {
-            0 => crate::api::luster::Lighting::Showcase,
-            1 => crate::api::luster::Lighting::Off,
-            _ => unreachable!("Invalid variant for Lighting: {}", inner),
+            0 => crate::api::luster::LampKind::Directional,
+            1 => crate::api::luster::LampKind::Point,
+            2 => crate::api::luster::LampKind::Spot,
+            _ => unreachable!("Invalid variant for LampKind: {}", inner),
         };
     }
 }
@@ -1012,18 +959,6 @@ impl SseDecode for crate::api::luster::LightingPreset {
             environment: var_environment,
             scene_lux: var_sceneLux,
         };
-    }
-}
-
-impl SseDecode for Vec<crate::api::luster::Light> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut len_ = <i32>::sse_decode(deserializer);
-        let mut ans_ = Vec::with_capacity(len_ as usize);
-        for idx_ in 0..len_ {
-            ans_.push(<crate::api::luster::Light>::sse_decode(deserializer));
-        }
-        return ans_;
     }
 }
 
@@ -1087,6 +1022,18 @@ impl SseDecode for Vec<u8> {
     }
 }
 
+impl SseDecode for Vec<crate::api::luster::RoleFinish> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::luster::RoleFinish>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::luster::Sheet> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1094,6 +1041,18 @@ impl SseDecode for Vec<crate::api::luster::Sheet> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::luster::Sheet>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::luster::StudioLamp> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::luster::StudioLamp>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -1165,6 +1124,7 @@ impl SseDecode for crate::api::luster::LusterErrorKind {
             2 => crate::api::luster::LusterErrorKind::NothingToMint,
             3 => crate::api::luster::LusterErrorKind::Cancelled,
             4 => crate::api::luster::LusterErrorKind::Internal,
+            5 => crate::api::luster::LusterErrorKind::InvalidLighting,
             _ => unreachable!("Invalid variant for LusterErrorKind: {}", inner),
         };
     }
@@ -1244,6 +1204,18 @@ impl SseDecode for crate::api::luster::Rgba {
     }
 }
 
+impl SseDecode for crate::api::luster::RoleFinish {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_role = <crate::api::luster::MaterialRole>::sse_decode(deserializer);
+        let mut var_finish = <crate::api::luster::Finish>::sse_decode(deserializer);
+        return crate::api::luster::RoleFinish {
+            role: var_role,
+            finish: var_finish,
+        };
+    }
+}
+
 impl SseDecode for crate::api::luster::SceneCalibration {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1266,6 +1238,62 @@ impl SseDecode for crate::api::luster::Sheet {
             width: var_width,
             height: var_height,
             levels: var_levels,
+        };
+    }
+}
+
+impl SseDecode for crate::api::luster::StudioEnvironment {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_key = <String>::sse_decode(deserializer);
+        let mut var_range = <f32>::sse_decode(deserializer);
+        let mut var_panorama = <crate::api::luster::Texture>::sse_decode(deserializer);
+        return crate::api::luster::StudioEnvironment {
+            key: var_key,
+            range: var_range,
+            panorama: var_panorama,
+        };
+    }
+}
+
+impl SseDecode for crate::api::luster::StudioLamp {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind = <crate::api::luster::LampKind>::sse_decode(deserializer);
+        let mut var_color = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_intensity = <f32>::sse_decode(deserializer);
+        let mut var_position = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_direction = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_outer = <f32>::sse_decode(deserializer);
+        let mut var_inner = <f32>::sse_decode(deserializer);
+        return crate::api::luster::StudioLamp {
+            kind: var_kind,
+            color: var_color,
+            intensity: var_intensity,
+            position: var_position,
+            direction: var_direction,
+            outer: var_outer,
+            inner: var_inner,
+        };
+    }
+}
+
+impl SseDecode for crate::api::luster::StudioLighting {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_json = <String>::sse_decode(deserializer);
+        let mut var_environmentKey = <String>::sse_decode(deserializer);
+        let mut var_rotation = <f32>::sse_decode(deserializer);
+        let mut var_sceneLux = <f32>::sse_decode(deserializer);
+        let mut var_finishes = <Vec<crate::api::luster::RoleFinish>>::sse_decode(deserializer);
+        let mut var_lamps = <Vec<crate::api::luster::StudioLamp>>::sse_decode(deserializer);
+        return crate::api::luster::StudioLighting {
+            json: var_json,
+            environment_key: var_environmentKey,
+            rotation: var_rotation,
+            scene_lux: var_sceneLux,
+            finishes: var_finishes,
+            lamps: var_lamps,
         };
     }
 }
@@ -1355,13 +1383,11 @@ fn pde_ffi_dispatcher_primary_impl(
     match func_id {
         1 => wire__crate__api__luster__MintRequest_badge_impl(port, ptr, rust_vec_len, data_len),
         4 => wire__crate__api__luster__Struck_glb_impl(port, ptr, rust_vec_len, data_len),
-        15 => {
+        14 => {
             wire__crate__api__luster__realitykit_tone_cube_impl(port, ptr, rust_vec_len, data_len)
         }
-        16 => wire__crate__api__luster__sandblast_impl(port, ptr, rust_vec_len, data_len),
-        18 => {
-            wire__crate__api__luster__showcase_environment_impl(port, ptr, rust_vec_len, data_len)
-        }
+        15 => wire__crate__api__luster__sandblast_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__luster__studio_environment_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1381,16 +1407,15 @@ fn pde_ffi_dispatcher_sync_impl(
         7 => wire__crate__api__luster__default_gold_impl(ptr, rust_vec_len, data_len),
         8 => wire__crate__api__luster__entrance_impl(ptr, rust_vec_len, data_len),
         9 => wire__crate__api__luster__field_of_view_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__luster__finish_impl(ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__luster__handling_impl(ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__luster__lamp_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__luster__lighting_preset_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__luster__look_impl(ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__luster__scene_calibration_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__luster__silver_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__luster__studio_camera_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__luster__studio_lights_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__luster__version_impl(ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__luster__handling_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__luster__lighting_json_impl(ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__luster__lighting_preset_impl(ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__luster__look_impl(ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__luster__scene_calibration_impl(ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__luster__silver_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__luster__studio_camera_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__luster__studio_lighting_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__luster__version_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1523,57 +1548,21 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::Handling>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::luster::Light {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [
-            self.role.into_into_dart().into_dart(),
-            self.color.into_into_dart().into_dart(),
-            self.direction.into_into_dart().into_dart(),
-        ]
-        .into_dart()
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::luster::Light {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::Light> for crate::api::luster::Light {
-    fn into_into_dart(self) -> crate::api::luster::Light {
-        self
-    }
-}
-// Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::luster::LightRole {
+impl flutter_rust_bridge::IntoDart for crate::api::luster::LampKind {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
-            Self::Key => 0.into_dart(),
-            Self::Fill => 1.into_dart(),
-            Self::Back => 2.into_dart(),
-            Self::Headlight => 3.into_dart(),
+            Self::Directional => 0.into_dart(),
+            Self::Point => 1.into_dart(),
+            Self::Spot => 2.into_dart(),
             _ => unreachable!(),
         }
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::luster::LightRole {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::LightRole>
-    for crate::api::luster::LightRole
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::luster::LampKind {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::LampKind>
+    for crate::api::luster::LampKind
 {
-    fn into_into_dart(self) -> crate::api::luster::LightRole {
-        self
-    }
-}
-// Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::luster::Lighting {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        match self {
-            Self::Showcase => 0.into_dart(),
-            Self::Off => 1.into_dart(),
-            _ => unreachable!(),
-        }
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::luster::Lighting {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::Lighting>
-    for crate::api::luster::Lighting
-{
-    fn into_into_dart(self) -> crate::api::luster::Lighting {
+    fn into_into_dart(self) -> crate::api::luster::LampKind {
         self
     }
 }
@@ -1669,6 +1658,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::luster::LusterErrorKind {
             Self::NothingToMint => 2.into_dart(),
             Self::Cancelled => 3.into_dart(),
             Self::Internal => 4.into_dart(),
+            Self::InvalidLighting => 5.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -1770,6 +1760,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::Rgba> for crate::api:
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::luster::RoleFinish {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.role.into_into_dart().into_dart(),
+            self.finish.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::luster::RoleFinish
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::RoleFinish>
+    for crate::api::luster::RoleFinish
+{
+    fn into_into_dart(self) -> crate::api::luster::RoleFinish {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::luster::SceneCalibration {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1804,6 +1815,79 @@ impl flutter_rust_bridge::IntoDart for crate::api::luster::Sheet {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::luster::Sheet {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::Sheet> for crate::api::luster::Sheet {
     fn into_into_dart(self) -> crate::api::luster::Sheet {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::luster::StudioEnvironment {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.key.into_into_dart().into_dart(),
+            self.range.into_into_dart().into_dart(),
+            self.panorama.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::luster::StudioEnvironment
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::StudioEnvironment>
+    for crate::api::luster::StudioEnvironment
+{
+    fn into_into_dart(self) -> crate::api::luster::StudioEnvironment {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::luster::StudioLamp {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.kind.into_into_dart().into_dart(),
+            self.color.into_into_dart().into_dart(),
+            self.intensity.into_into_dart().into_dart(),
+            self.position.into_into_dart().into_dart(),
+            self.direction.into_into_dart().into_dart(),
+            self.outer.into_into_dart().into_dart(),
+            self.inner.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::luster::StudioLamp
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::StudioLamp>
+    for crate::api::luster::StudioLamp
+{
+    fn into_into_dart(self) -> crate::api::luster::StudioLamp {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::luster::StudioLighting {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.json.into_into_dart().into_dart(),
+            self.environment_key.into_into_dart().into_dart(),
+            self.rotation.into_into_dart().into_dart(),
+            self.scene_lux.into_into_dart().into_dart(),
+            self.finishes.into_into_dart().into_dart(),
+            self.lamps.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::luster::StudioLighting
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::StudioLighting>
+    for crate::api::luster::StudioLighting
+{
+    fn into_into_dart(self) -> crate::api::luster::StudioLighting {
         self
     }
 }
@@ -1994,40 +2078,14 @@ impl SseEncode for i32 {
     }
 }
 
-impl SseEncode for crate::api::luster::Light {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <crate::api::luster::LightRole>::sse_encode(self.role, serializer);
-        <crate::api::luster::Rgba>::sse_encode(self.color, serializer);
-        <Vec<f32>>::sse_encode(self.direction, serializer);
-    }
-}
-
-impl SseEncode for crate::api::luster::LightRole {
+impl SseEncode for crate::api::luster::LampKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(
             match self {
-                crate::api::luster::LightRole::Key => 0,
-                crate::api::luster::LightRole::Fill => 1,
-                crate::api::luster::LightRole::Back => 2,
-                crate::api::luster::LightRole::Headlight => 3,
-                _ => {
-                    unimplemented!("");
-                }
-            },
-            serializer,
-        );
-    }
-}
-
-impl SseEncode for crate::api::luster::Lighting {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <i32>::sse_encode(
-            match self {
-                crate::api::luster::Lighting::Showcase => 0,
-                crate::api::luster::Lighting::Off => 1,
+                crate::api::luster::LampKind::Directional => 0,
+                crate::api::luster::LampKind::Point => 1,
+                crate::api::luster::LampKind::Spot => 2,
                 _ => {
                     unimplemented!("");
                 }
@@ -2042,16 +2100,6 @@ impl SseEncode for crate::api::luster::LightingPreset {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <f32>::sse_encode(self.environment, serializer);
         <f32>::sse_encode(self.scene_lux, serializer);
-    }
-}
-
-impl SseEncode for Vec<crate::api::luster::Light> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <i32>::sse_encode(self.len() as _, serializer);
-        for item in self {
-            <crate::api::luster::Light>::sse_encode(item, serializer);
-        }
     }
 }
 
@@ -2105,12 +2153,32 @@ impl SseEncode for Vec<u8> {
     }
 }
 
+impl SseEncode for Vec<crate::api::luster::RoleFinish> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::luster::RoleFinish>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::luster::Sheet> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::luster::Sheet>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::luster::StudioLamp> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::luster::StudioLamp>::sse_encode(item, serializer);
         }
     }
 }
@@ -2163,6 +2231,7 @@ impl SseEncode for crate::api::luster::LusterErrorKind {
                 crate::api::luster::LusterErrorKind::NothingToMint => 2,
                 crate::api::luster::LusterErrorKind::Cancelled => 3,
                 crate::api::luster::LusterErrorKind::Internal => 4,
+                crate::api::luster::LusterErrorKind::InvalidLighting => 5,
                 _ => {
                     unimplemented!("");
                 }
@@ -2231,6 +2300,14 @@ impl SseEncode for crate::api::luster::Rgba {
     }
 }
 
+impl SseEncode for crate::api::luster::RoleFinish {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::luster::MaterialRole>::sse_encode(self.role, serializer);
+        <crate::api::luster::Finish>::sse_encode(self.finish, serializer);
+    }
+}
+
 impl SseEncode for crate::api::luster::SceneCalibration {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2245,6 +2322,40 @@ impl SseEncode for crate::api::luster::Sheet {
         <u32>::sse_encode(self.width, serializer);
         <u32>::sse_encode(self.height, serializer);
         <Vec<Vec<u8>>>::sse_encode(self.levels, serializer);
+    }
+}
+
+impl SseEncode for crate::api::luster::StudioEnvironment {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.key, serializer);
+        <f32>::sse_encode(self.range, serializer);
+        <crate::api::luster::Texture>::sse_encode(self.panorama, serializer);
+    }
+}
+
+impl SseEncode for crate::api::luster::StudioLamp {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::luster::LampKind>::sse_encode(self.kind, serializer);
+        <Vec<f32>>::sse_encode(self.color, serializer);
+        <f32>::sse_encode(self.intensity, serializer);
+        <Vec<f32>>::sse_encode(self.position, serializer);
+        <Vec<f32>>::sse_encode(self.direction, serializer);
+        <f32>::sse_encode(self.outer, serializer);
+        <f32>::sse_encode(self.inner, serializer);
+    }
+}
+
+impl SseEncode for crate::api::luster::StudioLighting {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.json, serializer);
+        <String>::sse_encode(self.environment_key, serializer);
+        <f32>::sse_encode(self.rotation, serializer);
+        <f32>::sse_encode(self.scene_lux, serializer);
+        <Vec<crate::api::luster::RoleFinish>>::sse_encode(self.finishes, serializer);
+        <Vec<crate::api::luster::StudioLamp>>::sse_encode(self.lamps, serializer);
     }
 }
 

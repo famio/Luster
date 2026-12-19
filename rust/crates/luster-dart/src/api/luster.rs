@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use flutter_rust_bridge::frb;
-use luster_core::{badge, style, texture, vertex as mesh};
+use luster_core::{badge, studio, style, texture, vertex as mesh};
 
 use crate::frb_generated::RustAutoOpaque;
 
@@ -126,6 +126,8 @@ pub enum LusterErrorKind {
     Cancelled,
     /// Dart's `LusterErrorKind.engineFailure`.
     Internal,
+    /// A lighting that is none, or of a newer version than this engine reads.
+    InvalidLighting,
 }
 
 /// Why a badge could not be minted: thrown to Dart.
@@ -265,12 +267,6 @@ fn sheet(t: &texture::Texture) -> Sheet {
     Sheet { width: t.width, height: t.height, levels: std::iter::once(t.rgba.clone()).chain(below).collect() }
 }
 
-/// The panorama the badge reflects (equirectangular): the showcase's.
-pub fn showcase_environment() -> Texture {
-    let t = texture::showcase_environment();
-    Texture { width: t.width, height: t.height, rgba: t.rgba }
-}
-
 /// The badge's reverse: a tangent-space normal map of sandblasted metal, the
 /// same for every badge.
 pub fn sandblast() -> Texture {
@@ -293,22 +289,25 @@ pub fn copper() -> Rgba {
     badge::COPPER.into()
 }
 
-/// See `LusterLighting` in Dart.
-pub enum Lighting {
-    Showcase,
-    Off,
-}
-
-fn core_lighting(l: Lighting) -> style::Lighting {
-    match l {
-        Lighting::Showcase => style::Lighting::Showcase,
-        Lighting::Off => style::Lighting::Off,
+/// A lighting by name, `showcase` or `off`, or its JSON, kept to what it
+/// can hold.
+fn studio_of(lighting: &str) -> Result<studio::Studio, LusterError> {
+    match lighting {
+        "showcase" => Ok(studio::Studio::showcase()),
+        "off" => Ok(studio::Studio::off()),
+        json => studio::Studio::from_json(json)
+            .map_err(|e| LusterError { kind: LusterErrorKind::InvalidLighting, reason: e.to_string() }),
     }
 }
 
+/// A lighting's JSON with every field written, read from a name or JSON.
+#[frb(sync)]
+pub fn lighting_json(lighting: String) -> Result<String, LusterError> {
+    Ok(studio_of(&lighting)?.to_json())
+}
+
 /// What flutter_scene needs of a lighting: how much of the environment to
-/// take, and what the lamps are worth here. What each lamp and material is
-/// given comes from `lamp` and `finish`.
+/// take, and what the lamps are worth here.
 pub struct LightingPreset {
     /// What the environment is worth here: flutter_scene's
     /// `environmentIntensity`.
@@ -316,10 +315,143 @@ pub struct LightingPreset {
     pub scene_lux: f32,
 }
 
+pub enum LampKind {
+    Directional,
+    Point,
+    Spot,
+}
+
+/// A lamp as flutter_scene builds it, already in its left-handed space,
+/// placed for a badge one unit across its longer side: positions scale
+/// with the badge, and a point's or a spot's intensity, what it gives one
+/// unit away, with its square. Multiply the intensity by `scene_lux`.
+pub struct StudioLamp {
+    pub kind: LampKind,
+    /// Linear RGB.
+    pub color: Vec<f32>,
+    pub intensity: f32,
+    pub position: Vec<f32>,
+    /// Which way it shines; none for a point.
+    pub direction: Vec<f32>,
+    /// A spot's half-angles: full inside `inner`, gone at `outer`.
+    pub outer: f32,
+    pub inner: f32,
+}
+
+/// How a material of `role` is finished.
+pub struct RoleFinish {
+    pub role: MaterialRole,
+    pub finish: Finish,
+}
+
+/// What a view builds of a lighting, but for how much of its panorama it
+/// takes, which waits on the panorama (`lighting_preset`).
+pub struct StudioLighting {
+    /// Its JSON, every field written: what the other calls take.
+    pub json: String,
+    /// Names its panorama; empty when the panorama is black and the lamps
+    /// alone light the badge.
+    pub environment_key: String,
+    /// Radians its panorama is turned about the vertical.
+    pub rotation: f32,
+    pub scene_lux: f32,
+    pub finishes: Vec<RoleFinish>,
+    pub lamps: Vec<StudioLamp>,
+}
+
+/// Reads a lighting, `exposure` EV brighter and turned `rotation` radians
+/// more than it says.
 #[frb(sync)]
-pub fn lighting_preset(lighting: Lighting) -> LightingPreset {
-    let p = style::preset(core_lighting(lighting));
-    LightingPreset { environment: p.environment * p.scene_environment, scene_lux: p.scene_lux }
+pub fn studio_lighting(lighting: String, exposure: f32, rotation: f32) -> Result<StudioLighting, LusterError> {
+    let mut s = studio_of(&lighting)?;
+    s.exposure += if exposure.is_finite() { exposure } else { 0.0 };
+    s.rotation += if rotation.is_finite() { rotation } else { 0.0 };
+    let s = s.sanitized();
+    let preset = s.preset(texture::SHOWCASE_RANGE);
+    use badge::MaterialRole as R;
+    let finishes = [R::Plated, R::GoldBack, R::Field, R::Art, R::Glaze]
+        .into_iter()
+        .map(|role| {
+            let f = style::finish(role, &preset);
+            RoleFinish {
+                role: role.into(),
+                finish: Finish { metallic: f.metallic, roughness: f.roughness, specular: f.specular, plated: f.plated },
+            }
+        })
+        .collect();
+    let flip = |[x, y, z]: [f32; 3]| vec![x, y, -z];
+    let lamps = s
+        .lamps
+        .iter()
+        .map(|lamp| {
+            let color = lamp.color.to_vec();
+            match lamp.placement(s.rotation, 1.0) {
+                studio::Placement::Directional { direction, intensity } => StudioLamp {
+                    kind: LampKind::Directional,
+                    color,
+                    intensity,
+                    position: vec![0.0; 3],
+                    direction: flip(direction),
+                    outer: 0.0,
+                    inner: 0.0,
+                },
+                studio::Placement::Point { position, intensity } => StudioLamp {
+                    kind: LampKind::Point,
+                    color,
+                    intensity,
+                    position: flip(position),
+                    direction: vec![0.0; 3],
+                    outer: 0.0,
+                    inner: 0.0,
+                },
+                studio::Placement::Spot { position, direction, intensity, outer, inner } => StudioLamp {
+                    kind: LampKind::Spot,
+                    color,
+                    intensity,
+                    position: flip(position),
+                    direction: flip(direction),
+                    outer,
+                    inner,
+                },
+            }
+        })
+        .collect();
+    Ok(StudioLighting {
+        json: s.to_json(),
+        environment_key: if s.has_environment() { format!("{:016x}", s.environment_key()) } else { String::new() },
+        rotation: s.rotation,
+        scene_lux: preset.scene_lux,
+        finishes,
+        lamps,
+    })
+}
+
+/// How much of its panorama a lighting (its JSON) takes, the panorama
+/// stored at `range`.
+#[frb(sync)]
+pub fn lighting_preset(lighting: String, range: f32) -> Result<LightingPreset, LusterError> {
+    let p = studio_of(&lighting)?.preset(range);
+    Ok(LightingPreset { environment: p.environment * p.scene_environment, scene_lux: p.scene_lux })
+}
+
+/// A lighting's panorama (equirectangular), and the radiance its brightest
+/// byte stands for. Painted once while it is among the last few asked for;
+/// tens of milliseconds otherwise.
+pub struct StudioEnvironment {
+    pub key: String,
+    pub range: f32,
+    pub panorama: Texture,
+}
+
+pub fn studio_environment(lighting: String) -> Result<StudioEnvironment, LusterError> {
+    let s = studio_of(&lighting)?;
+    let painted = texture::environment(&s);
+    let t = &painted.texture;
+    Ok(StudioEnvironment {
+        key: format!("{:016x}", s.environment_key()),
+        range: painted.range,
+        panorama: Texture { width: t.width, height: t.height, rgba: t.rgba.clone() },
+    })
 }
 
 /// What the studio is worth to flutter_scene whatever the lighting.
@@ -353,68 +485,6 @@ pub struct Finish {
     /// Coloured by the metal the badge is plated in, rather than by the
     /// material's own colour.
     pub plated: bool,
-}
-
-#[frb(sync)]
-pub fn finish(role: MaterialRole, lighting: Lighting) -> Finish {
-    let preset = style::preset(core_lighting(lighting));
-    let f = style::finish(role.into(), &preset);
-    Finish { metallic: f.metallic, roughness: f.roughness, specular: f.specular, plated: f.plated }
-}
-
-pub enum LightRole {
-    Key,
-    Fill,
-    Back,
-    /// Rides on the camera, pointing where it looks.
-    Headlight,
-}
-
-impl From<style::LightRole> for LightRole {
-    fn from(r: style::LightRole) -> Self {
-        match r {
-            style::LightRole::Key => Self::Key,
-            style::LightRole::Fill => Self::Fill,
-            style::LightRole::Back => Self::Back,
-            style::LightRole::Headlight => Self::Headlight,
-        }
-    }
-}
-
-impl From<LightRole> for style::LightRole {
-    fn from(r: LightRole) -> Self {
-        match r {
-            LightRole::Key => Self::Key,
-            LightRole::Fill => Self::Fill,
-            LightRole::Back => Self::Back,
-            LightRole::Headlight => Self::Headlight,
-        }
-    }
-}
-
-/// What a lamp is worth in the preset's units; multiply by `scene_lux`.
-#[frb(sync)]
-pub fn lamp(role: LightRole, lighting: Lighting) -> f32 {
-    style::lamp(role.into(), &style::preset(core_lighting(lighting)))
-}
-
-/// A lamp in the studio: which way it points, and what colour it is.
-pub struct Light {
-    pub role: LightRole,
-    pub color: Rgba,
-    /// Which way it shines, already in flutter_scene's left-handed space.
-    pub direction: Vec<f32>,
-}
-
-#[frb(sync)]
-pub fn studio_lights() -> Vec<Light> {
-    style::lights()
-        .into_iter()
-        .map(|l| {
-            let [x, y, z] = style::light_direction(l.pitch, l.yaw);
-            Light { role: l.role.into(), color: l.color.into(), direction: vec![x, y, -z] }
-        })
-        .collect()
 }
 
 /// Where the camera stands.
