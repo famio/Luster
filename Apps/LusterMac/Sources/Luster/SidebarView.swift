@@ -147,7 +147,8 @@ struct SidebarView: View {
                     get: { Float(model.entranceDuration) },
                     set: { model.entranceDuration = TimeInterval($0) }),
                 in: 0.2...3, step: 0.1,
-                describe: { String(localized: "\(String(format: "%.1f", $0)) s") })
+                describe: { String(localized: "\(String(format: "%.1f", $0)) s") }
+            )
             .disabled(model.entrance == .none)
         }
     }
