@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1258237236;
+  int get rustContentHash => 1735787301;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -113,19 +113,14 @@ abstract class RustLibApi extends BaseApi {
     required double aspect,
   });
 
-  Finish crateApiLusterFinish({
-    required MaterialRole role,
-    required Lighting lighting,
-  });
-
   Handling crateApiLusterHandling();
 
-  double crateApiLusterLamp({
-    required LightRole role,
-    required Lighting lighting,
-  });
+  String crateApiLusterLightingJson({required String lighting});
 
-  LightingPreset crateApiLusterLightingPreset({required Lighting lighting});
+  LightingPreset crateApiLusterLightingPreset({
+    required String lighting,
+    required double range,
+  });
 
   Look crateApiLusterLook({
     required double zoom,
@@ -141,13 +136,19 @@ abstract class RustLibApi extends BaseApi {
 
   SceneCalibration crateApiLusterSceneCalibration();
 
-  Future<Texture> crateApiLusterShowcaseEnvironment();
-
   Rgba crateApiLusterSilver();
 
   Camera crateApiLusterStudioCamera();
 
-  List<Light> crateApiLusterStudioLights();
+  Future<StudioEnvironment> crateApiLusterStudioEnvironment({
+    required String lighting,
+  });
+
+  StudioLighting crateApiLusterStudioLighting({
+    required String lighting,
+    required double exposure,
+    required double rotation,
+  });
 
   String crateApiLusterVersion();
 
@@ -432,39 +433,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Finish crateApiLusterFinish({
-    required MaterialRole role,
-    required Lighting lighting,
-  }) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_material_role(role, serializer);
-          sse_encode_lighting(lighting, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_finish,
-          decodeErrorData: null,
-        ),
-        constMeta: kCrateApiLusterFinishConstMeta,
-        argValues: [role, lighting],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiLusterFinishConstMeta =>
-      const TaskConstMeta(debugName: "finish", argNames: ["role", "lighting"]);
-
-  @override
   Handling crateApiLusterHandling() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_handling,
@@ -481,54 +455,57 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "handling", argNames: []);
 
   @override
-  double crateApiLusterLamp({
-    required LightRole role,
-    required Lighting lighting,
-  }) {
+  String crateApiLusterLightingJson({required String lighting}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_light_role(role, serializer);
-          sse_encode_lighting(lighting, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+          sse_encode_String(lighting, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_f_32,
-          decodeErrorData: null,
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_luster_error,
         ),
-        constMeta: kCrateApiLusterLampConstMeta,
-        argValues: [role, lighting],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiLusterLampConstMeta =>
-      const TaskConstMeta(debugName: "lamp", argNames: ["role", "lighting"]);
-
-  @override
-  LightingPreset crateApiLusterLightingPreset({required Lighting lighting}) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_lighting(lighting, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_lighting_preset,
-          decodeErrorData: null,
-        ),
-        constMeta: kCrateApiLusterLightingPresetConstMeta,
+        constMeta: kCrateApiLusterLightingJsonConstMeta,
         argValues: [lighting],
         apiImpl: this,
       ),
     );
   }
 
+  TaskConstMeta get kCrateApiLusterLightingJsonConstMeta =>
+      const TaskConstMeta(debugName: "lighting_json", argNames: ["lighting"]);
+
+  @override
+  LightingPreset crateApiLusterLightingPreset({
+    required String lighting,
+    required double range,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(lighting, serializer);
+          sse_encode_f_32(range, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_lighting_preset,
+          decodeErrorData: sse_decode_luster_error,
+        ),
+        constMeta: kCrateApiLusterLightingPresetConstMeta,
+        argValues: [lighting, range],
+        apiImpl: this,
+      ),
+    );
+  }
+
   TaskConstMeta get kCrateApiLusterLightingPresetConstMeta =>
-      const TaskConstMeta(debugName: "lighting_preset", argNames: ["lighting"]);
+      const TaskConstMeta(
+        debugName: "lighting_preset",
+        argNames: ["lighting", "range"],
+      );
 
   @override
   Look crateApiLusterLook({
@@ -547,7 +524,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_32(pointY, serializer);
           sse_encode_f_32(atX, serializer);
           sse_encode_f_32(atY, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_look,
@@ -574,7 +551,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 14,
             port: port_,
           );
         },
@@ -601,7 +578,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 15,
             port: port_,
           );
         },
@@ -625,7 +602,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_scene_calibration,
@@ -642,39 +619,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "scene_calibration", argNames: []);
 
   @override
-  Future<Texture> crateApiLusterShowcaseEnvironment() {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 18,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_texture,
-          decodeErrorData: null,
-        ),
-        constMeta: kCrateApiLusterShowcaseEnvironmentConstMeta,
-        argValues: [],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiLusterShowcaseEnvironmentConstMeta =>
-      const TaskConstMeta(debugName: "showcase_environment", argNames: []);
-
-  @override
   Rgba crateApiLusterSilver() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_rgba,
@@ -696,7 +646,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_camera,
@@ -713,26 +663,69 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "studio_camera", argNames: []);
 
   @override
-  List<Light> crateApiLusterStudioLights() {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+  Future<StudioEnvironment> crateApiLusterStudioEnvironment({
+    required String lighting,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+          sse_encode_String(lighting, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_list_light,
-          decodeErrorData: null,
+          decodeSuccessData: sse_decode_studio_environment,
+          decodeErrorData: sse_decode_luster_error,
         ),
-        constMeta: kCrateApiLusterStudioLightsConstMeta,
-        argValues: [],
+        constMeta: kCrateApiLusterStudioEnvironmentConstMeta,
+        argValues: [lighting],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiLusterStudioLightsConstMeta =>
-      const TaskConstMeta(debugName: "studio_lights", argNames: []);
+  TaskConstMeta get kCrateApiLusterStudioEnvironmentConstMeta =>
+      const TaskConstMeta(
+        debugName: "studio_environment",
+        argNames: ["lighting"],
+      );
+
+  @override
+  StudioLighting crateApiLusterStudioLighting({
+    required String lighting,
+    required double exposure,
+    required double rotation,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(lighting, serializer);
+          sse_encode_f_32(exposure, serializer);
+          sse_encode_f_32(rotation, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_studio_lighting,
+          decodeErrorData: sse_decode_luster_error,
+        ),
+        constMeta: kCrateApiLusterStudioLightingConstMeta,
+        argValues: [lighting, exposure, rotation],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLusterStudioLightingConstMeta =>
+      const TaskConstMeta(
+        debugName: "studio_lighting",
+        argNames: ["lighting", "exposure", "rotation"],
+      );
 
   @override
   String crateApiLusterVersion() {
@@ -740,7 +733,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -942,28 +935,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  Light dco_decode_light(dynamic raw) {
+  LampKind dco_decode_lamp_kind(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return Light(
-      role: dco_decode_light_role(arr[0]),
-      color: dco_decode_rgba(arr[1]),
-      direction: dco_decode_list_prim_f_32_strict(arr[2]),
-    );
-  }
-
-  @protected
-  LightRole dco_decode_light_role(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return LightRole.values[raw as int];
-  }
-
-  @protected
-  Lighting dco_decode_lighting(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return Lighting.values[raw as int];
+    return LampKind.values[raw as int];
   }
 
   @protected
@@ -976,12 +950,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       environment: dco_decode_f_32(arr[0]),
       sceneLux: dco_decode_f_32(arr[1]),
     );
-  }
-
-  @protected
-  List<Light> dco_decode_list_light(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>).map(dco_decode_light).toList();
   }
 
   @protected
@@ -1021,9 +989,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<RoleFinish> dco_decode_list_role_finish(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_role_finish).toList();
+  }
+
+  @protected
   List<Sheet> dco_decode_list_sheet(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_sheet).toList();
+  }
+
+  @protected
+  List<StudioLamp> dco_decode_list_studio_lamp(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_studio_lamp).toList();
   }
 
   @protected
@@ -1136,6 +1116,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RoleFinish dco_decode_role_finish(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return RoleFinish(
+      role: dco_decode_material_role(arr[0]),
+      finish: dco_decode_finish(arr[1]),
+    );
+  }
+
+  @protected
   SceneCalibration dco_decode_scene_calibration(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1157,6 +1149,52 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       width: dco_decode_u_32(arr[0]),
       height: dco_decode_u_32(arr[1]),
       levels: dco_decode_list_list_prim_u_8_strict(arr[2]),
+    );
+  }
+
+  @protected
+  StudioEnvironment dco_decode_studio_environment(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return StudioEnvironment(
+      key: dco_decode_String(arr[0]),
+      range: dco_decode_f_32(arr[1]),
+      panorama: dco_decode_texture(arr[2]),
+    );
+  }
+
+  @protected
+  StudioLamp dco_decode_studio_lamp(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return StudioLamp(
+      kind: dco_decode_lamp_kind(arr[0]),
+      color: dco_decode_list_prim_f_32_strict(arr[1]),
+      intensity: dco_decode_f_32(arr[2]),
+      position: dco_decode_list_prim_f_32_strict(arr[3]),
+      direction: dco_decode_list_prim_f_32_strict(arr[4]),
+      outer: dco_decode_f_32(arr[5]),
+      inner: dco_decode_f_32(arr[6]),
+    );
+  }
+
+  @protected
+  StudioLighting dco_decode_studio_lighting(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return StudioLighting(
+      json: dco_decode_String(arr[0]),
+      environmentKey: dco_decode_String(arr[1]),
+      rotation: dco_decode_f_32(arr[2]),
+      sceneLux: dco_decode_f_32(arr[3]),
+      finishes: dco_decode_list_role_finish(arr[4]),
+      lamps: dco_decode_list_studio_lamp(arr[5]),
     );
   }
 
@@ -1415,26 +1453,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  Light sse_decode_light(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_role = sse_decode_light_role(deserializer);
-    var var_color = sse_decode_rgba(deserializer);
-    var var_direction = sse_decode_list_prim_f_32_strict(deserializer);
-    return Light(role: var_role, color: var_color, direction: var_direction);
-  }
-
-  @protected
-  LightRole sse_decode_light_role(SseDeserializer deserializer) {
+  LampKind sse_decode_lamp_kind(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
-    return LightRole.values[inner];
-  }
-
-  @protected
-  Lighting sse_decode_lighting(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return Lighting.values[inner];
+    return LampKind.values[inner];
   }
 
   @protected
@@ -1443,18 +1465,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_environment = sse_decode_f_32(deserializer);
     var var_sceneLux = sse_decode_f_32(deserializer);
     return LightingPreset(environment: var_environment, sceneLux: var_sceneLux);
-  }
-
-  @protected
-  List<Light> sse_decode_list_light(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <Light>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_light(deserializer));
-    }
-    return ans_;
   }
 
   @protected
@@ -1512,6 +1522,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<RoleFinish> sse_decode_list_role_finish(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <RoleFinish>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_role_finish(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<Sheet> sse_decode_list_sheet(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -1519,6 +1541,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <Sheet>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_sheet(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<StudioLamp> sse_decode_list_studio_lamp(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <StudioLamp>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_studio_lamp(deserializer));
     }
     return ans_;
   }
@@ -1638,6 +1672,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RoleFinish sse_decode_role_finish(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_role = sse_decode_material_role(deserializer);
+    var var_finish = sse_decode_finish(deserializer);
+    return RoleFinish(role: var_role, finish: var_finish);
+  }
+
+  @protected
   SceneCalibration sse_decode_scene_calibration(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_exposure = sse_decode_f_32(deserializer);
@@ -1652,6 +1694,61 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_height = sse_decode_u_32(deserializer);
     var var_levels = sse_decode_list_list_prim_u_8_strict(deserializer);
     return Sheet(width: var_width, height: var_height, levels: var_levels);
+  }
+
+  @protected
+  StudioEnvironment sse_decode_studio_environment(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_String(deserializer);
+    var var_range = sse_decode_f_32(deserializer);
+    var var_panorama = sse_decode_texture(deserializer);
+    return StudioEnvironment(
+      key: var_key,
+      range: var_range,
+      panorama: var_panorama,
+    );
+  }
+
+  @protected
+  StudioLamp sse_decode_studio_lamp(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_lamp_kind(deserializer);
+    var var_color = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_intensity = sse_decode_f_32(deserializer);
+    var var_position = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_direction = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_outer = sse_decode_f_32(deserializer);
+    var var_inner = sse_decode_f_32(deserializer);
+    return StudioLamp(
+      kind: var_kind,
+      color: var_color,
+      intensity: var_intensity,
+      position: var_position,
+      direction: var_direction,
+      outer: var_outer,
+      inner: var_inner,
+    );
+  }
+
+  @protected
+  StudioLighting sse_decode_studio_lighting(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_json = sse_decode_String(deserializer);
+    var var_environmentKey = sse_decode_String(deserializer);
+    var var_rotation = sse_decode_f_32(deserializer);
+    var var_sceneLux = sse_decode_f_32(deserializer);
+    var var_finishes = sse_decode_list_role_finish(deserializer);
+    var var_lamps = sse_decode_list_studio_lamp(deserializer);
+    return StudioLighting(
+      json: var_json,
+      environmentKey: var_environmentKey,
+      rotation: var_rotation,
+      sceneLux: var_sceneLux,
+      finishes: var_finishes,
+      lamps: var_lamps,
+    );
   }
 
   @protected
@@ -1894,21 +1991,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_light(Light self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_light_role(self.role, serializer);
-    sse_encode_rgba(self.color, serializer);
-    sse_encode_list_prim_f_32_strict(self.direction, serializer);
-  }
-
-  @protected
-  void sse_encode_light_role(LightRole self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_lighting(Lighting self, SseSerializer serializer) {
+  void sse_encode_lamp_kind(LampKind self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
   }
@@ -1921,15 +2004,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_f_32(self.environment, serializer);
     sse_encode_f_32(self.sceneLux, serializer);
-  }
-
-  @protected
-  void sse_encode_list_light(List<Light> self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_light(item, serializer);
-    }
   }
 
   @protected
@@ -1996,11 +2070,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_role_finish(
+    List<RoleFinish> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_role_finish(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_sheet(List<Sheet> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_sheet(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_studio_lamp(
+    List<StudioLamp> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_studio_lamp(item, serializer);
     }
   }
 
@@ -2094,6 +2192,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_role_finish(RoleFinish self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_material_role(self.role, serializer);
+    sse_encode_finish(self.finish, serializer);
+  }
+
+  @protected
   void sse_encode_scene_calibration(
     SceneCalibration self,
     SseSerializer serializer,
@@ -2109,6 +2214,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.width, serializer);
     sse_encode_u_32(self.height, serializer);
     sse_encode_list_list_prim_u_8_strict(self.levels, serializer);
+  }
+
+  @protected
+  void sse_encode_studio_environment(
+    StudioEnvironment self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.key, serializer);
+    sse_encode_f_32(self.range, serializer);
+    sse_encode_texture(self.panorama, serializer);
+  }
+
+  @protected
+  void sse_encode_studio_lamp(StudioLamp self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_lamp_kind(self.kind, serializer);
+    sse_encode_list_prim_f_32_strict(self.color, serializer);
+    sse_encode_f_32(self.intensity, serializer);
+    sse_encode_list_prim_f_32_strict(self.position, serializer);
+    sse_encode_list_prim_f_32_strict(self.direction, serializer);
+    sse_encode_f_32(self.outer, serializer);
+    sse_encode_f_32(self.inner, serializer);
+  }
+
+  @protected
+  void sse_encode_studio_lighting(
+    StudioLighting self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.json, serializer);
+    sse_encode_String(self.environmentKey, serializer);
+    sse_encode_f_32(self.rotation, serializer);
+    sse_encode_f_32(self.sceneLux, serializer);
+    sse_encode_list_role_finish(self.finishes, serializer);
+    sse_encode_list_studio_lamp(self.lamps, serializer);
   }
 
   @protected

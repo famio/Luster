@@ -63,6 +63,29 @@ void main() {
     );
     expect(alpha(card, 0, 0), 255);
     expect(card.getUint8(0), 255);
+    // A lighting of one's own: read and written as every platform does, and
+    // drawn otherwise than the showcase.
+    final studio = LusterLighting.showcase.copyWith(
+      rotation: 1,
+      lamps: [const LusterLamp(azimuth: -0.6, elevation: 0.4, distance: 2, cone: 0.3)],
+    );
+    expect(LusterLighting.fromJson(studio.toJson()), studio);
+    expect(LusterLighting.showcase.panels, hasLength(13));
+    expect(
+      () => LusterLighting.fromJson('{"version": 99}'),
+      throwsA(
+        isA<LusterException>().having((e) => e.kind, 'kind', LusterErrorKind.invalidLighting),
+      ),
+    );
+    final lit = await pixels(
+      await LusterSnapshot.image(
+        badge,
+        pixelSize: 256,
+        appearance: LusterAppearance(lighting: studio),
+      ),
+    );
+    expect(lit.buffer.asUint8List(), isNot(clear.buffer.asUint8List()));
+
     // `--dart-define=LUSTER_STILL=<path>` keeps one, to look at.
     const shot = String.fromEnvironment('LUSTER_STILL');
     if (shot.isNotEmpty) {

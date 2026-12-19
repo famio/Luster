@@ -7,15 +7,11 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `core_lighting`, `sheet`, `split`, `translate`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `sheet`, `split`, `studio_of`, `translate`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
 
 /// The engine's version.
 String version() => RustLib.instance.api.crateApiLusterVersion();
-
-/// The panorama the badge reflects (equirectangular): the showcase's.
-Future<Texture> showcaseEnvironment() =>
-    RustLib.instance.api.crateApiLusterShowcaseEnvironment();
 
 /// The badge's reverse: a tangent-space normal map of sandblasted metal, the
 /// same for every badge.
@@ -27,8 +23,34 @@ Rgba silver() => RustLib.instance.api.crateApiLusterSilver();
 
 Rgba copper() => RustLib.instance.api.crateApiLusterCopper();
 
-LightingPreset lightingPreset({required Lighting lighting}) =>
-    RustLib.instance.api.crateApiLusterLightingPreset(lighting: lighting);
+/// A lighting's JSON with every field written, read from a name or JSON.
+String lightingJson({required String lighting}) =>
+    RustLib.instance.api.crateApiLusterLightingJson(lighting: lighting);
+
+/// Reads a lighting, `exposure` EV brighter and turned `rotation` radians
+/// more than it says.
+StudioLighting studioLighting({
+  required String lighting,
+  required double exposure,
+  required double rotation,
+}) => RustLib.instance.api.crateApiLusterStudioLighting(
+  lighting: lighting,
+  exposure: exposure,
+  rotation: rotation,
+);
+
+/// How much of its panorama a lighting (its JSON) takes, the panorama
+/// stored at `range`.
+LightingPreset lightingPreset({
+  required String lighting,
+  required double range,
+}) => RustLib.instance.api.crateApiLusterLightingPreset(
+  lighting: lighting,
+  range: range,
+);
+
+Future<StudioEnvironment> studioEnvironment({required String lighting}) =>
+    RustLib.instance.api.crateApiLusterStudioEnvironment(lighting: lighting);
 
 SceneCalibration sceneCalibration() =>
     RustLib.instance.api.crateApiLusterSceneCalibration();
@@ -39,15 +61,6 @@ SceneCalibration sceneCalibration() =>
 /// RealityKit would.
 Future<String> realitykitToneCube() =>
     RustLib.instance.api.crateApiLusterRealitykitToneCube();
-
-Finish finish({required MaterialRole role, required Lighting lighting}) =>
-    RustLib.instance.api.crateApiLusterFinish(role: role, lighting: lighting);
-
-/// What a lamp is worth in the preset's units; multiply by `scene_lux`.
-double lamp({required LightRole role, required Lighting lighting}) =>
-    RustLib.instance.api.crateApiLusterLamp(role: role, lighting: lighting);
-
-List<Light> studioLights() => RustLib.instance.api.crateApiLusterStudioLights();
 
 Camera studioCamera() => RustLib.instance.api.crateApiLusterStudioCamera();
 
@@ -249,48 +262,10 @@ class Handling {
           closest == other.closest;
 }
 
-/// A lamp in the studio: which way it points, and what colour it is.
-class Light {
-  final LightRole role;
-  final Rgba color;
-
-  /// Which way it shines, already in flutter_scene's left-handed space.
-  final Float32List direction;
-
-  const Light({
-    required this.role,
-    required this.color,
-    required this.direction,
-  });
-
-  @override
-  int get hashCode => role.hashCode ^ color.hashCode ^ direction.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Light &&
-          runtimeType == other.runtimeType &&
-          role == other.role &&
-          color == other.color &&
-          direction == other.direction;
-}
-
-enum LightRole {
-  key,
-  fill,
-  back,
-
-  /// Rides on the camera, pointing where it looks.
-  headlight,
-}
-
-/// See `LusterLighting` in Dart.
-enum Lighting { showcase, off }
+enum LampKind { directional, point, spot }
 
 /// What flutter_scene needs of a lighting: how much of the environment to
-/// take, and what the lamps are worth here. What each lamp and material is
-/// given comes from `lamp` and `finish`.
+/// take, and what the lamps are worth here.
 class LightingPreset {
   /// What the environment is worth here: flutter_scene's
   /// `environmentIntensity`.
@@ -402,6 +377,9 @@ enum LusterErrorKind {
 
   /// Dart's `LusterErrorKind.engineFailure`.
   internal,
+
+  /// A lighting that is none, or of a newer version than this engine reads.
+  invalidLighting,
 }
 
 class Material {
@@ -507,6 +485,25 @@ class Rgba {
           a == other.a;
 }
 
+/// How a material of `role` is finished.
+class RoleFinish {
+  final MaterialRole role;
+  final Finish finish;
+
+  const RoleFinish({required this.role, required this.finish});
+
+  @override
+  int get hashCode => role.hashCode ^ finish.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RoleFinish &&
+          runtimeType == other.runtimeType &&
+          role == other.role &&
+          finish == other.finish;
+}
+
 /// What the studio is worth to flutter_scene whatever the lighting.
 class SceneCalibration {
   final double exposure;
@@ -553,6 +550,133 @@ class Sheet {
           width == other.width &&
           height == other.height &&
           levels == other.levels;
+}
+
+/// A lighting's panorama (equirectangular), and the radiance its brightest
+/// byte stands for. Painted once while it is among the last few asked for;
+/// tens of milliseconds otherwise.
+class StudioEnvironment {
+  final String key;
+  final double range;
+  final Texture panorama;
+
+  const StudioEnvironment({
+    required this.key,
+    required this.range,
+    required this.panorama,
+  });
+
+  @override
+  int get hashCode => key.hashCode ^ range.hashCode ^ panorama.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StudioEnvironment &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          range == other.range &&
+          panorama == other.panorama;
+}
+
+/// A lamp as flutter_scene builds it, already in its left-handed space,
+/// placed for a badge one unit across its longer side: positions scale
+/// with the badge, and a point's or a spot's intensity, what it gives one
+/// unit away, with its square. Multiply the intensity by `scene_lux`.
+class StudioLamp {
+  final LampKind kind;
+
+  /// Linear RGB.
+  final Float32List color;
+  final double intensity;
+  final Float32List position;
+
+  /// Which way it shines; none for a point.
+  final Float32List direction;
+
+  /// A spot's half-angles: full inside `inner`, gone at `outer`.
+  final double outer;
+  final double inner;
+
+  const StudioLamp({
+    required this.kind,
+    required this.color,
+    required this.intensity,
+    required this.position,
+    required this.direction,
+    required this.outer,
+    required this.inner,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      color.hashCode ^
+      intensity.hashCode ^
+      position.hashCode ^
+      direction.hashCode ^
+      outer.hashCode ^
+      inner.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StudioLamp &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          color == other.color &&
+          intensity == other.intensity &&
+          position == other.position &&
+          direction == other.direction &&
+          outer == other.outer &&
+          inner == other.inner;
+}
+
+/// What a view builds of a lighting, but for how much of its panorama it
+/// takes, which waits on the panorama (`lighting_preset`).
+class StudioLighting {
+  /// Its JSON, every field written: what the other calls take.
+  final String json;
+
+  /// Names its panorama; empty when the panorama is black and the lamps
+  /// alone light the badge.
+  final String environmentKey;
+
+  /// Radians its panorama is turned about the vertical.
+  final double rotation;
+  final double sceneLux;
+  final List<RoleFinish> finishes;
+  final List<StudioLamp> lamps;
+
+  const StudioLighting({
+    required this.json,
+    required this.environmentKey,
+    required this.rotation,
+    required this.sceneLux,
+    required this.finishes,
+    required this.lamps,
+  });
+
+  @override
+  int get hashCode =>
+      json.hashCode ^
+      environmentKey.hashCode ^
+      rotation.hashCode ^
+      sceneLux.hashCode ^
+      finishes.hashCode ^
+      lamps.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StudioLighting &&
+          runtimeType == other.runtimeType &&
+          json == other.json &&
+          environmentKey == other.environmentKey &&
+          rotation == other.rotation &&
+          sceneLux == other.sceneLux &&
+          finishes == other.finishes &&
+          lamps == other.lamps;
 }
 
 /// One submesh as separate attribute arrays, the shape flutter_scene's

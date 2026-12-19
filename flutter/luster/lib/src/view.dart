@@ -298,20 +298,20 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
       look = atRest;
     }
     if (old.appearance != widget.appearance && started) {
-      stage.plate(widget.appearance);
+      // A lighting whose panorama is kept is lit before this returns; one
+      // still to be painted draws when it has come.
+      final lit = stage.light(widget.appearance);
       if (stage.showing) setState(() {});
-      stage
-          .light(widget.appearance)
-          .then(
-            (lit) {
-              if (lit && mounted) setState(() {});
-            },
-            onError: (Object e) {
-              // The lighting's failure, not the badge's: the placeholder is not
-              // told.
-              if (mounted) widget.onStateChange?.call(LusterFailed(e));
-            },
-          );
+      lit.then(
+        (lit) {
+          if (lit && mounted) setState(() {});
+        },
+        onError: (Object e) {
+          // The lighting's failure, not the badge's: the placeholder is not
+          // told.
+          if (mounted) widget.onStateChange?.call(LusterFailed(e));
+        },
+      );
     }
   }
 

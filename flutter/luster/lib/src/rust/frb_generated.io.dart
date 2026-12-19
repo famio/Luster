@@ -108,19 +108,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_i_32(dynamic raw);
 
   @protected
-  Light dco_decode_light(dynamic raw);
-
-  @protected
-  LightRole dco_decode_light_role(dynamic raw);
-
-  @protected
-  Lighting dco_decode_lighting(dynamic raw);
+  LampKind dco_decode_lamp_kind(dynamic raw);
 
   @protected
   LightingPreset dco_decode_lighting_preset(dynamic raw);
-
-  @protected
-  List<Light> dco_decode_list_light(dynamic raw);
 
   @protected
   List<Uint8List> dco_decode_list_list_prim_u_8_strict(dynamic raw);
@@ -141,7 +132,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<RoleFinish> dco_decode_list_role_finish(dynamic raw);
+
+  @protected
   List<Sheet> dco_decode_list_sheet(dynamic raw);
+
+  @protected
+  List<StudioLamp> dco_decode_list_studio_lamp(dynamic raw);
 
   @protected
   List<Submesh> dco_decode_list_submesh(dynamic raw);
@@ -174,10 +171,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Rgba dco_decode_rgba(dynamic raw);
 
   @protected
+  RoleFinish dco_decode_role_finish(dynamic raw);
+
+  @protected
   SceneCalibration dco_decode_scene_calibration(dynamic raw);
 
   @protected
   Sheet dco_decode_sheet(dynamic raw);
+
+  @protected
+  StudioEnvironment dco_decode_studio_environment(dynamic raw);
+
+  @protected
+  StudioLamp dco_decode_studio_lamp(dynamic raw);
+
+  @protected
+  StudioLighting dco_decode_studio_lighting(dynamic raw);
 
   @protected
   Submesh dco_decode_submesh(dynamic raw);
@@ -279,19 +288,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
-  Light sse_decode_light(SseDeserializer deserializer);
-
-  @protected
-  LightRole sse_decode_light_role(SseDeserializer deserializer);
-
-  @protected
-  Lighting sse_decode_lighting(SseDeserializer deserializer);
+  LampKind sse_decode_lamp_kind(SseDeserializer deserializer);
 
   @protected
   LightingPreset sse_decode_lighting_preset(SseDeserializer deserializer);
-
-  @protected
-  List<Light> sse_decode_list_light(SseDeserializer deserializer);
 
   @protected
   List<Uint8List> sse_decode_list_list_prim_u_8_strict(
@@ -314,7 +314,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<RoleFinish> sse_decode_list_role_finish(SseDeserializer deserializer);
+
+  @protected
   List<Sheet> sse_decode_list_sheet(SseDeserializer deserializer);
+
+  @protected
+  List<StudioLamp> sse_decode_list_studio_lamp(SseDeserializer deserializer);
 
   @protected
   List<Submesh> sse_decode_list_submesh(SseDeserializer deserializer);
@@ -347,10 +353,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Rgba sse_decode_rgba(SseDeserializer deserializer);
 
   @protected
+  RoleFinish sse_decode_role_finish(SseDeserializer deserializer);
+
+  @protected
   SceneCalibration sse_decode_scene_calibration(SseDeserializer deserializer);
 
   @protected
   Sheet sse_decode_sheet(SseDeserializer deserializer);
+
+  @protected
+  StudioEnvironment sse_decode_studio_environment(SseDeserializer deserializer);
+
+  @protected
+  StudioLamp sse_decode_studio_lamp(SseDeserializer deserializer);
+
+  @protected
+  StudioLighting sse_decode_studio_lighting(SseDeserializer deserializer);
 
   @protected
   Submesh sse_decode_submesh(SseDeserializer deserializer);
@@ -462,22 +480,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
-  void sse_encode_light(Light self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_light_role(LightRole self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_lighting(Lighting self, SseSerializer serializer);
+  void sse_encode_lamp_kind(LampKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_lighting_preset(
     LightingPreset self,
     SseSerializer serializer,
   );
-
-  @protected
-  void sse_encode_list_light(List<Light> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_list_prim_u_8_strict(
@@ -510,7 +519,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_role_finish(
+    List<RoleFinish> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_sheet(List<Sheet> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_studio_lamp(
+    List<StudioLamp> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_submesh(List<Submesh> self, SseSerializer serializer);
@@ -546,6 +567,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_rgba(Rgba self, SseSerializer serializer);
 
   @protected
+  void sse_encode_role_finish(RoleFinish self, SseSerializer serializer);
+
+  @protected
   void sse_encode_scene_calibration(
     SceneCalibration self,
     SseSerializer serializer,
@@ -553,6 +577,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_sheet(Sheet self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_studio_environment(
+    StudioEnvironment self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_studio_lamp(StudioLamp self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_studio_lighting(
+    StudioLighting self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_submesh(Submesh self, SseSerializer serializer);

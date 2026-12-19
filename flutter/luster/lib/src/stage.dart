@@ -40,8 +40,23 @@ class BadgeStage {
   /// Counts calls to [light], so that a later one wins.
   int _lit = 0;
 
-  /// The panorama the badge reflects, the showcase's, made once.
-  static Future<EnvironmentMap>? _panorama;
+  /// The appearance the latest call to [light] asked for, and the lighting
+  /// of it under way: one panorama is painted at a time, and of several
+  /// asked for meanwhile, only the last.
+  LusterAppearance? _wanted;
+  Future<void>? _lighting;
+
+  /// The panoramas painted lately, by their key, most recent last: the
+  /// showcase's for good, and the last few others shown.
+  static final Map<String, Future<_Panorama>> _panoramas = {};
+
+  /// Those of them already painted.
+  static final Map<String, _Panorama> _painted = {};
+  static const _keptPanoramas = 4;
+
+  /// How long a panorama must have been shown to be kept once another takes
+  /// its place: one passed through on a slider is not.
+  static const _keepAfter = Duration(milliseconds: 500);
 
   /// The reverse's sandblast, the same for every badge.
   static Future<Texture2D>? _grit;
@@ -56,8 +71,13 @@ class BadgeStage {
   static Future<_BadgeShader?>? _badgeShader;
   _BadgeShader? _shader;
 
-  /// The panorama the badge is lit by, once it is made.
-  EnvironmentMap? _environmentMap;
+  /// The lighting the badge is lit by, its panorama, and since when.
+  rust.StudioLighting? _litBy;
+  _Panorama? _panorama;
+  final Stopwatch _shown = Stopwatch();
+
+  /// The lamps' nodes in the scene, placed for the badge's size.
+  final List<Node> _lampNodes = [];
 
   static final rust.Handling handling = rust.handling();
 
@@ -78,7 +98,7 @@ class BadgeStage {
     final grit = _grit ??= forgetting(_sandblast(), () => _grit = null);
     final toneTable = _tone ??= forgetting(_realityKitTone(), () => _tone = null);
     final shader = _badgeShader ??= _BadgeShader.load();
-    final studio = _studio();
+    final studio = _paint('showcase', _showcaseKey);
     // Every one awaited, so that none fails unheard; the first failure is
     // the one thrown.
     await Future.wait([grit, toneTable, shader, studio]);
@@ -104,12 +124,46 @@ class BadgeStage {
 
   // MARK: The studio
 
-  static Future<EnvironmentMap> _studio() {
-    return _panorama ??= forgetting(() async {
-      final panorama = await rust.showcaseEnvironment();
-      return EnvironmentMap.fromUIImages(radianceImage: await _image(panorama));
-    }(), () => _panorama = null);
+  /// The panorama of [lighting] (a name or JSON), painted on the engine's
+  /// threads and kept while it is among the last few asked for.
+  static Future<_Panorama> _paint(String lighting, String key) {
+    final kept = _panoramas.remove(key);
+    if (kept != null) return _panoramas[key] = kept;
+    final painting = forgetting(() async {
+      final painted = await rust.studioEnvironment(lighting: lighting);
+      final panorama = _Panorama(
+        key,
+        painted.range,
+        await EnvironmentMap.fromUIImages(radianceImage: await _image(painted.panorama)),
+      );
+      if (_panoramas.containsKey(key)) _painted[key] = panorama;
+      return panorama;
+    }(), () => _forget(key));
+    _panoramas[key] = painting;
+    // The showcase's is the first, kept for good.
+    while (_panoramas.length > _keptPanoramas + 1) {
+      _forget(_panoramas.keys.elementAt(1));
+    }
+    return painting;
   }
+
+  /// The panorama of [key] if it is painted and kept, as the most recent.
+  static _Panorama? _kept(String key) {
+    final painted = _painted[key];
+    if (painted != null) _panoramas[key] = _panoramas.remove(key)!;
+    return painted;
+  }
+
+  static void _forget(String key) {
+    _panoramas.remove(key);
+    _painted.remove(key);
+  }
+
+  /// The showcase's key, which every lighting without a panorama of its own
+  /// is drawn with, at no strength.
+  static final String _showcaseKey = rust
+      .studioLighting(lighting: 'showcase', exposure: 0, rotation: 0)
+      .environmentKey;
 
   /// Turns a direction in this scene into the one the engine's panorama is
   /// laid out by. The engine's panorama puts longitude at atan2(x, -z) in
@@ -120,6 +174,11 @@ class BadgeStage {
   /// the badge tips, so a turned badge misses the lights it should catch.
   static final vm.Matrix3 _panoramaAxes = vm.Matrix3(0, 0, 1, 0, 1, 0, 1, 0, 0);
 
+  /// [_panoramaAxes] for a panorama turned [rotation] radians: the turn
+  /// undone first. With z negated here, the engine's turn the other way
+  /// round is this one's.
+  static vm.Matrix3 _axesFor(double rotation) => _panoramaAxes * vm.Matrix3.rotationY(rotation);
+
   static Future<ColorLut> _realityKitTone() async =>
       ColorLut.fromCubeString(await rust.realitykitToneCube());
 
@@ -129,43 +188,126 @@ class BadgeStage {
     return Texture2D.fromPixels(t.rgba, t.width, t.height, content: TextureContent.normal);
   }
 
-  /// Lights the studio for [appearance]. False when a later call overtook
-  /// this one while its panorama was made, and the studio is that one's.
+  /// Lights and plates the studio for [appearance]. A lighting whose
+  /// panorama is kept takes effect at once; one still to be painted waits
+  /// for it, the badge lit as it was meanwhile. False when a later call
+  /// overtook this one, and the studio is that one's. Throws a
+  /// [LusterException] of kind [LusterErrorKind.invalidLighting] for a
+  /// lighting the engine cannot read.
   Future<bool> light(LusterAppearance appearance) async {
     final mine = ++_lit;
-    final preset = rust.lightingPreset(lighting: appearance.lighting.engine);
-    final environment = await _studio();
-    if (mine != _lit) return false;
-    scene.environment = environment;
-    _environmentMap = environment;
-    scene.environmentTransform = _panoramaAxes;
-    scene.environmentIntensity = preset.environment;
-    scene.exposure = exposure;
+    _wanted = appearance;
+    final under = _lighting ??= _lightLatest().whenComplete(() => _lighting = null);
+    await under;
+    return mine == _lit;
+  }
 
-    // Filament and RealityKit each take the lamps in their own units; so does
-    // this one, which is what the preset's lux and the calibration's lamp
-    // unit are for.
+  Future<void> _lightLatest() async {
+    for (;;) {
+      final wanted = _wanted!;
+      final rust.StudioLighting lighting;
+      try {
+        lighting = rust.studioLighting(lighting: wanted.lighting.engine, exposure: 0, rotation: 0);
+      } on rust.LusterError catch (e) {
+        throw LusterException(LusterErrorKind.invalidLighting, e.reason);
+      }
+      final key = lighting.environmentKey.isEmpty ? _showcaseKey : lighting.environmentKey;
+      // Kept, it is lit at once, before this returns.
+      final panorama =
+          _kept(key) ??
+          await _paint(lighting.environmentKey.isEmpty ? 'showcase' : lighting.json, key);
+      if (!identical(wanted, _wanted)) continue;
+      _apply(wanted, lighting, panorama);
+      return;
+    }
+  }
+
+  void _apply(LusterAppearance appearance, rust.StudioLighting lighting, _Panorama panorama) {
+    final old = _panorama;
+    if (old != null &&
+        old.key != panorama.key &&
+        old.key != _showcaseKey &&
+        _shown.elapsed < _keepAfter) {
+      // Passed through: not kept for later.
+      _forget(old.key);
+    }
+    _shown
+      ..reset()
+      ..start();
+    _litBy = lighting;
+    _panorama = panorama;
+    scene.environment = panorama.map;
+    scene.environmentTransform = _axesFor(lighting.rotation);
+    scene.environmentIntensity = _environmentWorth;
+    scene.exposure = exposure;
+    _placeLamps();
+    plate(appearance);
+  }
+
+  /// What the panorama is worth: nothing for a lighting without one, which
+  /// is drawn with the showcase's.
+  double get _environmentWorth {
+    final lighting = _litBy!;
+    if (lighting.environmentKey.isEmpty) return 0;
+    return rust.lightingPreset(lighting: lighting.json, range: _panorama!.range).environment;
+  }
+
+  /// Puts the lighting's lamps in the scene, placed for the badge on stage.
+  /// Filament and RealityKit each take the lamps in their own units; so does
+  /// this one, which is what the lighting's lux and the calibration's lamp
+  /// unit are for.
+  void _placeLamps() {
     for (final old in scene.root.getComponents<DirectionalLightComponent>().toList()) {
       scene.root.removeComponent(old);
     }
-    for (final light in rust.studioLights()) {
-      final worth = rust.lamp(role: light.role, lighting: appearance.lighting.engine);
-      // A lamp at nothing still costs every pixel its share of the shader:
-      // flutter_scene shades each light it is given, lit or not.
-      if (worth <= 0) continue;
-      // The root has no transform of its own, so the lamp's local direction
-      // is where it points in the scene.
-      scene.root.addComponent(
-        DirectionalLightComponent.aimed(
-          DirectionalLight(
-            color: vm.Vector3(light.color.r, light.color.g, light.color.b),
-            intensity: worth * preset.sceneLux * calibration.lampUnit,
-          ),
-          vm.Vector3(light.direction[0], light.direction[1], light.direction[2]),
-        ),
-      );
+    for (final node in _lampNodes) {
+      scene.remove(node);
     }
-    return true;
+    _lampNodes.clear();
+    final lighting = _litBy;
+    if (lighting == null) return;
+    final worth = lighting.sceneLux * calibration.lampUnit;
+    // The lamps are placed for a badge one unit across.
+    final size = math.max(math.max(wide, tall), 1e-3);
+    for (final lamp in lighting.lamps) {
+      final color = vm.Vector3(lamp.color[0], lamp.color[1], lamp.color[2]);
+      final position = vm.Vector3(lamp.position[0], lamp.position[1], lamp.position[2])
+        ..scale(size);
+      final direction = vm.Vector3(lamp.direction[0], lamp.direction[1], lamp.direction[2]);
+      // A point's and a spot's intensity is what it gives one unit away.
+      final near = worth * lamp.intensity * size * size;
+      switch (lamp.kind) {
+        case rust.LampKind.directional:
+          // The root has no transform of its own, so the lamp's local
+          // direction is where it points in the scene.
+          scene.root.addComponent(
+            DirectionalLightComponent.aimed(
+              DirectionalLight(color: color, intensity: worth * lamp.intensity),
+              direction,
+            ),
+          );
+        case rust.LampKind.point:
+          final node = Node(name: 'lamp')..localTransform = vm.Matrix4.translation(position);
+          node.addComponent(PointLightComponent(PointLight(color: color, intensity: near)));
+          scene.add(node);
+          _lampNodes.add(node);
+        case rust.LampKind.spot:
+          final node = Node(name: 'lamp')..localTransform = vm.Matrix4.translation(position);
+          node.addComponent(
+            SpotLightComponent(
+              SpotLight(
+                color: color,
+                intensity: near,
+                direction: direction,
+                innerConeAngle: lamp.inner,
+                outerConeAngle: lamp.outer,
+              ),
+            ),
+          );
+          scene.add(node);
+          _lampNodes.add(node);
+      }
+    }
   }
 
   // MARK: The badge
@@ -205,6 +347,8 @@ class BadgeStage {
     scene.add(node);
     _pivot = node;
     pose(_tilt, _spin, _flip);
+    // Placed for the badge's size.
+    if (_lampNodes.isNotEmpty) _placeLamps();
   }
 
   /// A sheet with the mip chain the engine made for it: the chain
@@ -232,7 +376,8 @@ class BadgeStage {
   /// Whether there is a badge on stage.
   bool get showing => _parts.isNotEmpty;
 
-  /// Gives the badge on stage the metal and sheen [appearance] asks for.
+  /// Gives the badge on stage the metal [appearance] asks for, in the
+  /// lighting it is lit by.
   void plate(LusterAppearance appearance) {
     // A new mesh on the same geometry: flutter_scene keeps the node's render
     // items and takes the new material. Assigning a primitive's material
@@ -243,18 +388,15 @@ class BadgeStage {
   }
 
   Material _material(rust.Material m, LusterAppearance appearance) {
-    final finish = rust.finish(role: m.role, lighting: appearance.lighting.engine);
+    final lighting = _litBy!;
+    final finish = lighting.finishes.firstWhere((f) => f.role == m.role).finish;
     final color = finish.plated ? metalRgba(appearance.metal) : m.color;
     final shader = _shader;
-    final environment = _environmentMap;
-    // The showcase is lit by its panorama alone, which is all the badge's
-    // shader does. The lamps' lighting takes the standard material.
-    if (shader != null &&
-        environment != null &&
-        rust.studioLights().every(
-          (light) => rust.lamp(role: light.role, lighting: appearance.lighting.engine) <= 0,
-        )) {
-      return _badgeMaterial(shader, environment, m, finish, color, appearance);
+    final panorama = _panorama;
+    // A panorama alone is all the badge's shader does. Lamps take the
+    // standard material, which adds the panorama's light to theirs.
+    if (shader != null && panorama != null && lighting.lamps.isEmpty) {
+      return _badgeMaterial(shader, panorama.map, m, finish, color, lighting);
     }
     final material = PhysicallyBasedMaterial()
       ..baseColorFactor = vm.Vector4(_linear(color.r), _linear(color.g), _linear(color.b), 1)
@@ -280,7 +422,7 @@ class BadgeStage {
     rust.Material m,
     rust.Finish finish,
     rust.Rgba color,
-    LusterAppearance appearance,
+    rust.StudioLighting lighting,
   ) {
     final material = ShaderMaterial(
       fragmentShader: shader.flat,
@@ -292,14 +434,14 @@ class BadgeStage {
     // The standard material's dielectric F0 for a specular factor:
     // glass's 4% head on, scaled.
     final f0 = (0.04 * finish.specular).clamp(0.0, 1.0);
-    final axes = _panoramaAxes.storage;
+    final axes = _axesFor(lighting.rotation).storage;
     material.setUniformBlockFromFloats('BadgeInfo', [
       _linear(color.r), _linear(color.g), _linear(color.b), 1, //
       f0, f0, f0, 0, //
       finish.metallic, finish.roughness, 1, normalMap != null ? 1 : 0, //
       // The environment's strength, and the standard material's specular
       // anti-aliasing.
-      rust.lightingPreset(lighting: appearance.lighting.engine).environment, 0.15, 0.2, 0, //
+      _environmentWorth, 0.15, 0.2, 0, //
       axes[0], axes[1], axes[2], 0, //
       axes[3], axes[4], axes[5], 0, //
       axes[6], axes[7], axes[8], 0, //
@@ -383,6 +525,15 @@ class BadgeStage {
       picture.dispose();
     }
   }
+}
+
+/// A lighting's panorama, painted, and the radiance its brightest byte
+/// stands for.
+class _Panorama {
+  _Panorama(this.key, this.range, this.map);
+  final String key;
+  final double range;
+  final EnvironmentMap map;
 }
 
 /// The badge's shader and its twin for a cubemap environment.
