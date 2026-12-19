@@ -143,7 +143,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "登場"
+            "value": "現れ方"
           }
         }
       }
@@ -313,7 +313,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「視差効果を減らす」がオンのため、自動の回転と登場は止まっています。"
+            "value": "「視差効果を減らす」がオンのため、自動の回転と現れるときの動きは止まっています。"
           }
         }
       }
