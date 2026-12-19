@@ -30,6 +30,20 @@ final class AppModel: ObservableObject {
     /// The lines and the edge's top left in the metal rather than plated in
     /// the art's colours.
     @Published var metalLines = false
+    /// The pose the badge rests at, radians: the engine's unless moved.
+    @Published var restingTilt = LusterView.restingTilt
+    @Published var restingSpin = LusterView.restingSpin
+    /// Whether the badge keeps turning on its own, how fast, radians a
+    /// second, and which way its face moves: 1 right, -1 left.
+    @Published var autoRotation = false
+    @Published var rotationSpeed = abs(LusterView.autoRotationSpeed)
+    @Published var rotationDirection: Float = LusterView.autoRotationSpeed < 0 ? -1 : 1
+    /// How a new badge comes on, and how long it takes.
+    @Published var entrance = LusterEntrance.none
+    @Published var entranceDuration = LusterView.entranceDuration
+    /// Counts the replays asked for: each makes the stage's view anew, which
+    /// is how the same entrance plays again.
+    @Published private(set) var entranceReplays = 0
     /// The stage caption.
     @Published private(set) var fileName: String = BadgeFileName.placeholder
     /// The source SVG bytes; nil until a file is loaded.
@@ -48,6 +62,22 @@ final class AppModel: ObservableObject {
 
     var appearance: LusterAppearance {
         LusterAppearance(metal: metal, lighting: lighting)
+    }
+
+    /// The speed the view is given, its sign the way the face moves.
+    var autoRotationSpeed: Float { rotationDirection * rotationSpeed }
+
+    var isAngleMoved: Bool {
+        restingTilt != LusterView.restingTilt || restingSpin != LusterView.restingSpin
+    }
+
+    func resetAngle() {
+        restingTilt = LusterView.restingTilt
+        restingSpin = LusterView.restingSpin
+    }
+
+    func replayEntrance() {
+        entranceReplays += 1
     }
 
     // MARK: Loading

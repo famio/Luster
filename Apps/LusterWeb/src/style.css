@@ -217,7 +217,11 @@ button.primary:hover:not(:disabled) { background: var(--accent); filter: brightn
   border-bottom: 1px solid var(--hairline);
 }
 .sidebar section.end {
+  /* Export stays in sight while the settings above it scroll. */
+  position: sticky;
+  bottom: 0;
   margin-top: auto;
+  background: var(--sidebar);
   border-top: 1px solid var(--hairline);
   border-bottom: none;
 }
@@ -238,6 +242,64 @@ button.primary:hover:not(:disabled) { background: var(--accent); filter: brightn
   font-size: 13px;
 }
 .sidebar input { margin: 0; }
+
+/* A section's heading with a small button at its right, such as Reset. */
+.heading { display: flex; align-items: center; justify-content: space-between; min-height: 16px; }
+button.reset {
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+button.reset[hidden] { display: none; }
+
+/* A slider's name with its value at the column's right edge, the slider
+   below them. */
+.sidebar label.slider { justify-content: space-between; margin-bottom: -6px; }
+.sidebar label.slider output {
+  font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--file-text);
+}
+.sidebar input[type="range"] { width: 100%; accent-color: var(--accent); }
+.sidebar input[type="range"]:disabled { opacity: 0.4; }
+
+.motion { display: flex; flex-direction: column; gap: 11px; }
+.motion.off label { opacity: 0.4; }
+
+/* Two choices side by side, as a segmented control. */
+.segments {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--button);
+}
+.sidebar .segments label {
+  position: relative;
+  justify-content: center;
+  padding: 3px 0;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.segments input { position: absolute; opacity: 0; pointer-events: none; }
+.segments label:has(input:checked) { background: var(--sidebar); box-shadow: 0 1px 2px rgb(0 0 0 / 0.15); }
+.segments label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.segments label:has(input:disabled) { cursor: default; }
+
+select {
+  padding: 4px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--button);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.note { margin: 0; font-size: 11px; color: var(--file-text); }
+.note[hidden] { display: none; }
 .export { padding: 8px 14px; }
 
 /* Alert */
@@ -266,5 +328,5 @@ dialog button { align-self: flex-end; min-width: 72px; }
   luster-view { position: relative; inset: auto; height: min(100vw, 60dvh); }
   .bottom { position: static; padding-top: 4px; }
   .sidebar { width: auto; border-left: none; border-top: 1px solid var(--sidebar-edge); overflow: visible; }
-  .sidebar section.end { margin-top: 0; }
+  .sidebar section.end { position: static; margin-top: 0; }
 }

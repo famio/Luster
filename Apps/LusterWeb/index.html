@@ -43,6 +43,44 @@
           <h2 data-text="lines"></h2>
           <label><input type="checkbox" autocomplete="off" switch id="metal-lines"><span data-text="metalLines"></span></label>
         </section>
+        <section>
+          <div class="heading">
+            <h2 data-text="angle"></h2>
+            <button class="reset" id="angle-reset" hidden data-text="reset"></button>
+          </div>
+          <label class="slider" for="tilt"><span data-text="tilt"></span><output id="tilt-value" for="tilt"></output></label>
+          <input type="range" autocomplete="off" id="tilt">
+          <label class="slider" for="spin"><span data-text="spin"></span><output id="spin-value" for="spin"></output></label>
+          <input type="range" autocomplete="off" id="spin">
+        </section>
+        <section>
+          <h2 data-text="motion"></h2>
+          <label><input type="checkbox" autocomplete="off" switch id="auto-rotate"><span data-text="autoRotate"></span></label>
+          <div class="motion" id="motion-settings">
+            <label class="slider" for="speed"><span data-text="speed"></span><output id="speed-value" for="speed"></output></label>
+            <input type="range" autocomplete="off" id="speed">
+            <div class="segments" role="radiogroup" id="direction-title" data-label="direction">
+              <label><input type="radio" autocomplete="off" name="direction" value="-1"><span data-text="faceLeft"></span></label>
+              <label><input type="radio" autocomplete="off" name="direction" value="1" checked><span data-text="faceRight"></span></label>
+            </div>
+          </div>
+          <p class="note" id="reduced-motion" hidden data-text="reducedMotion"></p>
+        </section>
+        <section>
+          <div class="heading">
+            <h2 id="entrance-title" data-text="entrance"></h2>
+            <button class="reset" id="replay" disabled data-text="replay"></button>
+          </div>
+          <select id="entrance" autocomplete="off" aria-labelledby="entrance-title">
+            <option value="none" data-text="entranceNone"></option>
+            <option value="spin-left" data-text="spinLeft"></option>
+            <option value="spin-right" data-text="spinRight"></option>
+            <option value="flip-up" data-text="flipUp"></option>
+            <option value="flip-down" data-text="flipDown"></option>
+          </select>
+          <label class="slider" for="duration"><span data-text="duration"></span><output id="duration-value" for="duration"></output></label>
+          <input type="range" autocomplete="off" id="duration" min="0.2" max="3" step="0.1" value="1">
+        </section>
         <section class="end">
           <button class="export primary" id="export" disabled data-text="export"></button>
         </section>
