@@ -280,7 +280,7 @@ public final class LusterScene {
         for i in lamps.indices {
             let (entity, lamp) = (lamps[i].entity, wanted[i])
             lamps[i].lamp = lamp
-            let color = PlatformColor(lamp.color)
+            let color = PlatformColor(linear: lamp.color)
             switch entity {
             case let light as DirectionalLight:
                 light.light.color = color
@@ -679,6 +679,16 @@ final class Kept<Value: Sendable> {
 }
 
 extension PlatformColor {
+    /// A colour from linear RGB, as a lighting writes a lamp's: encoded to
+    /// the sRGB the colour is made from.
+    convenience init(linear c: LusterCore.Rgba) {
+        func encode(_ v: Float) -> Float {
+            let v = min(max(v, 0), 1)
+            return v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055
+        }
+        self.init(LusterCore.Rgba(r: encode(c.r), g: encode(c.g), b: encode(c.b), a: c.a))
+    }
+
     convenience init(_ c: LusterCore.Rgba) {
         #if canImport(UIKit)
         self.init(
