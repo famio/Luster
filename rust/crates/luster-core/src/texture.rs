@@ -79,6 +79,8 @@ const KEPT_ENVIRONMENTS: usize = 4;
 /// few asked for: views and stills in one studio share it. The showcase's is
 /// kept for good.
 pub fn environment(studio: &Studio) -> Arc<Environment> {
+    // Kept to its limits however it was built, not only when read from JSON.
+    let studio = &studio.sanitized();
     let key = studio.environment_key();
     if key == Studio::showcase().environment_key() {
         return showcase();
