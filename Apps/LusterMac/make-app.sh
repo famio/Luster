@@ -16,8 +16,13 @@ IDENTITY="${LUSTER_SIGN_IDENTITY:--}"
 # The app carries the version of the packages it is released with.
 VERSION="$(grep -m1 '^version = ' "$REPO/rust/Cargo.toml" | cut -d'"' -f2)"
 
-swift build -c "$CONFIGURATION" --package-path "$ROOT"
-BINARY="$(swift build -c "$CONFIGURATION" --package-path "$ROOT" --show-bin-path)/Luster"
+# SwiftPM records the deployment target as the SDK the binary was built
+# with, and AppKit draws an app built for an old SDK in the old design: record
+# the SDK actually used, so the app gets the system's current look.
+SDK_FLAGS=(-Xlinker -platform_version -Xlinker macos -Xlinker 15.0
+    -Xlinker "$(xcrun --show-sdk-version)")
+swift build -c "$CONFIGURATION" --package-path "$ROOT" "${SDK_FLAGS[@]}"
+BINARY="$(swift build -c "$CONFIGURATION" --package-path "$ROOT" "${SDK_FLAGS[@]}" --show-bin-path)/Luster"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

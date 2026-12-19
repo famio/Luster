@@ -111,6 +111,8 @@ struct SidebarView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                // The column's width: the current design sizes it to its labels.
+                .frame(maxWidth: .infinity)
             }
             .disabled(!model.autoRotation)
             if reduceMotion {
@@ -141,6 +143,7 @@ struct SidebarView: View {
             }
             .pickerStyle(.menu)
             .labelsHidden()
+            .frame(maxWidth: .infinity)
             sliderRow(
                 "Duration",
                 value: Binding(
