@@ -206,6 +206,7 @@ public final class LusterScene {
     ) {
         self.studio = studio
         self.environment = environment
+        shownMetal = appearance.metal
         self.textures = textures
         self.grit = grit
         self.badge = badge
@@ -387,7 +388,7 @@ public final class LusterScene {
     }
 
     /// The metal the materials are plated in.
-    private lazy var shownMetal = appearance.metal
+    private var shownMetal: LusterColor
 
     /// The key of the panorama shown, and the lamps lighting it: for tests.
     var shownEnvironment: String? { environment?.entry.key }

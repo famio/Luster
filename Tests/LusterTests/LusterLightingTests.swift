@@ -168,3 +168,35 @@ private func brightness(_ image: CGImage, around at: Int) -> Double {
     }
     return sum / 64 / 3
 }
+
+/// Re-plating alone, the lighting as it was, plates the badge anew.
+@MainActor
+@Test func aNewMetalAloneReplatesTheBadge() async throws {
+    let badge = try await LusterEngine.mint(.url(fixture("sample-badge.svg")))
+    let scene = try await LusterScene.make(badge, appearance: .init(metal: .gold))
+    let gold = scene.model.model?.materials.compactMap { $0 as? PhysicallyBasedMaterial }
+        .map { $0.baseColor.tint }
+    await scene.apply(.init(metal: .silver))
+    let silver = scene.model.model?.materials.compactMap { $0 as? PhysicallyBasedMaterial }
+        .map { $0.baseColor.tint }
+    #expect(gold != silver)
+}
+
+/// A panorama just painted is kept for whoever asked for it, even when
+/// another scene lets go of one before that caller has it in hand.
+@MainActor
+@Test func aPanoramaJustPaintedIsNotLetGoBeforeItIsClaimed() async throws {
+    func lighting(_ intensity: Float) -> LusterLighting {
+        var lighting = LusterLighting.showcase
+        lighting.panels[3].intensity = intensity
+        return lighting
+    }
+    // Something else held, to let go of at the wrong moment.
+    let other = try #require(await Environments.claim(try LusterScene.studio(lighting(0.31))))
+    let fresh = try LusterScene.studio(lighting(0.37))
+    let asking = Task { await Environments.claim(fresh) }
+    while !Environments.keys.contains(fresh.environmentKey) { await Task.yield() }
+    other.leave(shown: .zero)
+    let claim = try #require(await asking.value)
+    #expect(Environments.keys.contains(claim.entry.key))
+}

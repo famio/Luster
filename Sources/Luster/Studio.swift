@@ -105,6 +105,9 @@ enum Environments {
     /// Their keys: for tests.
     static var keys: [String] { entries.map(\.key) }
     private static var painting: [String: Task<Entry?, Never>] = [:]
+    /// How many callers are waiting to be handed each panorama: one painted
+    /// is theirs before they have it in hand, and is not let go meanwhile.
+    private static var handing: [String: Int] = [:]
     private static let showcaseEntry = Kept(makeShowcase)
 
     /// The panorama a studio reflects. One whose panorama is black is lit by
@@ -144,7 +147,11 @@ enum Environments {
                     return made
                 }
             painting[key] = task
-            guard let made = await task.value else { return nil }
+            handing[key, default: 0] += 1
+            let made = await task.value
+            handing[key]! -= 1
+            if handing[key] == 0 { handing[key] = nil }
+            guard let made else { return nil }
             entry = made
         }
         let claim = Claim(entry)
@@ -170,9 +177,10 @@ enum Environments {
             // or made a still of it.
             if entry.claims.count < held { entry.kept = true }
         }
-        entries.removeAll { $0.claims.isEmpty && !$0.kept }
-        let idle = entries.filter { $0.claims.isEmpty }
-        for old in idle.dropLast(keptIdle) {
+        let idle = { (entry: Entry) in entry.claims.isEmpty && handing[entry.key] == nil }
+        entries.removeAll { idle($0) && !$0.kept }
+        let kept = entries.filter(idle)
+        for old in kept.dropLast(keptIdle) {
             entries.removeAll { $0 === old }
         }
     }
