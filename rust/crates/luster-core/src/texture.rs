@@ -1,11 +1,12 @@
 //! Generated textures: the showcase's panorama the metal reflects, the
 //! reverse's grit, and the sheet a badge's painted faces are packed on.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::par::prelude::*;
 
 use crate::math;
+use crate::studio::{Panel, Shape, Studio};
 
 /// RGBA8, rows top to bottom. Colour textures are sRGB-encoded; a normal map
 /// holds its vectors as they are.
@@ -44,102 +45,94 @@ impl Texture {
 /// within two levels of it.
 pub const SHOWCASE_RANGE: f32 = 14.0;
 
-/// The showcase: a product photographer's studio for a glossy badge.
-///
-/// A flat face reflects one direction, so what a badge looks like is mostly
-/// which part of the room its face points at, and the room is laid out by
-/// those directions. At rest the face looks down and to the left of the
-/// camera, about 40° round and 12° down, and a drag swings that across the
-/// whole front.
-///
-/// Enamel and the metal round it face the same way and see the same light,
-/// and metal reflects twenty times what enamel does: what makes the metal
-/// bright hazes dark enamel over. So the front, where a face points, is kept
-/// dim, and the enamel's colour comes from where a face seldom points:
-/// a large softbox overhead and two more high up either side. What the
-/// front does hold is shaped. Narrow strips stand at the angles a face
-/// turns through, so glossy enamel catches one as a band of sheen crossing
-/// it rather than a wash, with a thin one leaning across where the face
-/// points at rest; a scrim round the camera, bright at the top and dark at
-/// the bottom, grades a face seen head on; a card low down catches one
-/// tipped toward the viewer, and a faint tent keeps metal plated in the
-/// art's colours from going black wherever it points. Strips far round
-/// either side line the rim. The surround is all but black, which is what
-/// gives the metal its edges.
+/// The showcase's panorama: the studio `Studio::showcase` describes.
 ///
 /// Painted once for the process and copied out: every view, still and
 /// cubemap is lit by the same one.
 pub fn showcase_environment() -> Texture {
-    showcase().clone()
+    showcase().texture.clone()
 }
 
-fn showcase() -> &'static Texture {
-    static PAINTED: OnceLock<Texture> = OnceLock::new();
-    PAINTED.get_or_init(paint_showcase)
+fn showcase() -> Arc<Environment> {
+    static PAINTED: OnceLock<Arc<Environment>> = OnceLock::new();
+    PAINTED.get_or_init(|| Arc::new(paint(&Studio::showcase()))).clone()
 }
 
-fn paint_showcase() -> Texture {
+/// A studio's panorama, and what its brightest byte stands for.
+#[derive(Clone, Debug)]
+pub struct Environment {
+    /// sRGB-encoded, 1024 by 512, laid out by longitude and latitude as the
+    /// showcase's always has been.
+    pub texture: Texture,
+    /// The radiance a full byte stands for: `SHOWCASE_RANGE`, unless a
+    /// panel is brighter than the showcase's lights, when the panorama is
+    /// stored darker so that it fits and `Studio::preset` gives it back.
+    pub range: f32,
+    /// `Studio::environment_key` of the studio it was painted from.
+    pub key: u64,
+}
+
+/// How many panoramas are kept, the most recently asked for.
+const KEPT_ENVIRONMENTS: usize = 4;
+
+/// A studio's panorama, painted once and kept while it is among the last
+/// few asked for: views and stills in one studio share it. The showcase's is
+/// kept for good.
+pub fn environment(studio: &Studio) -> Arc<Environment> {
+    let key = studio.environment_key();
+    if key == Studio::showcase().environment_key() {
+        return showcase();
+    }
+    type Slot = Arc<OnceLock<Arc<Environment>>>;
+    static KEPT: Mutex<Vec<(u64, Slot)>> = Mutex::new(Vec::new());
+    let slot = {
+        let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+        let slot = match kept.iter().position(|(k, _)| *k == key) {
+            Some(i) => kept.remove(i).1,
+            None => Slot::default(),
+        };
+        kept.push((key, slot.clone()));
+        if kept.len() > KEPT_ENVIRONMENTS {
+            kept.remove(0);
+        }
+        slot
+    };
+    // Painted outside the lock; asked twice at once, it is painted once.
+    slot.get_or_init(|| Arc::new(paint(studio))).clone()
+}
+
+/// A studio's panorama as a cubemap: six `size` square faces stacked in
+/// one image, in the order +X, -X, +Y, -Y, +Z, -Z.
+pub fn environment_cubemap(studio: &Studio, size: u32) -> Texture {
+    cubemap(&environment(studio).texture, size)
+}
+
+/// What a diffuse surface receives in a studio, in the same layout.
+pub fn environment_irradiance(studio: &Studio, size: u32) -> Texture {
+    irradiance(&environment(studio).texture, size)
+}
+
+fn paint(studio: &Studio) -> Environment {
     crate::work::ready();
-    let panels = [
-        // Overhead, and high up either side: most of what the enamel's
-        // colour is lit by.
-        Panel { azimuth: 0.0, elevation: 60.0, width: 120.0, height: 50.0, roll: 0.0,
-                corners: Corners::Square, soft: 0.25, rgb: [1.0, 0.98, 0.96], radiance: 7.5, top_bottom: [0.6, 1.0] },
-        Panel { azimuth: -105.0, elevation: 35.0, width: 50.0, height: 50.0, roll: 0.0,
-                corners: Corners::Soft, soft: 0.5, rgb: [1.0, 0.97, 0.93], radiance: 2.0, top_bottom: [1.0, 1.0] },
-        Panel { azimuth: 105.0, elevation: 35.0, width: 50.0, height: 50.0, roll: 0.0,
-                corners: Corners::Soft, soft: 0.5, rgb: [0.97, 0.98, 1.0], radiance: 2.0, top_bottom: [1.0, 1.0] },
-        // The tent: a faint fill over the whole front.
-        Panel { azimuth: 0.0, elevation: 0.0, width: 150.0, height: 120.0, roll: 0.0,
-                corners: Corners::Round, soft: 0.6, rgb: [1.0, 0.98, 0.96], radiance: 0.1, top_bottom: [1.0, 1.0] },
-        // The scrim round the camera, bright at the top and dark at the bottom.
-        Panel { azimuth: 0.0, elevation: 10.0, width: 38.0, height: 36.0, roll: 0.0,
-                corners: Corners::Soft, soft: 0.45, rgb: [1.0, 0.98, 0.95], radiance: 1.0, top_bottom: [1.4, 0.15] },
-        // The stripe the face crosses at rest.
-        Panel { azimuth: -44.0, elevation: -8.0, width: 4.5, height: 70.0, roll: 22.0,
-                corners: Corners::Square, soft: 0.3, rgb: [1.0, 0.98, 0.95], radiance: 3.5, top_bottom: [1.0, 1.0] },
-        // Strips to the left and the right, the right ones a shade cooler.
-        Panel { azimuth: -78.0, elevation: 0.0, width: 13.0, height: 75.0, roll: 0.0,
-                corners: Corners::Square, soft: 0.25, rgb: [1.0, 0.97, 0.93], radiance: 6.0, top_bottom: [1.0, 0.55] },
-        Panel { azimuth: 38.0, elevation: 2.0, width: 12.0, height: 70.0, roll: -10.0,
-                corners: Corners::Square, soft: 0.3, rgb: [0.97, 0.98, 1.0], radiance: 5.0, top_bottom: [1.0, 0.5] },
-        Panel { azimuth: 82.0, elevation: 4.0, width: 10.0, height: 80.0, roll: 0.0,
-                corners: Corners::Square, soft: 0.25, rgb: [0.96, 0.98, 1.0], radiance: 6.0, top_bottom: [1.0, 1.0] },
-        // Far round either side, for the rim.
-        Panel { azimuth: 125.0, elevation: 6.0, width: 7.0, height: 80.0, roll: 0.0,
-                corners: Corners::Square, soft: 0.2, rgb: [0.95, 0.97, 1.0], radiance: 8.0, top_bottom: [1.0, 1.0] },
-        Panel { azimuth: -128.0, elevation: 10.0, width: 7.0, height: 70.0, roll: 0.0,
-                corners: Corners::Square, soft: 0.2, rgb: [1.0, 0.96, 0.9], radiance: 6.0, top_bottom: [1.0, 1.0] },
-        // The card below, and a little warmth off the floor.
-        Panel { azimuth: 0.0, elevation: -38.0, width: 110.0, height: 26.0, roll: 0.0,
-                corners: Corners::Square, soft: 0.5, rgb: [1.0, 0.95, 0.88], radiance: 0.4, top_bottom: [1.0, 0.4] },
-        Panel { azimuth: 0.0, elevation: -70.0, width: 120.0, height: 40.0, roll: 0.0,
-                corners: Corners::Round, soft: 0.6, rgb: [0.6, 0.45, 0.3], radiance: 0.1, top_bottom: [1.0, 1.0] },
-    ];
-    // The surround by elevation, floor to ceiling: all but black.
-    let surround: [(f32, [f32; 3]); 5] = [
-        (-90.0, [0.012, 0.010, 0.008]),
-        (-25.0, [0.014, 0.013, 0.012]),
-        (0.0, [0.008, 0.008, 0.009]),
-        (35.0, [0.014, 0.014, 0.016]),
-        (90.0, [0.035, 0.035, 0.038]),
-    ];
+    let surround: Vec<(f32, [f32; 3])> = studio.surround.iter().map(|s| (s.elevation, s.color)).collect();
 
     let (w, h) = (1024usize, 512usize);
-    let placed: Vec<Placed> = panels.iter().map(Placed::new).collect();
+    let placed: Vec<Placed> = studio.panels.iter().map(Placed::new).collect();
     let columns: Vec<(f32, f32)> = (0..w)
         .map(|x| {
             let longitude = ((x as f32 + 0.5) / w as f32 - 0.5) * std::f32::consts::TAU;
             (math::sin(longitude), math::cos(longitude))
         })
         .collect();
-    let mut rgba = vec![0u8; w * h * 4];
-    rgba.par_chunks_mut(w * 4).enumerate().for_each(|(y, row)| {
+    // Painted in radiance first: how bright the brightest light is decides
+    // how it is stored.
+    let mut light = vec![0f32; w * h * 3];
+    light.par_chunks_mut(w * 3).enumerate().for_each(|(y, row)| {
         let theta = (y as f32 + 0.5) / h as f32 * std::f32::consts::PI;
         let (st, ct) = (math::sin(theta), math::cos(theta));
-        let elevation = 90.0 - theta.to_degrees();
+        let elevation = std::f32::consts::FRAC_PI_2 - theta;
         let base = graded(&surround, elevation);
-        for (&(sl, cl), pixel) in columns.iter().zip(row.as_chunks_mut::<4>().0) {
+        for (&(sl, cl), pixel) in columns.iter().zip(row.as_chunks_mut::<3>().0) {
             let d = [st * sl, ct, -st * cl];
             let mut c = base;
             for p in &placed {
@@ -150,45 +143,22 @@ fn paint_showcase() -> Texture {
                     }
                 }
             }
+            *pixel = c;
+        }
+    });
+    let brightest = light.iter().fold(0f32, |m, &v| m.max(v));
+    let range = SHOWCASE_RANGE.max(brightest);
+    let mut rgba = vec![0u8; w * h * 4];
+    rgba.par_chunks_mut(w * 4).zip(light.par_chunks(w * 3)).for_each(|(row, light)| {
+        for (pixel, c) in row.as_chunks_mut::<4>().0.iter_mut().zip(light.as_chunks::<3>().0) {
             for k in 0..3 {
-                let encoded = crate::model::encoded((c[k] / SHOWCASE_RANGE).clamp(0.0, 1.0));
+                let encoded = crate::model::encoded((c[k] / range).clamp(0.0, 1.0));
                 pixel[k] = (encoded * 255.0).round() as u8;
             }
             pixel[3] = 255;
         }
     });
-    Texture { width: w as u32, height: h as u32, rgba }
-}
-
-/// A light in the showcase as the badge sees it: a flat panel facing the
-/// badge, so it keeps its shape wherever it hangs, rather than a shape drawn
-/// on the panorama and stretched toward the poles.
-struct Panel {
-    /// Where its centre is: degrees round from the camera's side (+z) toward
-    /// +x, and up from the horizon.
-    azimuth: f32,
-    elevation: f32,
-    /// How wide and tall it looks, in degrees, and how far it is turned
-    /// about its centre.
-    width: f32,
-    height: f32,
-    roll: f32,
-    corners: Corners,
-    /// How far either side of its edge it fades, as a part of its half-size.
-    soft: f32,
-    rgb: [f32; 3],
-    radiance: f32,
-    /// What its radiance is multiplied by at its top and at its bottom.
-    top_bottom: [f32; 2],
-}
-
-/// The shape of a panel: an ellipse, or a rectangle with its corners
-/// rounded a lot or a little (a superellipse of degree 2, 4 or 8).
-#[derive(Clone, Copy)]
-enum Corners {
-    Round,
-    Soft,
-    Square,
+    Environment { texture: Texture { width: w as u32, height: h as u32, rgba }, range, key: studio.environment_key() }
 }
 
 /// A panel worked out once: where it faces, its own axes, and its size as
@@ -204,18 +174,18 @@ struct Placed<'a> {
 
 impl<'a> Placed<'a> {
     fn new(panel: &'a Panel) -> Self {
-        let (az, el) = (panel.azimuth.to_radians(), panel.elevation.to_radians());
+        let (az, el) = (panel.azimuth, panel.elevation);
         let centre = [math::cos(el) * math::sin(az), math::sin(el), math::cos(el) * math::cos(az)];
         // Level: its horizontal axis lies in the horizon's plane.
         let across = normalized([centre[2], 0.0, -centre[0]]);
         let up = cross(centre, across);
-        let (s, c) = libm::sincosf(panel.roll.to_radians());
+        let (s, c) = libm::sincosf(panel.roll);
         let turned = |a: [f32; 3], b: [f32; 3], sa: f32, sb: f32| {
             [a[0] * sa + b[0] * sb, a[1] * sa + b[1] * sb, a[2] * sa + b[2] * sb]
         };
         let (across, up) = (turned(across, up, c, s), turned(across, up, -s, c));
-        let half = [math::tan((panel.width / 2.0).to_radians()), math::tan((panel.height / 2.0).to_radians())];
-        let light = panel.rgb.map(|v| v * panel.radiance);
+        let half = [math::tan(panel.width / 2.0), math::tan(panel.height / 2.0)];
+        let light = panel.color.map(|v| v * panel.intensity);
         Placed { panel, centre, across, up, half, light }
     }
 
@@ -230,33 +200,39 @@ impl<'a> Placed<'a> {
         let x = dot(d, self.across) / facing / self.half[0];
         let y = dot(d, self.up) / facing / self.half[1];
         let p = self.panel;
-        let reach = 1.0 + p.soft;
+        let reach = 1.0 + p.softness;
         if x.abs() >= reach || y.abs() >= reach {
             return 0.0;
         }
         // |(x, y)| in the panel's own norm, by square roots rather than
         // powers: exact, and cheap enough for every pixel.
         let (x2, y2) = (x * x, y * y);
-        let r = match p.corners {
-            Corners::Round => (x2 + y2).sqrt(),
-            Corners::Soft => (x2 * x2 + y2 * y2).sqrt().sqrt(),
-            Corners::Square => {
+        let r = match p.shape {
+            Shape::Ellipse => (x2 + y2).sqrt(),
+            Shape::Rounded => (x2 * x2 + y2 * y2).sqrt().sqrt(),
+            Shape::Rectangle => {
                 let (x4, y4) = (x2 * x2, y2 * y2);
                 (x4 * x4 + y4 * y4).sqrt().sqrt().sqrt()
             }
         };
-        let edge = 1.0 - smoothstep(1.0 - p.soft, reach, r);
+        let edge = 1.0 - smoothstep(1.0 - p.softness, reach, r);
         let t = ((y + 1.0) / 2.0).clamp(0.0, 1.0);
-        edge * (p.top_bottom[1] + (p.top_bottom[0] - p.top_bottom[1]) * t)
+        edge * (p.falloff[1] + (p.falloff[0] - p.falloff[1]) * t)
     }
 }
 
 /// The colour at `elevation` of a surround graded between stops.
 fn graded(stops: &[(f32, [f32; 3])], elevation: f32) -> [f32; 3] {
-    let at = stops.iter().position(|s| s.0 >= elevation).unwrap_or(stops.len() - 1).max(1);
-    let (low, high) = (stops[at - 1], stops[at]);
-    let t = ((elevation - low.0) / (high.0 - low.0)).clamp(0.0, 1.0);
-    lerp3(low.1, high.1, t)
+    match stops {
+        [] => [0.0; 3],
+        [only] => only.1,
+        _ => {
+            let at = stops.iter().position(|s| s.0 >= elevation).unwrap_or(stops.len() - 1).max(1);
+            let (low, high) = (stops[at - 1], stops[at]);
+            let t = ((elevation - low.0) / (high.0 - low.0)).clamp(0.0, 1.0);
+            lerp3(low.1, high.1, t)
+        }
+    }
 }
 
 fn smoothstep(from: f32, to: f32, x: f32) -> f32 {
@@ -284,12 +260,12 @@ fn normalized(v: [f32; 3]) -> [f32; 3] {
 /// building it here means no baked file has to travel with the app. The
 /// pixels stay sRGB-encoded, as the panorama's are.
 pub fn showcase_cubemap(size: u32) -> Texture {
-    cubemap(showcase(), size)
+    cubemap(&showcase().texture, size)
 }
 
 /// What a diffuse surface receives from the showcase, in the same layout.
 pub fn showcase_irradiance(size: u32) -> Texture {
-    irradiance(showcase(), size)
+    irradiance(&showcase().texture, size)
 }
 
 fn cubemap(panorama: &Texture, size: u32) -> Texture {
@@ -584,6 +560,38 @@ mod tests {
         assert_eq!(fnv(&showcase_environment().rgba), 0xc9ac_d063_b9e8_60c8);
         assert_eq!(fnv(&showcase_cubemap(64).rgba), 0xb4c9_b2af_3ca4_fce8);
         assert_eq!(fnv(&showcase_irradiance(8).rgba), 0x0737_21b1_5fe2_a3e5);
+    }
+
+    #[test]
+    fn a_studio_brighter_than_the_showcase_is_stored_darker() {
+        let mut studio = Studio::showcase();
+        studio.panels[5].intensity = 60.0;
+        let env = environment(&studio);
+        assert!(env.range > 50.0, "{}", env.range);
+        assert_eq!(env.key, studio.environment_key());
+        // The brightest light fills a byte and nothing is clipped past it.
+        assert!(env.texture.rgba.chunks_exact(4).any(|p| p[0] == 255));
+    }
+
+    #[test]
+    fn a_studio_is_painted_once_while_it_is_kept() {
+        let mut studio = Studio::default();
+        studio.panels.push(Studio::showcase().panels[0]);
+        let first = environment(&studio);
+        assert!(Arc::ptr_eq(&first, &environment(&studio)));
+        // Others push it out once more than the cache holds have come since.
+        for i in 0..KEPT_ENVIRONMENTS {
+            let mut other = studio.clone();
+            other.panels[0].intensity += 1.0 + i as f32;
+            environment(&other);
+        }
+        assert!(!Arc::ptr_eq(&first, &environment(&studio)));
+    }
+
+    #[test]
+    fn the_lamps_studio_paints_a_black_panorama() {
+        let env = environment(&Studio::off());
+        assert!(env.texture.rgba.chunks_exact(4).all(|p| p[..3] == [0, 0, 0]));
     }
 
     #[test]
