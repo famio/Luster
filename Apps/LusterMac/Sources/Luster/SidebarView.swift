@@ -215,7 +215,17 @@ struct SidebarView: View {
                     .font(.system(size: 10.5, design: .monospaced))
                     .foregroundStyle(Palette.fileText)
             }
-            Slider(value: value, in: range, step: step) { Text(title) }
+            // Snapped here, not by the slider's own step: a stepped slider
+            // draws a tick for each step and leaves its track unfilled.
+            Slider(
+                value: Binding(
+                    get: { value.wrappedValue },
+                    set: { raw in
+                        let snapped = (raw / step).rounded() * step
+                        value.wrappedValue = min(range.upperBound, max(range.lowerBound, snapped))
+                    }),
+                in: range
+            ) { Text(title) }
                 .labelsHidden()
                 .accessibilityValue(Text(verbatim: describe(value.wrappedValue)))
         }
