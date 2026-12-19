@@ -105,7 +105,8 @@ export type LusterLightingColor = [number, number, number];
 
 /** A light the badge reflects, painted into the panorama around it. Angles
  *  are radians: azimuth from the camera's side (0) towards +x, elevation
- *  up from the horizon. */
+ *  up from the horizon. Left out, it is a white softbox 0.5 across straight
+ *  ahead, at intensity 3.5. */
 export interface LusterPanel {
   azimuth?: number;
   elevation?: number;
@@ -125,7 +126,7 @@ export interface LusterPanel {
 /** A light that shines on the badge: from far away unless it has a
  *  `distance` (in the badge's longer side), and a spot if it also has a
  *  `cone` (half-angle, radians). `intensity` is its brightness at the
- *  badge's centre. */
+ *  badge's centre: 110 unless given, the lamps' lighting's key. */
 export interface LusterLamp {
   azimuth?: number;
   elevation?: number;
