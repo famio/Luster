@@ -111,8 +111,7 @@ struct SidebarView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                // The column's width: the current design sizes it to its labels.
-                .frame(maxWidth: .infinity)
+                .modifier(FillWidth())
             }
             .disabled(!model.autoRotation)
             if reduceMotion {
@@ -143,7 +142,7 @@ struct SidebarView: View {
             }
             .pickerStyle(.menu)
             .labelsHidden()
-            .frame(maxWidth: .infinity)
+            .modifier(FillWidth())
             sliderRow(
                 "Duration",
                 value: Binding(
@@ -263,5 +262,17 @@ struct SidebarView: View {
         .buttonStyle(.plain)
         .help(Text(LocalizedStringKey(name)))
         .accessibilityLabel(Text("Metal \(Text(LocalizedStringKey(name)))"))
+    }
+}
+
+/// A picker as wide as the column. The current design sizes one to its labels
+/// unless asked to stretch; the one before drew it at the column's width.
+private struct FillWidth: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content.buttonSizing(.flexible)
+        } else {
+            content.frame(maxWidth: .infinity)
+        }
     }
 }
