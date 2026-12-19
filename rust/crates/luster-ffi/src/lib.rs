@@ -278,17 +278,8 @@ pub fn copper() -> Rgba {
 
 // MARK: - Studio
 
-#[derive(uniffi::Enum, Clone, Copy)]
-pub enum Lighting {
-    /// A product photographer's studio, lit by its panorama alone: see
-    /// `showcase_environment`.
-    Showcase,
-    /// Lamps alone and nothing that shines, for looking at a badge's shape.
-    Off,
-}
-
-/// What a renderer needs of a lighting beyond each lamp and material, which
-/// come from `lamp` and `finish`.
+/// What a renderer needs of a lighting beyond its lamps and materials, which
+/// come from `studio_lighting`.
 #[derive(uniffi::Record)]
 pub struct LightingPreset {
     /// How much of the environment to take.
@@ -302,25 +293,6 @@ pub struct LightingPreset {
     /// unit of `environment`. The camera is `filament_calibration`.
     pub filament_lux: f32,
     pub filament_environment_lux: f32,
-}
-
-fn core_lighting(l: Lighting) -> style::Lighting {
-    match l {
-        Lighting::Showcase => style::Lighting::Showcase,
-        Lighting::Off => style::Lighting::Off,
-    }
-}
-
-#[uniffi::export]
-pub fn lighting_preset(lighting: Lighting) -> LightingPreset {
-    let p = style::preset(core_lighting(lighting));
-    LightingPreset {
-        environment: p.environment,
-        lux: p.lux,
-        ibl_exponent: p.ibl_exponent,
-        filament_lux: p.filament_lux,
-        filament_environment_lux: p.filament_environment_lux,
-    }
 }
 
 /// A lighting by name, `showcase` or `off`, or its JSON, kept to what it
@@ -481,6 +453,34 @@ pub fn studio_environment(lighting: String) -> Result<StudioEnvironment, LusterE
     })
 }
 
+/// A lighting's panorama as a renderer that reflects a cubemap takes it:
+/// the reflections' faces, `cubemap` square, and what a diffuse surface
+/// receives, `irradiance` square, each six faces stacked in one image in
+/// the order +X, -X, +Y, -Y, +Z, -Z and sRGB-encoded as the panorama is.
+#[derive(uniffi::Record)]
+pub struct StudioFaces {
+    pub key: String,
+    pub range: f32,
+    pub cubemap: Texture,
+    pub irradiance: Texture,
+}
+
+/// Painted as `studio_environment` is, and turned into faces each call:
+/// call it off the main thread.
+#[uniffi::export]
+pub fn studio_faces(lighting: String, cubemap: u32, irradiance: u32) -> Result<StudioFaces, LusterError> {
+    let s = studio_of(&lighting)?;
+    let painted = texture::environment(&s);
+    let cube = texture::environment_cubemap(&s, cubemap);
+    let diffuse = texture::environment_irradiance(&s, irradiance);
+    Ok(StudioFaces {
+        key: format!("{:016x}", painted.key),
+        range: painted.range,
+        cubemap: Texture { width: cube.width, height: cube.height, rgba: cube.rgba },
+        irradiance: Texture { width: diffuse.width, height: diffuse.height, rgba: diffuse.rgba },
+    })
+}
+
 /// The camera Filament exposes the studio with, whatever the lighting.
 #[derive(uniffi::Record)]
 pub struct FilamentCalibration {
@@ -499,59 +499,6 @@ pub fn filament_calibration() -> FilamentCalibration {
         shutter: f.shutter,
         sensitivity: f.sensitivity,
     }
-}
-
-#[derive(uniffi::Enum, Clone, Copy)]
-pub enum LightRole {
-    Key,
-    Fill,
-    Back,
-    Headlight,
-}
-
-impl From<style::LightRole> for LightRole {
-    fn from(r: style::LightRole) -> Self {
-        match r {
-            style::LightRole::Key => Self::Key,
-            style::LightRole::Fill => Self::Fill,
-            style::LightRole::Back => Self::Back,
-            style::LightRole::Headlight => Self::Headlight,
-        }
-    }
-}
-
-impl From<LightRole> for style::LightRole {
-    fn from(r: LightRole) -> Self {
-        match r {
-            LightRole::Key => Self::Key,
-            LightRole::Fill => Self::Fill,
-            LightRole::Back => Self::Back,
-            LightRole::Headlight => Self::Headlight,
-        }
-    }
-}
-
-/// A directional light that shines down -z, turned by `pitch` and `yaw`
-/// (radians): orientation = Rx(pitch) · Ry(yaw).
-#[derive(uniffi::Record)]
-pub struct Light {
-    pub role: LightRole,
-    pub color: Rgba,
-    pub pitch: f32,
-    pub yaw: f32,
-}
-
-#[uniffi::export]
-pub fn studio_lights() -> Vec<Light> {
-    style::lights()
-        .iter()
-        .map(|l| Light {
-            role: l.role.into(),
-            color: l.color.into(),
-            pitch: l.pitch,
-            yaw: l.yaw,
-        })
-        .collect()
 }
 
 #[derive(uniffi::Record)]
@@ -601,23 +548,12 @@ impl From<style::Finish> for Finish {
     }
 }
 
+/// The roughness Filament gives the reverse in place of its finish's, by
+/// how squarely it faces the camera, 1 head on and 0 edge on: its finish's
+/// `filament_roughness` head on, going over to its `roughness` edge on.
 #[uniffi::export]
-pub fn finish(role: MaterialRole, lighting: Lighting) -> Finish {
-    style::finish(role.into(), &style::preset(core_lighting(lighting))).into()
-}
-
-/// The roughness Filament gives the reverse in place of `Finish`'s, by how
-/// squarely it faces the camera: 1 head on, 0 edge on.
-#[uniffi::export]
-pub fn filament_back_roughness(lighting: Lighting, facing: f32) -> f32 {
-    style::filament_back_roughness(&style::preset(core_lighting(lighting)), facing)
-}
-
-/// What a lamp is worth in the preset's units; multiply by the renderer's
-/// own lux.
-#[uniffi::export]
-pub fn lamp(role: LightRole, lighting: Lighting) -> f32 {
-    style::lamp(role.into(), &style::preset(core_lighting(lighting)))
+pub fn filament_back_roughness(head_on: f32, edge_on: f32, facing: f32) -> f32 {
+    style::reverse_roughness(head_on, edge_on, facing)
 }
 
 #[derive(uniffi::Record)]
@@ -749,22 +685,6 @@ pub fn showcase_environment() -> Texture {
     Texture { width: t.width, height: t.height, rgba: t.rgba }
 }
 
-/// The showcase's panorama as a cubemap: six square faces stacked in one
-/// image, in the order +X, -X, +Y, -Y, +Z, -Z. For renderers that reflect a
-/// cubemap rather than a panorama.
-#[uniffi::export]
-pub fn showcase_cubemap(size: u32) -> Texture {
-    let t = luster_core::texture::showcase_cubemap(size);
-    Texture { width: t.width, height: t.height, rgba: t.rgba }
-}
-
-/// What a diffuse surface receives from the showcase, in the same layout.
-#[uniffi::export]
-pub fn showcase_irradiance(size: u32) -> Texture {
-    let t = luster_core::texture::showcase_irradiance(size);
-    Texture { width: t.width, height: t.height, rgba: t.rgba }
-}
-
 /// The badge's reverse: a tangent-space normal map of sandblasted metal.
 /// The same for every badge, so a renderer makes it once and keeps it.
 #[uniffi::export]
@@ -793,24 +713,47 @@ mod tests {
 
     #[test]
     fn the_two_lightings_give_what_their_presets_always_have() {
-        for (name, lighting) in [("showcase", Lighting::Showcase), ("off", Lighting::Off)] {
+        for (name, lighting) in [("showcase", style::Lighting::Showcase), ("off", style::Lighting::Off)] {
             let studio = studio_lighting(name.into(), 0.0, 0.0).unwrap();
             let range = if studio.environment_key.is_empty() {
                 texture::SHOWCASE_RANGE
             } else {
                 studio_environment(studio.json.clone()).unwrap().range
             };
-            let (a, b) = (studio_preset(studio.json.clone(), range).unwrap(), lighting_preset(lighting));
-            assert_eq!((a.lux, a.ibl_exponent, a.environment), (b.lux, b.ibl_exponent, b.environment));
+            let (a, b) = (studio_preset(studio.json.clone(), range).unwrap(), style::preset(lighting));
+            assert_eq!(
+                (a.lux, a.ibl_exponent, a.environment, a.filament_lux, a.filament_environment_lux),
+                (b.lux, b.ibl_exponent, b.environment, b.filament_lux, b.filament_environment_lux)
+            );
             for f in &studio.finishes {
-                let old = finish(f.role, lighting);
-                assert_eq!((f.finish.metallic, f.finish.roughness, f.finish.specular), (old.metallic, old.roughness, old.specular));
+                let old = style::finish(f.role.into(), &b);
+                assert_eq!(
+                    (f.finish.metallic, f.finish.roughness, f.finish.specular, f.finish.plated, f.finish.filament_roughness),
+                    (old.metallic, old.roughness, old.specular, old.plated, old.filament_roughness)
+                );
+                if matches!(f.role, MaterialRole::GoldBack) {
+                    for facing in [0.0, 0.3, 1.0] {
+                        assert_eq!(
+                            filament_back_roughness(f.finish.filament_roughness, f.finish.roughness, facing),
+                            style::filament_back_roughness(&b, facing)
+                        );
+                    }
+                }
             }
         }
         assert_eq!(
             studio_lighting("showcase".into(), 0.0, 0.0).unwrap().json,
             studio_lighting(lighting_json("showcase".into()).unwrap(), 0.0, 0.0).unwrap().json
         );
+    }
+
+    #[test]
+    fn the_showcase_s_faces_are_the_ones_it_always_had() {
+        let faces = studio_faces("showcase".into(), 32, 8).unwrap();
+        assert_eq!(faces.cubemap.rgba, texture::showcase_cubemap(32).rgba);
+        assert_eq!(faces.irradiance.rgba, texture::showcase_irradiance(8).rgba);
+        assert_eq!(faces.range, texture::SHOWCASE_RANGE);
+        assert_eq!(faces.key, studio_lighting("showcase".into(), 0.0, 0.0).unwrap().environment_key);
     }
 
     #[test]

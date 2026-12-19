@@ -454,7 +454,8 @@ public final class LusterScene {
             }
             // The engine says how each material is finished; only the
             // metal's colour is this side's.
-            let finish = finishes[m.role] ?? LusterCore.finish(role: m.role, lighting: .showcase)
+            // A lighting finishes every role; the showcase's stands in for one it might not.
+            let finish = finishes[m.role] ?? Self.showcaseFinishes[m.role]!
             var pbr: PhysicallyBasedMaterial
             if let index = m.texture, Int(index) < textures.count {
                 // What the document paints on this face, where its colour is
@@ -481,6 +482,10 @@ public final class LusterScene {
 
     /// Each finish, set on a copy of the prototype.
     private static var finishes: [LusterCore.Finish: PhysicallyBasedMaterial] = [:]
+
+    /// How the showcase finishes each role.
+    private static let showcaseFinishes = finishes(
+        try! LusterCore.studioLighting(lighting: "showcase", exposure: 0, rotation: 0))
     /// Each finish in each colour it has been asked for lately.
     private static var tints: [Tint: PhysicallyBasedMaterial] = [:]
 
