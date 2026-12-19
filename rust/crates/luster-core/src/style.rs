@@ -19,7 +19,7 @@ pub enum Lighting {
     Off,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LightingPreset {
     /// Environment intensity; 0 means no environment at all.
     pub environment: f32,
@@ -76,41 +76,45 @@ pub struct LightingPreset {
 
 pub fn preset(lighting: Lighting) -> LightingPreset {
     match lighting {
-        // Lit by its panorama alone: a lamp's highlight is a point, and
-        // gold under a point reads as plastic. The panorama is stored at a
-        // fraction of its radiance (`texture::SHOWCASE_RANGE`), which the
-        // exposure gives back: set in a view so that a badge's enamel shows
-        // near the colours its document paints, with white enamel white.
-        // Filament and flutter_scene were matched to the view by the mean
-        // light over the badge, head on and turned.
-        Lighting::Showcase => LightingPreset {
-            environment: 6.4, lux: 0.0, ibl_exponent: 3.56,
-            filament_lux: 0.0, filament_environment_lux: 893.0, scene_lux: 0.0, scene_environment: 1.105,
-            key: 0.0, fill: 0.0, back: 0.0, headlight: 0.0, ambient: 0.0,
-            // Polished gold and glassy enamel. The reverse is sandblasted:
-            // any smoother and, flat and all metal, it takes a light whole
-            // and burns out.
-            gold_metalness: 1.0, gold_roughness: 0.10, enamel_roughness: 0.08, art_roughness: 0.08,
-            back_roughness: 0.55,
-            filament_gold_roughness: 0.10, filament_back_roughness: 0.18,
-            // Shot through a polarizer, as enamel pins are: half the
-            // enamel's glare goes, and the metal, which a polarizer leaves
-            // alone, can be lit bright without the enamel hazing over.
-            enamel_specular: 0.5,
-        },
-        // Nothing to reflect: the light all comes from the lamps, which must
-        // carry what the ambient light did, and metal must be a rough
-        // dielectric or it renders black.
-        Lighting::Off => LightingPreset {
-            environment: 0.0, lux: 6.2, ibl_exponent: -8.0,
-            filament_lux: 4.39, filament_environment_lux: 0.0, scene_lux: 5.75, scene_environment: 1.0,
-            key: 110.0, fill: 60.0, back: 60.0, headlight: 90.0, ambient: 900.0,
-            gold_metalness: 0.1, gold_roughness: 0.95, enamel_roughness: 0.95, art_roughness: 0.95,
-            back_roughness: 1.0,
-            filament_gold_roughness: 0.95, filament_back_roughness: 1.0, enamel_specular: 1.0,
-        },
+        Lighting::Showcase => SHOWCASE_CALIBRATION,
+        Lighting::Off => OFF_CALIBRATION,
     }
 }
+
+/// Lit by its panorama alone: a lamp's highlight is a point, and
+/// gold under a point reads as plastic. The panorama is stored at a
+/// fraction of its radiance (`texture::SHOWCASE_RANGE`), which the
+/// exposure gives back: set in a view so that a badge's enamel shows
+/// near the colours its document paints, with white enamel white.
+/// Filament and flutter_scene were matched to the view by the mean
+/// light over the badge, head on and turned.
+pub const SHOWCASE_CALIBRATION: LightingPreset = LightingPreset {
+    environment: 6.4, lux: 0.0, ibl_exponent: 3.56,
+    filament_lux: 0.0, filament_environment_lux: 893.0, scene_lux: 0.0, scene_environment: 1.105,
+    key: 0.0, fill: 0.0, back: 0.0, headlight: 0.0, ambient: 0.0,
+    // Polished gold and glassy enamel. The reverse is sandblasted:
+    // any smoother and, flat and all metal, it takes a light whole
+    // and burns out.
+    gold_metalness: 1.0, gold_roughness: 0.10, enamel_roughness: 0.08, art_roughness: 0.08,
+    back_roughness: 0.55,
+    filament_gold_roughness: 0.10, filament_back_roughness: 0.18,
+    // Shot through a polarizer, as enamel pins are: half the
+    // enamel's glare goes, and the metal, which a polarizer leaves
+    // alone, can be lit bright without the enamel hazing over.
+    enamel_specular: 0.5,
+};
+
+/// Nothing to reflect: the light all comes from the lamps, which must
+/// carry what the ambient light did, and metal must be a rough
+/// dielectric or it renders black.
+pub const OFF_CALIBRATION: LightingPreset = LightingPreset {
+    environment: 0.0, lux: 6.2, ibl_exponent: -8.0,
+    filament_lux: 4.39, filament_environment_lux: 0.0, scene_lux: 5.75, scene_environment: 1.0,
+    key: 110.0, fill: 60.0, back: 60.0, headlight: 90.0, ambient: 900.0,
+    gold_metalness: 0.1, gold_roughness: 0.95, enamel_roughness: 0.95, art_roughness: 0.95,
+    back_roughness: 1.0,
+    filament_gold_roughness: 0.95, filament_back_roughness: 1.0, enamel_specular: 1.0,
+};
 
 /// What the studio is worth to Filament, on Android, whatever the lighting:
 /// the camera the lamps and the environment of `filament_lux` and
@@ -576,6 +580,41 @@ mod tests {
         // Through a polarizer: the enamel's glare is cut, the metal's kept.
         assert!(finish(MaterialRole::Field, &showcase).specular < 1.0);
         assert_eq!(face.specular, 1.0);
+    }
+
+    /// The two lightings written out as studios give every renderer what the
+    /// calibrated presets always have: the same numbers, and the same lamps.
+    #[test]
+    fn the_studios_give_the_calibrated_presets() {
+        use crate::studio::{Placement, Studio};
+        use crate::texture::{SHOWCASE_RANGE, environment};
+        let lampless = |p: LightingPreset| LightingPreset { key: 0.0, fill: 0.0, back: 0.0, headlight: 0.0, ambient: 0.0, ..p };
+        for (studio, lighting) in [(Studio::showcase(), Lighting::Showcase), (Studio::off(), Lighting::Off)] {
+            assert_eq!(environment(&studio).range, SHOWCASE_RANGE);
+            assert_eq!(studio.preset(SHOWCASE_RANGE), lampless(preset(lighting)));
+        }
+        let off = preset(Lighting::Off);
+        let lamps = Studio::off().lamps;
+        for (studio_lamp, light) in lamps.iter().zip(lights()) {
+            let Placement::Directional { intensity, .. } = studio_lamp.placement(0.0, 1.0) else { panic!() };
+            assert_eq!(intensity, lamp(light.role, &off), "{:?}", light.role);
+            assert_eq!(studio_lamp.follows_camera, light.role == LightRole::Headlight);
+        }
+    }
+
+    #[test]
+    fn exposure_and_a_brighter_panorama_scale_the_light() {
+        use crate::studio::Studio;
+        let base = Studio { lamps: Studio::off().lamps, ..Studio::showcase() };
+        let brighter = Studio { exposure: 1.0, ..base.clone() };
+        let (a, b) = (base.preset(14.0), brighter.preset(14.0));
+        assert!((b.environment - 2.0 * a.environment).abs() < 1e-4);
+        assert!((b.ibl_exponent - a.ibl_exponent - 1.0).abs() < 1e-6);
+        assert!((b.filament_lux - 2.0 * a.filament_lux).abs() < 1e-4);
+        // A panorama stored at half its radiance is given it back.
+        let stored = base.preset(28.0);
+        assert!((stored.environment - 2.0 * a.environment).abs() < 1e-4);
+        assert!((stored.ibl_exponent - a.ibl_exponent - 1.0).abs() < 1e-6);
     }
 
     #[test]

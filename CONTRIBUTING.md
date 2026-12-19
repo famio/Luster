@@ -120,7 +120,9 @@ The page is static: every badge is minted and drawn in the visitor's browser.
   colours), `texture`, and `model` and `math`, which use nothing else. `style` is the
   studio every renderer builds: the lighting, how each material is finished, the
   framing and how a drag turns the badge, and what each renderer's numbers are worth,
-  RealityKit's measured tone mapping among them, so the renderers cannot drift apart. `mints` is how every binding asks for a badge: a few at once, the recent ones
+  RealityKit's measured tone mapping among them, so the renderers cannot drift apart. `studio`
+  is a lighting as data, the panels, lamps and surround the showcase and the lamps'
+  lighting are written as, and what an app's own studio is read from and kept to. `mints` is how every binding asks for a badge: a few at once, the recent ones
   kept, and one mint shared by everyone asking for the same one
 - `rust/crates/luster-ffi` — uniffi bindings for Swift and Kotlin
 - `rust/crates/luster-dart` — flutter_rust_bridge bindings, which hand Dart the meshes

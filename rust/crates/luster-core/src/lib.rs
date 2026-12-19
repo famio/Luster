@@ -9,6 +9,7 @@ pub mod export;
 pub mod mints;
 pub mod model;
 pub mod style;
+pub mod studio;
 pub mod texture;
 
 // The stages a badge is made in. Their insides are the engine's own; the CLI

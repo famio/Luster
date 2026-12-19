@@ -897,6 +897,7 @@ dependencies = [
  "lyon_tessellation",
  "png 0.17.16",
  "rayon",
+ "serde",
  "serde_json",
  "thiserror",
  "tiny-skia",
