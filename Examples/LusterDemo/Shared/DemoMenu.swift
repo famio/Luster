@@ -29,7 +29,7 @@ struct DemoSettings: Equatable {
         let arguments = CommandLine.arguments
         guard let index = arguments.firstIndex(of: "-lighting"), index + 1 < arguments.endIndex
         else { return .showcase }
-        return LusterLighting(rawValue: arguments[index + 1]) ?? .showcase
+        return LusterLighting(named: arguments[index + 1]) ?? .showcase
     }
 
     /// How fast the badge turns on its own, radians a second; 0, it does
