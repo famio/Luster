@@ -360,24 +360,26 @@ impl Studio {
     /// is black is lit by its lamps alone, and renderers leave the panorama
     /// out rather than reflect nothing.
     pub fn has_environment(&self) -> bool {
+        let studio = self.sanitized();
         let lit = |c: &[f32; 3]| c.iter().any(|&v| v > 0.0);
-        self.panels.iter().any(|p| p.intensity > 0.0 && lit(&p.color) && p.falloff.iter().any(|&f| f > 0.0))
-            || self.surround.iter().any(|s| lit(&s.color))
+        studio.panels.iter().any(|p| p.intensity > 0.0 && lit(&p.color) && p.falloff.iter().any(|&f| f > 0.0))
+            || studio.surround.iter().any(|s| lit(&s.color))
     }
 
     /// What the panorama is painted from, as a number: studios with equal
     /// keys have the same panorama, whatever their lamps, surfaces, exposure
     /// or rotation. The same on every platform.
     pub fn environment_key(&self) -> u64 {
+        let studio = self.sanitized();
         let mut h = Fnv::new();
-        for p in &self.panels {
+        for p in &studio.panels {
             h.floats(&[p.azimuth, p.elevation, p.width, p.height, p.roll, p.softness, p.intensity]);
             h.floats(&p.color);
             h.floats(&p.falloff);
             h.byte(p.shape as u8);
         }
         h.byte(0xff);
-        for s in &self.surround {
+        for s in &studio.surround {
             h.floats(&[s.elevation]);
             h.floats(&s.color);
         }
@@ -390,26 +392,27 @@ impl Studio {
     /// (`texture::Environment::range`): a panorama brighter than the
     /// showcase's is stored darker, and given back here.
     pub fn preset(&self, range: f32) -> LightingPreset {
+        let studio = self.sanitized();
         let showcase = style::SHOWCASE_CALIBRATION;
         let off = style::OFF_CALIBRATION;
-        let exposure = math::powf(2.0, self.exposure);
+        let exposure = math::powf(2.0, studio.exposure);
         let stored = range / crate::texture::SHOWCASE_RANGE;
-        let (environment, ibl_exponent, filament_environment_lux, scene_environment) = if self.has_environment() {
+        let (environment, ibl_exponent, filament_environment_lux, scene_environment) = if studio.has_environment() {
             (
                 showcase.environment * exposure * stored,
-                showcase.ibl_exponent + self.exposure + math::log2(stored),
+                showcase.ibl_exponent + studio.exposure + math::log2(stored),
                 showcase.filament_environment_lux * exposure * stored,
                 showcase.scene_environment,
             )
         } else {
             (off.environment, off.ibl_exponent, off.filament_environment_lux, off.scene_environment)
         };
-        let (lux, filament_lux, scene_lux) = if self.lamps.is_empty() {
+        let (lux, filament_lux, scene_lux) = if studio.lamps.is_empty() {
             (showcase.lux, showcase.filament_lux, showcase.scene_lux)
         } else {
             (off.lux * exposure, off.filament_lux * exposure, off.scene_lux * exposure)
         };
-        let finish = match self.surfaces {
+        let finish = match studio.surfaces {
             Surfaces::Polished => showcase,
             Surfaces::Matte => off,
         };
@@ -483,23 +486,24 @@ impl Lamp {
     /// Where and how a renderer puts the lamp, for a badge `size` across its
     /// longer side, in the renderer's own units.
     pub fn placement(&self, rotation: f32, size: f32) -> Placement {
-        let toward = self.toward(rotation);
+        let lamp = self.sanitized();
+        let toward = lamp.toward(if rotation.is_finite() { rotation } else { 0.0 });
         let shining = toward.map(|v| -v);
-        match self.distance {
-            None => Placement::Directional { direction: shining, intensity: self.intensity },
+        match lamp.distance {
+            None => Placement::Directional { direction: shining, intensity: lamp.intensity },
             Some(distance) => {
                 let reach = distance * size;
                 let position = toward.map(|v| v * reach);
                 // Bright as asked at the badge's centre, for any distance.
-                let intensity = self.intensity * reach * reach;
-                match self.cone {
+                let intensity = lamp.intensity * reach * reach;
+                match lamp.cone {
                     None => Placement::Point { position, intensity },
                     Some(cone) => Placement::Spot {
                         position,
                         direction: shining,
                         intensity,
                         outer: cone,
-                        inner: cone * (1.0 - self.cone_softness),
+                        inner: cone * (1.0 - lamp.cone_softness),
                     },
                 }
             }
@@ -606,6 +610,18 @@ mod tests {
         // A cone without a distance is no spot.
         assert_eq!(s.lamps[5].cone, None);
         assert_eq!(s.surround, vec![Stop { elevation: -0.5, color: [0.2; 3] }, Stop { elevation: 0.5, color: [0.3; 3] }]);
+    }
+
+    #[test]
+    fn a_studio_built_in_code_is_kept_to_its_limits_too() {
+        let wild = Panel { width: 9.0, softness: f32::NAN, ..Studio::showcase().panels[0] };
+        let studio = Studio { panels: vec![wild; 40], exposure: f32::NAN, ..Studio::showcase() };
+        let kept = studio.sanitized();
+        assert_eq!(studio.environment_key(), kept.environment_key());
+        assert_eq!(studio.preset(14.0), kept.preset(14.0));
+        assert!(studio.preset(14.0).environment.is_finite());
+        let lamp = Lamp { intensity: f32::NAN, distance: Some(500.0), cone: Some(9.0), ..Studio::off().lamps[0] };
+        assert_eq!(lamp.placement(f32::NAN, 1.0), lamp.sanitized().placement(0.0, 1.0));
     }
 
     #[test]
