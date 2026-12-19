@@ -45,6 +45,7 @@ class BadgeStage {
   /// asked for meanwhile, only the last.
   LusterAppearance? _wanted;
   Future<void>? _lighting;
+  bool _lightingRuns = false;
 
   /// The panoramas painted lately, by their key, most recent last: the
   /// showcase's for good, and the last few others shown.
@@ -140,9 +141,9 @@ class BadgeStage {
       return panorama;
     }(), () => _forget(key));
     _panoramas[key] = painting;
-    // The showcase's is the first, kept for good.
+    // The oldest go, but the showcase's, kept for good wherever it stands.
     while (_panoramas.length > _keptPanoramas + 1) {
-      _forget(_panoramas.keys.elementAt(1));
+      _forget(_panoramas.keys.firstWhere((k) => k != _showcaseKey));
     }
     return painting;
   }
@@ -197,12 +198,23 @@ class BadgeStage {
   Future<bool> light(LusterAppearance appearance) async {
     final mine = ++_lit;
     _wanted = appearance;
-    final under = _lighting ??= _lightLatest().whenComplete(() => _lighting = null);
-    await under;
+    // A lighting under way takes this one up when it is done; one that
+    // finished, even within this same turn, is not waited on.
+    if (!_lightingRuns) _lighting = _lightLatest();
+    await _lighting;
     return mine == _lit;
   }
 
   Future<void> _lightLatest() async {
+    _lightingRuns = true;
+    try {
+      await _lightEach();
+    } finally {
+      _lightingRuns = false;
+    }
+  }
+
+  Future<void> _lightEach() async {
     for (;;) {
       final wanted = _wanted!;
       final rust.StudioLighting lighting;

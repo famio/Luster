@@ -115,7 +115,10 @@ final class LusterLighting {
   String toJson() => _engineJson(engine);
 
   /// What the engine is given: the name of one of its own, or the JSON.
-  String get engine => _name ?? jsonEncode(_map());
+  /// JSON has no room for a number that is not finite: a NaN is left out,
+  /// to take the field's default, and an infinity is written as a number
+  /// past any range, for the engine to keep to its limit.
+  String get engine => _name ?? jsonEncode(_finite(_map()));
 
   Map<String, Object?> _map() => {
     'version': 1,
@@ -272,10 +275,10 @@ final class LusterPanel {
 
   @override
   bool operator ==(Object other) =>
-      other is LusterPanel && jsonEncode(_map()) == jsonEncode(other._map());
+      other is LusterPanel && jsonEncode(_finite(_map())) == jsonEncode(_finite(other._map()));
 
   @override
-  int get hashCode => jsonEncode(_map()).hashCode;
+  int get hashCode => jsonEncode(_finite(_map())).hashCode;
 }
 
 /// A light that shines on the badge, from where [azimuth] and [elevation]
@@ -335,10 +338,10 @@ final class LusterLamp {
 
   @override
   bool operator ==(Object other) =>
-      other is LusterLamp && jsonEncode(_map()) == jsonEncode(other._map());
+      other is LusterLamp && jsonEncode(_finite(_map())) == jsonEncode(_finite(other._map()));
 
   @override
-  int get hashCode => jsonEncode(_map()).hashCode;
+  int get hashCode => jsonEncode(_finite(_map())).hashCode;
 }
 
 /// The surround's colour at an elevation; between stops it is graded.
@@ -365,6 +368,20 @@ final class LusterSurroundStop {
 }
 
 double _number(Object? v) => (v as num).toDouble();
+
+/// [value] with every number JSON cannot hold made one it can: see
+/// [LusterLighting.engine]. In a list, where nothing can be left out, a NaN
+/// is 1, the default of every list's numbers (colours, falloffs).
+Object? _finite(Object? value) => switch (value) {
+  final double v when v.isNaN => 1.0,
+  final double v when v.isInfinite => v.sign * 1e30,
+  final Map<String, Object?> m => {
+    for (final e in m.entries)
+      if (!(e.value is double && (e.value as double).isNaN)) e.key: _finite(e.value),
+  },
+  final List<Object?> l => [for (final v in l) _finite(v)],
+  _ => value,
+};
 
 LusterColor _color(Object? v) {
   final c = v as List;
