@@ -1,4 +1,4 @@
-import type { LusterBadge, LusterError, LusterSource, Rgba } from './index.js';
+import type { LusterBadge, LusterError, LusterLighting, LusterSource, Rgba } from './index.js';
 
 export type LusterViewState = 'idle' | 'minting' | 'ready' | 'failed';
 
@@ -20,7 +20,8 @@ export interface LusterStateChange {
  * and no badge is on screen; the element's `state` attribute says why. A
  * badge struck later takes the place of the one on screen without it.
  *
- * Attributes: `src`, `metal`, `lighting`, `metal-lines`,
+ * Attributes: `src`, `metal`, `lighting`, `lighting-exposure` (EV) and
+ * `lighting-rotation` (radians), `metal-lines`,
  * `without-hidden-faces`, `resting-tilt` and `resting-spin` (radians),
  * `auto-rotate`, which is off unless there, `auto-rotate-speed` (radians a
  * second), `entrance` (`none`,
@@ -36,9 +37,20 @@ export class LusterView extends HTMLElement {
   /** `gold`, `silver`, `copper`, a `#rrggbb` colour, or a colour in sRGB
    *  from 0 to 1. The engine's pale gold unless given. */
   metal: 'gold' | 'silver' | 'copper' | string | Omit<Rgba, 'a'> | null;
-  /** `showcase`, the studio the badge is made for, or `off`: lamps alone,
-   *  for looking at its shape. */
-  lighting: 'showcase' | 'off';
+  /** `showcase`, the studio the badge is made for, `off`, lamps alone, for
+   *  looking at its shape, or a lighting of the page's own. A name is the
+   *  `lighting` attribute; an object is copied as it is set, and given back
+   *  as it was. Its panorama is painted in a worker the first time, the
+   *  badge keeping the lighting it had meanwhile. One that cannot be read
+   *  leaves the last that could, and is told on the console. */
+  get lighting(): 'showcase' | 'off' | LusterLighting;
+  set lighting(value: 'showcase' | 'off' | LusterLighting | null);
+  /** EV the lighting is brought up by, or down below zero, on top of its
+   *  own exposure: 0 unless given. */
+  lightingExposure: number;
+  /** Radians the lighting is turned by about the vertical, on top of its
+   *  own rotation: 0 unless given. */
+  lightingRotation: number;
   /** Leave the lines and the edge's top in the metal. */
   metalLines: boolean;
   /** Leave out the triangles no view can see. */

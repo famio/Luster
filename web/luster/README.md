@@ -81,13 +81,39 @@ counterclockwise seen from above, the face moving right, and below zero the othe
 own vertical axis, `flip-up` or `flip-down` turns it over from its back as a coin does,
 each named for the way the face moves (with a negative `auto-rotate-speed`, `spin-left`
 carries on into the turning), and `entrance-duration` is how long that takes, in seconds (a second unless given). `metal` is `gold`, `silver`, `copper`
-or a `#rrggbb` colour, and `lighting` is `showcase` or `off`; `metal-lines` and
+or a `#rrggbb` colour, and `lighting` is `showcase` or `off` (or a studio of one's own,
+below); `metal-lines` and
 `without-hidden-faces` are the mint's options, and the `source` property takes SVG
 text or bytes in place of `src`.
 
 The children are a placeholder, shown in the middle until the badge is on screen. The
 element's `state` attribute is `minting`, `ready`, `failed` or `idle`, for styling it,
 and each state it reports fires `statechange` with the state, the badge and the error.
+
+### Lighting
+
+`lighting-exposure` brings the lighting up by that many EV (down below zero), and
+`lighting-rotation` turns it about the vertical, in radians; neither needs anything
+painted again. For a studio of one's own, set the `lighting` property to an object in the
+JSON every platform reads: panels the badge reflects, lamps that shine on it, the
+surround, `surfaces` (`polished` or `matte`), `exposure` and `rotation`, angles in
+radians. What it leaves out takes its default.
+
+```js
+const studio = await Luster.lighting('showcase'); // every field written: a start
+studio.panels[0].intensity *= 2;
+studio.lamps.push({ azimuth: -0.8, elevation: 0.4, intensity: 60, distance: 2 });
+view.lighting = studio;
+```
+
+A lamp with no `distance` shines from far away; with one (in the badge's longer side)
+it stands that far off, and with a `cone` too (a half-angle) it is a spot aimed at the
+badge. Its `intensity` is its brightness at the badge's centre. A new panorama is painted
+in a worker the first time, which takes tens of milliseconds; the badge keeps its
+lighting meanwhile, and of several set in a row only the last is painted. The last few
+shown are kept. One that cannot be read, a newer version than the engine knows, leaves
+the last that could and is told on the console; `Luster.lighting` throws a `LusterError`
+of kind `invalidLighting` for it.
 
 Every view on the page draws in one WebGL context and copies its frame onto its own
 canvas: a browser keeps only a few contexts a page, and a gallery of badges would lose
@@ -111,5 +137,6 @@ an `ImageBitmap`, written into no file, for a canvas to draw; `blob` writes a PN
 the `type` asked for where the browser writes it (WebP in Chrome and Firefox; Safari
 writes PNG), for saving or sending. Either takes a badge, or a source to strike one from
 with the mint's options. A still is transparent round the badge unless it is given a
-`background`, a `#rrggbb` colour or one in sRGB from 0 to 1. It draws with three.js, as
-the view does.
+`background`, a `#rrggbb` colour or one in sRGB from 0 to 1. `lighting`,
+`lightingExposure` and `lightingRotation` light it as a view's attributes do. It draws
+with three.js, as the view does.

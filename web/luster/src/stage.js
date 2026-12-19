@@ -4,7 +4,7 @@
 // canvas, as a browser allows only a few contexts a page and loses the
 // oldest past them.
 import * as THREE from 'three';
-import { LusterError } from './errors.js';
+import { LusterError, engineError } from './errors.js';
 import init, * as engine from '../engine/luster_wasm.js';
 import { ask, compile } from './engine.js';
 
@@ -34,6 +34,19 @@ const linear = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 
 /** Edge of the irradiance cube's faces: a diffuse surface's light changes
  *  slowly with its direction. */
 const IRRADIANCE_SIZE = 16;
+
+/** The engine's showcase panorama is stored at this radiance a byte. */
+const SHOWCASE_RANGE = 14;
+
+/** Panoramas kept once no view shows them, and how long one must have been
+ *  shown to be kept, in milliseconds. */
+const KEPT_ENVIRONMENTS = 4;
+const KEEP_AFTER = 500;
+
+/** Lightings read, kept by what was asked. */
+const KEPT_LIGHTINGS = 32;
+
+const ROLES = ['plated', 'goldBack', 'field', 'art', 'glaze'];
 
 let shared;
 
@@ -89,8 +102,10 @@ uniform vec4 surface;
 // Environment intensity, specular anti-aliasing variance and threshold.
 uniform vec3 environment;
 // Turns a direction in the scene into the one three.js's panorama is
-// sampled by.
+// sampled by, and into the one the irradiance is: the lighting's rotation
+// undone.
 uniform mat3 panoramaAxes;
+uniform mat3 irradianceAxes;
 
 varying vec3 vWorldPosition;
 varying vec3 vNormal;
@@ -154,7 +169,7 @@ void main() {
   vec3 reflected = reflect(-view, normal);
   vec3 kS = fresnelSchlickRoughness(nDotV, reflectance, roughness);
 
-  vec3 diffuse = textureCube(irradiance, normal).rgb * environment.x;
+  vec3 diffuse = textureCube(irradiance, irradianceAxes * normal).rgb * environment.x;
   vec3 prefiltered = prefilteredRadiance(panoramaAxes * reflected, roughness) * environment.x;
 
   vec2 fab = texture2D(dfgLUT, vec2(roughness, nDotV)).rg;
@@ -228,7 +243,7 @@ class Studio {
     }
   }
 
-  constructor(here, { panorama, irradiance, sandblast }, renderer) {
+  constructor(here, { showcase, sandblast }, renderer) {
     this.engine = here;
     this.renderer = renderer;
     this.canvas = renderer.domElement;
@@ -254,15 +269,8 @@ class Studio {
       entranceDuration: handling.entranceDuration,
     };
     handling.free();
-    this.lights = here.studioLights().map((l) => {
-      const out = { role: l.role, color: rgba(l.color), direction: l.direction };
-      l.free();
-      return out;
-    });
     this.metals = { gold: rgba(here.defaultGold()), silver: rgba(here.silver()), copper: rgba(here.copper()) };
 
-    this.panorama = equirectangular(panorama);
-    this.irradiance = cube(irradiance);
     this.grit = new THREE.DataTexture(sandblast.rgba, sandblast.width, sandblast.height);
     this.grit.wrapS = this.grit.wrapT = THREE.RepeatWrapping;
     this.grit.minFilter = THREE.LinearMipmapLinearFilter;
@@ -305,11 +313,14 @@ class Studio {
     this.toneScene.add(toned);
     this.toneCamera = new THREE.Camera();
 
-    this.prefilter();
-    this.finishes = new Map();
-    this.presets = new Map();
-    this.lamps = new Map();
+    /** Panoramas by their key, prefiltered: those in use, the showcase's,
+     *  and the last few shown. */
+    this.environments = new Map();
+    /** Those being painted, by their key. */
+    this.painting = new Map();
+    this.lightings = new Map();
     this.badges = new Map();
+    this.keep(showcase).permanent = true;
 
     // A lost context takes every texture and target with it; three.js makes
     // them again when they are next used, but the prefiltered panorama is
@@ -321,21 +332,29 @@ class Studio {
     });
     this.canvas.addEventListener('webglcontextrestored', () => {
       this.lost = false;
-      this.prefilter();
+      for (const entry of this.environments.values()) this.prefilter(entry);
       for (const view of this.views) view.restored();
     });
     /** Every stage drawing here, told when the context comes back. */
     this.views = new Set();
   }
 
-  prefilter() {
+  /** A painted panorama on the GPU, prefiltered as three.js samples it. */
+  keep({ key, range, panorama, irradiance }) {
+    const entry = { key, range, panorama: equirectangular(panorama), irradiance: cube(irradiance), users: 0, permanent: false };
+    this.prefilter(entry);
+    this.environments.set(key, entry);
+    return entry;
+  }
+
+  prefilter(entry) {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.environment?.dispose();
-    this.environment = pmrem.fromEquirectangular(this.panorama);
+    entry.target?.dispose();
+    entry.target = pmrem.fromEquirectangular(entry.panorama);
     pmrem.dispose();
-    const height = this.environment.texture.image.height;
+    const height = entry.target.texture.image.height;
     const maxMip = Math.log2(height) - 2;
-    this.cubeUV = {
+    entry.cubeUV = {
       ENVMAP_TYPE_CUBE_UV: '',
       CUBEUV_TEXEL_WIDTH: 1 / (3 * Math.max(Math.pow(2, maxMip), 7 * 16)),
       CUBEUV_TEXEL_HEIGHT: 1 / height,
@@ -343,38 +362,135 @@ class Studio {
     };
   }
 
-  /** How a material of `role` is finished under `lighting`. */
-  finish(role, lighting) {
-    const key = `${role} ${lighting}`;
-    let finish = this.finishes.get(key);
-    if (!finish) {
-      const f = this.engine.finish(role, lighting);
-      finish = { metallic: f.metallic, roughness: f.roughness, specular: f.specular, plated: f.plated };
-      f.free();
-      this.finishes.set(key, finish);
+  /**
+   * A lighting as the studio builds it: `source` `showcase`, `off`, or a
+   * lighting's JSON, `exposure` EV brighter and turned `rotation` radians
+   * more. Throws a `LusterError` of kind `invalidLighting`.
+   */
+  lighting(source, exposure = 0, rotation = 0) {
+    const asked = `${exposure} ${rotation} ${source}`;
+    let lighting = this.lightings.get(asked);
+    if (lighting) return lighting;
+    const engine = this.engine;
+    let read;
+    try {
+      read = source === 'showcase' ? engine.StudioLighting.showcase() : source === 'off' ? engine.StudioLighting.off() : new engine.StudioLighting(source);
+    } catch (e) {
+      throw new LusterError('invalidLighting', e?.message ?? String(e));
     }
-    return finish;
+    const studio = read.adjusted(exposure, rotation);
+    read.free();
+    try {
+      const preset = studio.preset(SHOWCASE_RANGE);
+      const finishes = {};
+      for (const role of ROLES) {
+        const f = studio.finish(role);
+        finishes[role] = { metallic: f.metallic, roughness: f.roughness, specular: f.specular, plated: f.plated };
+        f.free();
+      }
+      const lamps = studio.lamps(1).map((l) => {
+        const out = {
+          kind: l.kind,
+          color: l.color,
+          intensity: l.intensity,
+          position: l.position,
+          direction: l.direction,
+          outer: l.outer,
+          inner: l.inner,
+        };
+        l.free();
+        return out;
+      });
+      lighting = {
+        json: studio.toJson(),
+        key: studio.environmentKey,
+        rotation: studio.rotation,
+        sceneLux: preset.sceneLux,
+        finishes,
+        lamps,
+        environments: new Map(),
+      };
+      preset.free();
+    } finally {
+      studio.free();
+    }
+    // A slider leaves a trail of them: the oldest go.
+    if (this.lightings.size >= KEPT_LIGHTINGS) this.lightings.delete(this.lightings.keys().next().value);
+    this.lightings.set(asked, lighting);
+    return lighting;
   }
 
-  preset(lighting) {
-    let preset = this.presets.get(lighting);
-    if (!preset) {
-      const p = this.engine.lightingPreset(lighting);
-      preset = { environment: p.environment, sceneLux: p.sceneLux };
-      p.free();
-      this.presets.set(lighting, preset);
-    }
-    return preset;
-  }
-
-  lamp(role, lighting) {
-    const key = `${role} ${lighting}`;
-    let worth = this.lamps.get(key);
+  /** How much of its panorama `lighting` lights a badge with, the panorama
+   *  stored at `range`. */
+  environmentOf(lighting, range) {
+    let worth = lighting.environments.get(range);
     if (worth === undefined) {
-      worth = this.engine.lamp(role, lighting);
-      this.lamps.set(key, worth);
+      const studio = new this.engine.StudioLighting(lighting.json);
+      const preset = studio.preset(range);
+      worth = preset.environment;
+      preset.free();
+      studio.free();
+      lighting.environments.set(range, worth);
     }
     return worth;
+  }
+
+  /** `lighting`'s panorama claimed, if it is kept; null if it has none,
+   *  undefined if it is still to be painted. */
+  claim(lighting) {
+    if (!lighting.key) return null;
+    const entry = this.environments.get(lighting.key);
+    if (!entry) return undefined;
+    this.environments.delete(entry.key);
+    this.environments.set(entry.key, entry);
+    entry.users++;
+    return entry;
+  }
+
+  /** `lighting`'s panorama, claimed by the caller, who lets go of it with
+   *  `leave`; painted in the helper if it is not kept. */
+  async environment(lighting) {
+    const key = lighting.key;
+    let entry = this.environments.get(key);
+    if (!entry) {
+      let painting = this.painting.get(key);
+      if (!painting) {
+        painting = ask('environment', { lighting: lighting.json, irradianceSize: IRRADIANCE_SIZE })
+          .then((painted) => this.environments.get(key) ?? this.keep(painted))
+          .finally(() => this.painting.delete(key));
+        this.painting.set(key, painting);
+      }
+      entry = await painting;
+    }
+    this.environments.delete(key);
+    this.environments.set(key, entry);
+    entry.users++;
+    return entry;
+  }
+
+  /** Lets go of a panorama claimed with `environment`, shown for `shown`
+   *  milliseconds. One shown only a moment, passed through on a slider, is
+   *  not kept for later. */
+  leave(entry, shown) {
+    if (--entry.users > 0 || entry.permanent) return;
+    entry.kept ||= shown >= KEEP_AFTER;
+    // Another claim may be on its way for the same panorama.
+    setTimeout(() => {
+      if (entry.users > 0 || !this.environments.has(entry.key)) return;
+      if (!entry.kept) {
+        this.forget(entry);
+        return;
+      }
+      const idle = [...this.environments.values()].filter((e) => e.users === 0 && !e.permanent);
+      for (const old of idle.slice(0, Math.max(0, idle.length - KEPT_ENVIRONMENTS))) this.forget(old);
+    }, 0);
+  }
+
+  forget(entry) {
+    this.environments.delete(entry.key);
+    entry.target.dispose();
+    entry.panorama.dispose();
+    entry.irradiance.dispose();
   }
 
   /** The badge's meshes and textures on the GPU, shared by every view
@@ -398,50 +514,62 @@ class Studio {
     for (const s of held.sheets) s.dispose();
   }
 
-  /** The material for one of the badge's, plated in `metal` (sRGB) and lit
-   *  for `lighting`. */
-  material(m, sheets, metal, lighting) {
-    const finish = this.finish(m.role, lighting);
+  /** The materials for one of the badge's, plated in `metal` (sRGB) and
+   *  lit by `lighting`, its panorama `entry`: what the panorama lights, and
+   *  what the lamps do drawn over it. */
+  materials(m, sheets, metal, lighting, entry) {
+    const finish = lighting.finishes[m.role];
     const color = finish.plated ? metal : m.color;
     const base = new THREE.Color(linear(color.r), linear(color.g), linear(color.b));
     const map = m.texture !== undefined && m.texture < sheets.length ? sheets[m.texture] : null;
     const normalMap = m.role === 'goldBack' ? this.grit : null;
-    if (this.lit(lighting)) {
-      // The lamps' lighting: three.js's own material, as flutter_scene's
-      // standard one lights it. The badge's shader is the panorama's alone.
-      return new THREE.MeshPhysicalMaterial({
-        color: base,
-        metalness: finish.metallic,
-        roughness: finish.roughness,
-        specularIntensity: finish.specular,
-        map,
-        normalMap,
-      });
+    // The lamps' light: three.js's own material, as flutter_scene's standard
+    // one lights it. The badge's shader is the panorama's alone.
+    const lamps =
+      lighting.lamps.length > 0
+        ? new THREE.MeshPhysicalMaterial({
+            color: base,
+            metalness: finish.metallic,
+            roughness: finish.roughness,
+            specularIntensity: finish.specular,
+            map,
+            normalMap,
+          })
+        : null;
+    if (!entry) return { panorama: lamps, lamps: null };
+    if (lamps) {
+      // Added to the panorama's light, before the frame is exposed.
+      lamps.blending = THREE.CustomBlending;
+      lamps.blendEquation = THREE.AddEquation;
+      lamps.blendSrc = THREE.OneFactor;
+      lamps.blendDst = THREE.OneFactor;
+      lamps.blendSrcAlpha = THREE.ZeroFactor;
+      lamps.blendDstAlpha = THREE.OneFactor;
+      lamps.depthFunc = THREE.LessEqualDepth;
+      lamps.depthWrite = false;
     }
     const f0 = Math.min(Math.max(0.04 * finish.specular, 0), 1);
-    return new THREE.ShaderMaterial({
+    const unturn = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(-lighting.rotation));
+    const panorama = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      defines: this.cubeUV,
+      defines: entry.cubeUV,
       uniforms: {
         map: { value: map ?? this.white },
         normalMap: { value: normalMap ?? this.white },
-        irradiance: { value: this.irradiance },
-        envMap: { value: this.environment.texture },
+        irradiance: { value: entry.irradiance },
+        envMap: { value: entry.target.texture },
         // three.js fills it in.
         dfgLUT: { value: null },
         baseColor: { value: new THREE.Vector4(base.r, base.g, base.b, 1) },
         dielectricF0: { value: new THREE.Vector3(f0, f0, f0) },
         surface: { value: new THREE.Vector4(finish.metallic, finish.roughness, 1, normalMap ? 1 : 0) },
-        environment: { value: new THREE.Vector3(this.preset(lighting).environment, 0.15, 0.2) },
-        panoramaAxes: { value: PANORAMA_AXES },
+        environment: { value: new THREE.Vector3(this.environmentOf(lighting, entry.range), 0.15, 0.2) },
+        panoramaAxes: { value: PANORAMA_AXES.clone().multiply(unturn) },
+        irradianceAxes: { value: unturn },
       },
     });
-  }
-
-  /** Whether `lighting` lights any lamp. */
-  lit(lighting) {
-    return this.lights.some((light) => this.lamp(light.role, lighting) > 0);
+    return { panorama, lamps };
   }
 
   /** Gives back the frame's memory: no view is left to draw, or a still made
@@ -451,23 +579,37 @@ class Studio {
     this.renderer.setSize(1, 1, false);
   }
 
-  /** The lamps `lighting` lights the studio with, in three.js's units. */
-  lampsFor(lighting) {
-    const preset = this.preset(lighting);
-    const lamps = [];
-    for (const light of this.lights) {
-      const worth = this.lamp(light.role, lighting);
-      if (worth <= 0) continue;
-      const lamp = new THREE.DirectionalLight(
-        new THREE.Color(light.color.r, light.color.g, light.color.b),
-        worth * preset.sceneLux * this.lampUnit,
-      );
-      // Shining down `direction`: from the far side of the badge's centre.
-      const [x, y, z] = light.direction;
-      lamp.position.set(-x, -y, -z);
-      lamps.push(lamp);
-    }
-    return lamps;
+  /** The lamps `lighting` lights the studio with, in three.js's units,
+   *  for a badge `size` across its longer side. */
+  lampsFor(lighting, size) {
+    const worth = lighting.sceneLux * this.lampUnit;
+    return lighting.lamps.map((l) => {
+      const color = new THREE.Color(l.color[0], l.color[1], l.color[2]);
+      const [x, y, z] = l.position.map((v) => v * size);
+      // A point's and a spot's intensity is what they give one unit away:
+      // placed for a badge one unit across, they are as bright at its centre
+      // at any size.
+      const near = worth * l.intensity * size * size;
+      let lamp;
+      if (l.kind === 'point') {
+        lamp = new THREE.PointLight(color, near, 0, 2);
+        lamp.position.set(x, y, z);
+      } else if (l.kind === 'spot') {
+        lamp = new THREE.SpotLight(color, near, 0, l.outer, l.outer > 0 ? 1 - l.inner / l.outer : 0, 2);
+        lamp.position.set(x, y, z);
+        // Aimed down `direction`.
+        const [dx, dy, dz] = l.direction;
+        lamp.target.position.set(x + dx, y + dy, z + dz);
+      } else {
+        lamp = new THREE.DirectionalLight(color, worth * l.intensity);
+        // Shining down `direction`: from the far side of the badge's centre.
+        const [dx, dy, dz] = l.direction;
+        lamp.position.set(-dx, -dy, -dz);
+      }
+      // The camera never turns: a lamp that follows it stands where it was
+      // placed.
+      return lamp;
+    });
   }
 
   /**
@@ -601,6 +743,13 @@ export class Stage {
     this.camera.position.set(0, 0, studio.distance);
     this.camera.lookAt(0, 0, 0);
     this.lamps = [];
+    /** The panorama the materials reflect, since when, and what is wanted
+     *  next: one is painted at a time, and only the latest asked for. */
+    this.entry = null;
+    this.shownAt = 0;
+    this.wanted = null;
+    this.waiting = null;
+    this.disposed = false;
     this.badge = null;
     this.held = null;
     this.meshes = [];
@@ -616,15 +765,12 @@ export class Stage {
   /** Puts `badge` on stage, plated and lit as `appearance` says; null clears
    *  the stage. */
   show(badge, appearance) {
-    if (badge === this.badge) {
-      this.plate(appearance);
-      return;
-    }
+    if (badge === this.badge) return this.plate(appearance);
     // Held before the last is let go: another badge of the same mint keeps
     // its meshes on the GPU.
     const held = badge ? this.studio.hold(badge) : null;
     this.clear();
-    if (!badge) return;
+    if (!badge) return Promise.resolve();
     this.badge = badge;
     this.held = held;
     this.wide = 0;
@@ -638,13 +784,16 @@ export class Stage {
       this.tall = Math.max(this.tall, Math.abs(s.min[1]) * 2, Math.abs(s.max[1]) * 2);
     }
     this.appearance = null;
-    this.plate(appearance);
+    const plated = this.plate(appearance);
     this.pose(this.tilt, this.spin, this.flip);
+    return plated;
   }
 
   clear() {
+    this.unlight();
     for (const mesh of this.meshes) {
       mesh.material?.dispose();
+      mesh.userData.lamps?.material.dispose();
       this.pivot.remove(mesh);
     }
     this.meshes = [];
@@ -653,29 +802,107 @@ export class Stage {
     this.held = null;
   }
 
-  /** Plates and lights the badge as `appearance` says: `metal` sRGB, and
-   *  `lighting` 'showcase' or 'off'. */
+  /**
+   * Plates and lights the badge as `appearance` says: `metal` sRGB, and
+   * `lighting` one the studio built. A lighting whose panorama is not yet
+   * painted waits for it, the badge staying lit as it was; asked for
+   * several meanwhile, only the last is painted. Resolves once the stage is
+   * lit as asked, or as a later call asked.
+   */
   plate(appearance) {
+    this.wanted = appearance;
+    if (this.waiting) return this.waiting;
+    const entry = this.studio.claim(appearance.lighting);
+    if (entry !== undefined) {
+      this.apply(appearance, entry);
+      return Promise.resolve();
+    }
+    return (this.waiting = this.light().finally(() => (this.waiting = null)));
+  }
+
+  async light() {
+    for (;;) {
+      const wanted = this.wanted;
+      const lighting = wanted.lighting;
+      let entry = null;
+      if (lighting.key) {
+        try {
+          entry = await this.studio.environment(lighting);
+        } catch (e) {
+          if (wanted === this.wanted) throw engineError(e);
+          continue;
+        }
+        if (this.disposed || wanted !== this.wanted) {
+          this.studio.leave(entry, 0);
+          if (this.disposed) return;
+          continue;
+        }
+      }
+      this.apply(wanted, entry);
+      if (wanted === this.wanted) return;
+    }
+  }
+
+  apply(appearance, entry) {
     const same =
       this.appearance &&
       this.appearance.lighting === appearance.lighting &&
-      sameColor(this.appearance.metal, appearance.metal);
+      sameColor(this.appearance.metal, appearance.metal) &&
+      this.entry === entry;
     this.appearance = appearance;
-    if (same) return;
-    for (const lamp of this.lamps) this.scene.remove(lamp);
-    this.lamps = this.studio.lampsFor(appearance.lighting);
-    for (const lamp of this.lamps) this.scene.add(lamp);
+    if (same) {
+      if (entry) this.studio.leave(entry, 0);
+      return;
+    }
+    if (this.entry) this.studio.leave(this.entry, performance.now() - this.shownAt);
+    this.entry = entry;
+    this.shownAt = performance.now();
+    this.dress();
+  }
+
+  /** Builds the lamps and materials for the appearance and panorama. */
+  dress() {
+    const appearance = this.appearance;
+    this.pivot.visible = true;
+    for (const lamp of this.lamps) this.scene.remove(lamp, lamp.target);
+    this.lamps = this.studio.lampsFor(appearance.lighting, Math.max(this.wide, this.tall, 1e-3));
+    for (const lamp of this.lamps) {
+      this.scene.add(lamp);
+      // A spot aims at its target, which is placed in the scene.
+      if (lamp.isSpotLight) this.scene.add(lamp.target);
+    }
     if (!this.badge) return;
     for (const [i, s] of this.badge.submeshes.entries()) {
       const mesh = this.meshes[i];
       mesh.material?.dispose();
-      mesh.material = this.studio.material(
+      mesh.userData.lamps?.material.dispose();
+      if (mesh.userData.lamps) mesh.remove(mesh.userData.lamps);
+      mesh.userData.lamps = null;
+      const { panorama, lamps } = this.studio.materials(
         this.badge.materials[s.material],
         this.held.sheets,
         appearance.metal,
         appearance.lighting,
+        this.entry,
       );
+      mesh.material = panorama;
+      if (lamps) {
+        // The same surface again, its lamps' light added over the panorama's.
+        const over = new THREE.Mesh(mesh.geometry, lamps);
+        over.renderOrder = 1;
+        mesh.add(over);
+        mesh.userData.lamps = over;
+      }
     }
+  }
+
+  /** Lets go of the panorama. */
+  unlight() {
+    if (this.entry) this.studio.leave(this.entry, performance.now() - this.shownAt);
+    this.entry = null;
+    this.appearance = null;
+    // Not drawn unlit while a lighting is painted.
+    this.pivot.visible = false;
   }
 
   /** Turns the badge to `tilt` (about x) and `spin` (about y), radians, then
@@ -716,15 +943,14 @@ export class Stage {
   /** The context came back: the materials take the panorama prefiltered
    *  again, and the view draws. */
   restored() {
-    const appearance = this.appearance;
-    this.appearance = null;
-    if (appearance) this.plate(appearance);
+    if (this.appearance) this.dress();
     this.onRestored?.();
   }
 
   dispose() {
+    this.disposed = true;
     this.clear();
-    for (const lamp of this.lamps) this.scene.remove(lamp);
+    for (const lamp of this.lamps) this.scene.remove(lamp, lamp.target);
     this.lamps = [];
     this.studio.views.delete(this);
     if (this.studio.views.size === 0) this.studio.shrink();
@@ -755,7 +981,10 @@ export function metalColor(metal, metals) {
   return srgb(metal) ?? metals.gold;
 }
 
-/** `off`, or the showcase whatever else is asked for. */
-export function lightingOf(value) {
-  return value === 'off' ? 'off' : 'showcase';
+/** What a lighting is read from: `off`, a lighting's JSON, or the
+ *  showcase whatever else is given. */
+export function lightingSource(value) {
+  if (value === 'off') return 'off';
+  if (value && typeof value === 'object') return JSON.stringify(value);
+  return 'showcase';
 }

@@ -1,7 +1,7 @@
 //! JavaScript API, described for TypeScript in `ABOUT` below.
 
 
-use luster_core::{CancelToken, badge, style, texture};
+use luster_core::{CancelToken, badge, studio, style, texture};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -168,6 +168,7 @@ pub struct Submesh {
 /// RGBA8, rows top to bottom. Colour textures are sRGB-encoded; a normal map
 /// holds its vectors as they are.
 #[wasm_bindgen(getter_with_clone)]
+#[derive(Clone)]
 pub struct Texture {
     #[wasm_bindgen(readonly)]
     pub width: u32,
@@ -294,7 +295,7 @@ export interface MintOptions {
  *  by ending its worker, so none is ever cancelled. */
 export interface LusterError extends Error {
   name: "LusterError";
-  kind: "invalidSvg" | "inputTooComplex" | "nothingToMint" | "engineFailure";
+  kind: "invalidSvg" | "inputTooComplex" | "nothingToMint" | "engineFailure" | "invalidLighting";
 }
 "#;
 
@@ -342,13 +343,6 @@ fn error(e: luster_core::Error) -> JsValue {
     thrown.into()
 }
 
-/// The panorama the badge reflects (equirectangular): the showcase's. Takes a
-/// few milliseconds; keep the result.
-#[wasm_bindgen(js_name = showcaseEnvironment)]
-pub fn showcase_environment() -> Texture {
-    texture::showcase_environment().into()
-}
-
 /// The largest cubemap face: six of them, four bytes a texel, are 100 MB,
 /// and a size much past it overflows the module's 32-bit lengths.
 const MAX_FACE: u32 = 2048;
@@ -361,13 +355,6 @@ fn face(size: u32) -> Result<u32, JsError> {
     }
 }
 
-/// What a diffuse surface receives from the showcase: six `size` square faces
-/// stacked in one image, in the order +X, -X, +Y, -Y, +Z, -Z.
-#[wasm_bindgen(js_name = showcaseIrradiance)]
-pub fn showcase_irradiance(size: u32) -> Result<Texture, JsError> {
-    Ok(texture::showcase_irradiance(face(size)?).into())
-}
-
 /// The badge's reverse: a tangent-space normal map of sandblasted metal, the
 /// same for every badge.
 #[wasm_bindgen]
@@ -375,40 +362,195 @@ pub fn sandblast() -> Texture {
     texture::sandblast().into()
 }
 
+/// A lighting: the studio a badge is lit in, read from the JSON every
+/// platform shares, and kept to what it can hold.
 #[wasm_bindgen]
-#[derive(Clone, Copy)]
-pub enum Lighting {
-    /// The studio the panorama is painted for.
-    Showcase = "showcase",
-    /// For looking at a badge's shape rather than at the badge: lamps alone,
-    /// no panorama, and every surface a rough dielectric.
-    Off = "off",
+pub struct StudioLighting(studio::Studio);
+
+fn invalid_lighting(e: studio::StudioError) -> JsValue {
+    let thrown = js_sys::Error::new(&e.to_string());
+    thrown.set_name("LusterError");
+    let _ = js_sys::Reflect::set(&thrown, &"kind".into(), &"invalidLighting".into());
+    thrown.into()
 }
 
-fn preset(lighting: Lighting) -> Result<style::LightingPreset, JsError> {
-    Ok(style::preset(match lighting {
-        Lighting::Showcase => style::Lighting::Showcase,
-        Lighting::Off => style::Lighting::Off,
-        Lighting::__Invalid => return Err(JsError::new("no such lighting")),
-    }))
+#[wasm_bindgen]
+impl StudioLighting {
+    /// Reads a lighting's JSON: what it leaves out takes its default, and a
+    /// newer version than this engine reads, or no lighting at all, throws a
+    /// `LusterError` of kind `invalidLighting`.
+    #[wasm_bindgen(constructor)]
+    pub fn new(json: &str) -> Result<StudioLighting, JsValue> {
+        studio::Studio::from_json(json).map(Self).map_err(invalid_lighting)
+    }
+
+    /// The studio the panorama is painted for.
+    pub fn showcase() -> StudioLighting {
+        Self(studio::Studio::showcase())
+    }
+
+    /// For looking at a badge's shape rather than at the badge: lamps alone,
+    /// no panorama, and every surface a rough dielectric.
+    pub fn off() -> StudioLighting {
+        Self(studio::Studio::off())
+    }
+
+    /// The same lighting `exposure` EV brighter and turned `rotation`
+    /// radians more.
+    pub fn adjusted(&self, exposure: f32, rotation: f32) -> StudioLighting {
+        let mut s = self.0.clone();
+        s.exposure += if exposure.is_finite() { exposure } else { 0.0 };
+        s.rotation += if rotation.is_finite() { rotation } else { 0.0 };
+        Self(s.sanitized())
+    }
+
+    /// Its JSON, every field written.
+    #[wasm_bindgen(js_name = toJson)]
+    pub fn to_json(&self) -> String {
+        self.0.to_json()
+    }
+
+    /// Names the panorama: lightings with the same key reflect the same
+    /// one, whatever their lamps, surfaces, exposure or rotation. Empty when
+    /// the panorama is black, and the lamps alone light the badge.
+    #[wasm_bindgen(getter, js_name = environmentKey)]
+    pub fn environment_key(&self) -> String {
+        if self.0.has_environment() { format!("{:016x}", self.0.environment_key()) } else { String::new() }
+    }
+
+    /// Radians the panorama and the lamps that do not follow the camera are
+    /// turned about the vertical.
+    #[wasm_bindgen(getter)]
+    pub fn rotation(&self) -> f32 {
+        self.0.sanitized().rotation
+    }
+
+    /// The panorama it reflects, and what a diffuse surface receives from
+    /// it. Painted once while it is among the last few asked for; slow
+    /// otherwise, tens of milliseconds.
+    pub fn environment(&self, irradiance_size: u32) -> Result<StudioEnvironment, JsError> {
+        let size = face(irradiance_size)?;
+        let painted = texture::environment(&self.0);
+        Ok(StudioEnvironment {
+            key: format!("{:016x}", self.0.environment_key()),
+            range: painted.range,
+            panorama: painted.texture.clone().into(),
+            irradiance: texture::environment_irradiance(&self.0, size).into(),
+        })
+    }
+
+    /// What a scene takes of it, for a panorama stored at `range`.
+    pub fn preset(&self, range: f32) -> LightingPreset {
+        let p = self.0.preset(range);
+        LightingPreset { environment: p.environment * p.scene_environment, scene_lux: p.scene_lux }
+    }
+
+    /// How one of the badge's materials is finished in it.
+    pub fn finish(&self, role: MaterialRole) -> Result<Finish, JsError> {
+        let role = role.core().ok_or_else(|| JsError::new("no such material role"))?;
+        let f = style::finish(role, &self.0.preset(texture::SHOWCASE_RANGE));
+        Ok(Finish { metallic: f.metallic, roughness: f.roughness, specular: f.specular, plated: f.plated })
+    }
+
+    /// Its lamps, placed for a badge `size` across its longer side.
+    pub fn lamps(&self, size: f32) -> Vec<StudioLamp> {
+        let s = self.0.sanitized();
+        s.lamps
+            .iter()
+            .map(|lamp| {
+                let mut out = StudioLamp {
+                    kind: LampKind::Directional,
+                    color: lamp.color.to_vec(),
+                    intensity: 0.0,
+                    position: vec![0.0; 3],
+                    direction: vec![0.0; 3],
+                    outer: 0.0,
+                    inner: 0.0,
+                    follows_camera: lamp.follows_camera,
+                };
+                match lamp.placement(s.rotation, size) {
+                    studio::Placement::Directional { direction, intensity } => {
+                        out.direction = direction.to_vec();
+                        out.intensity = intensity;
+                    }
+                    studio::Placement::Point { position, intensity } => {
+                        out.kind = LampKind::Point;
+                        out.position = position.to_vec();
+                        out.intensity = intensity;
+                    }
+                    studio::Placement::Spot { position, direction, intensity, outer, inner } => {
+                        out.kind = LampKind::Spot;
+                        out.position = position.to_vec();
+                        out.direction = direction.to_vec();
+                        out.intensity = intensity;
+                        out.outer = outer;
+                        out.inner = inner;
+                    }
+                }
+                out
+            })
+            .collect()
+    }
+}
+
+/// A lighting's panorama, `range` the radiance its brightest byte stands
+/// for, and its irradiance: six faces stacked, +X to -Z.
+#[wasm_bindgen(getter_with_clone)]
+pub struct StudioEnvironment {
+    #[wasm_bindgen(readonly)]
+    pub key: String,
+    #[wasm_bindgen(readonly)]
+    pub range: f32,
+    #[wasm_bindgen(readonly)]
+    pub panorama: Texture,
+    #[wasm_bindgen(readonly)]
+    pub irradiance: Texture,
+}
+
+#[wasm_bindgen]
+#[derive(Clone, Copy)]
+pub enum LampKind {
+    Directional = "directional",
+    Point = "point",
+    Spot = "spot",
+}
+
+/// A lamp as a renderer builds it, in the engine's space with the badge at
+/// the origin, or the camera's for one that follows it. Its intensity is in
+/// the studio's units: multiply by `sceneLux`; a point's and a spot's are
+/// what they give one unit away.
+#[wasm_bindgen(getter_with_clone)]
+pub struct StudioLamp {
+    #[wasm_bindgen(readonly)]
+    pub kind: LampKind,
+    /// Linear RGB.
+    #[wasm_bindgen(readonly)]
+    pub color: Vec<f32>,
+    #[wasm_bindgen(readonly)]
+    pub intensity: f32,
+    #[wasm_bindgen(readonly)]
+    pub position: Vec<f32>,
+    /// Which way it shines, a unit vector; none for a point.
+    #[wasm_bindgen(readonly)]
+    pub direction: Vec<f32>,
+    /// A spot's half-angles: full inside `inner`, gone at `outer`.
+    #[wasm_bindgen(readonly)]
+    pub outer: f32,
+    #[wasm_bindgen(readonly)]
+    pub inner: f32,
+    #[wasm_bindgen(readonly, js_name = followsCamera)]
+    pub follows_camera: bool,
 }
 
 /// What a scene takes of a lighting, in flutter_scene's calibration, which a
 /// renderer here is measured against: how much of the environment, and what
-/// the lamps are worth. What each lamp and material is given comes from
-/// `lamp` and `finish`.
+/// the lamps are worth.
 #[wasm_bindgen]
 pub struct LightingPreset {
     #[wasm_bindgen(readonly)]
     pub environment: f32,
     #[wasm_bindgen(readonly, js_name = sceneLux)]
     pub scene_lux: f32,
-}
-
-#[wasm_bindgen(js_name = lightingPreset)]
-pub fn lighting_preset(lighting: Lighting) -> Result<LightingPreset, JsError> {
-    let p = preset(lighting)?;
-    Ok(LightingPreset { environment: p.environment * p.scene_environment, scene_lux: p.scene_lux })
 }
 
 /// What flutter_scene's studio is worth whatever the lighting.
@@ -468,76 +610,6 @@ pub struct Finish {
     /// material's own colour.
     #[wasm_bindgen(readonly)]
     pub plated: bool,
-}
-
-#[wasm_bindgen]
-pub fn finish(role: MaterialRole, lighting: Lighting) -> Result<Finish, JsError> {
-    let role = role.core().ok_or_else(|| JsError::new("no such material role"))?;
-    let f = style::finish(role, &preset(lighting)?);
-    Ok(Finish {
-        metallic: f.metallic,
-        roughness: f.roughness,
-        specular: f.specular,
-        plated: f.plated,
-    })
-}
-
-#[wasm_bindgen]
-#[derive(Clone, Copy)]
-pub enum LightRole {
-    Key = "key",
-    Fill = "fill",
-    Back = "back",
-    /// Rides on the camera, pointing where it looks.
-    Headlight = "headlight",
-}
-
-impl From<style::LightRole> for LightRole {
-    fn from(r: style::LightRole) -> Self {
-        match r {
-            style::LightRole::Key => Self::Key,
-            style::LightRole::Fill => Self::Fill,
-            style::LightRole::Back => Self::Back,
-            style::LightRole::Headlight => Self::Headlight,
-        }
-    }
-}
-
-/// What a lamp is worth in the preset's units; multiply by `sceneLux`.
-#[wasm_bindgen]
-pub fn lamp(role: LightRole, lighting: Lighting) -> Result<f32, JsError> {
-    let role = match role {
-        LightRole::Key => style::LightRole::Key,
-        LightRole::Fill => style::LightRole::Fill,
-        LightRole::Back => style::LightRole::Back,
-        LightRole::Headlight => style::LightRole::Headlight,
-        LightRole::__Invalid => return Err(JsError::new("no such light role")),
-    };
-    Ok(style::lamp(role, &preset(lighting)?))
-}
-
-/// A lamp in the studio: which way it shines, and what colour it is.
-#[wasm_bindgen(getter_with_clone)]
-pub struct Light {
-    #[wasm_bindgen(readonly)]
-    pub role: LightRole,
-    #[wasm_bindgen(readonly)]
-    pub color: Rgba,
-    /// x, y and z, a unit vector.
-    #[wasm_bindgen(readonly)]
-    pub direction: Vec<f32>,
-}
-
-#[wasm_bindgen(js_name = studioLights)]
-pub fn studio_lights() -> Vec<Light> {
-    style::lights()
-        .into_iter()
-        .map(|l| Light {
-            role: l.role.into(),
-            color: l.color.into(),
-            direction: style::light_direction(l.pitch, l.yaw).to_vec(),
-        })
-        .collect()
 }
 
 /// Where the camera stands: its vertical field of view in degrees, and how
