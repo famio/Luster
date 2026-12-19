@@ -226,8 +226,8 @@ struct SidebarView: View {
                     }),
                 in: range
             ) { Text(title) }
-                .labelsHidden()
-                .accessibilityValue(Text(verbatim: describe(value.wrappedValue)))
+            .labelsHidden()
+            .accessibilityValue(Text(verbatim: describe(value.wrappedValue)))
         }
     }
 
