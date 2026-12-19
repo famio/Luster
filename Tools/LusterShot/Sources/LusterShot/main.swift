@@ -2,8 +2,8 @@ import AppKit
 import Foundation
 import Luster
 
-/// `LusterShot out.png art.svg [--metal-lines] [--off] [--background 0b0b0c]
-///            [--size 768] [--spin -20] [--tilt 7]`
+/// `LusterShot out.png art.svg [--metal-lines] [--off | --lighting showcase|off|studio.json]
+///            [--background 0b0b0c] [--size 768] [--spin -20] [--tilt 7]`
 ///
 /// Renders one badge with the Rust engine and writes a PNG, so that what it
 /// builds can be looked at, and compared, without opening a window. The
@@ -46,7 +46,17 @@ func run() async {
         string(flag).flatMap(Double.init) ?? fallback
     }
     let options = LusterOptions(metalLines: arguments.contains("--metal-lines"))
-    let lighting: LusterLighting = arguments.contains("--off") ? .off : .showcase
+    var lighting: LusterLighting = arguments.contains("--off") ? .off : .showcase
+    if let asked = string("--lighting") {
+        do {
+            lighting =
+                try LusterLighting(named: asked)
+                ?? LusterLighting(json: Data(contentsOf: URL(fileURLWithPath: asked)))
+        } catch {
+            FileHandle.standardError.write(Data("not a lighting: \(asked): \(error)\n".utf8))
+            exit(64)
+        }
+    }
     let appearance = LusterAppearance(lighting: lighting)
     let background: LusterColor?
     switch string("--background") ?? "0b0b0c" {

@@ -1828,6 +1828,341 @@ public func FfiConverterTypeRgba_lower(_ value: Rgba) -> RustBuffer {
 
 
 /**
+ * How a material of `role` is finished.
+ */
+public struct RoleFinish: Equatable, Hashable {
+    public var role: MaterialRole
+    public var finish: Finish
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(role: MaterialRole, finish: Finish) {
+        self.role = role
+        self.finish = finish
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension RoleFinish: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRoleFinish: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RoleFinish {
+        return
+            try RoleFinish(
+                role: FfiConverterTypeMaterialRole.read(from: &buf), 
+                finish: FfiConverterTypeFinish.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: RoleFinish, into buf: inout [UInt8]) {
+        FfiConverterTypeMaterialRole.write(value.role, into: &buf)
+        FfiConverterTypeFinish.write(value.finish, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRoleFinish_lift(_ buf: RustBuffer) throws -> RoleFinish {
+    return try FfiConverterTypeRoleFinish.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRoleFinish_lower(_ value: RoleFinish) -> RustBuffer {
+    return FfiConverterTypeRoleFinish.lower(value)
+}
+
+
+/**
+ * A lighting's panorama (equirectangular), and the radiance its brightest
+ * byte stands for. Painted once while it is among the last few asked for,
+ * the showcase's for good; tens of milliseconds otherwise. Call it off the
+ * main thread.
+ */
+public struct StudioEnvironment: Equatable, Hashable {
+    public var key: String
+    public var range: Float
+    public var panorama: Texture
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(key: String, range: Float, panorama: Texture) {
+        self.key = key
+        self.range = range
+        self.panorama = panorama
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension StudioEnvironment: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeStudioEnvironment: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> StudioEnvironment {
+        return
+            try StudioEnvironment(
+                key: FfiConverterString.read(from: &buf), 
+                range: FfiConverterFloat.read(from: &buf), 
+                panorama: FfiConverterTypeTexture.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: StudioEnvironment, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.key, into: &buf)
+        FfiConverterFloat.write(value.range, into: &buf)
+        FfiConverterTypeTexture.write(value.panorama, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStudioEnvironment_lift(_ buf: RustBuffer) throws -> StudioEnvironment {
+    return try FfiConverterTypeStudioEnvironment.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStudioEnvironment_lower(_ value: StudioEnvironment) -> RustBuffer {
+    return FfiConverterTypeStudioEnvironment.lower(value)
+}
+
+
+/**
+ * A lamp as a renderer builds it, right-handed and y up, placed for a badge
+ * one unit across its longer side: positions scale with the badge, and a
+ * point's or a spot's intensity, what it gives one unit away, with its
+ * square. Multiply the intensity by the preset's lux.
+ */
+public struct StudioLamp: Equatable, Hashable {
+    public var kind: LampKind
+    /**
+     * Linear RGB.
+     */
+    public var color: Rgba
+    public var intensity: Float
+    /**
+     * Where a point or a spot stands, about the badge's centre; for a lamp
+     * that follows the camera, as the camera sees it unturned.
+     */
+    public var position: Direction
+    /**
+     * Which way a directional light or a spot shines: down -z, turned as
+     * `Light` says, orientation = Rx(pitch) · Ry(yaw).
+     */
+    public var pitch: Float
+    public var yaw: Float
+    /**
+     * A spot's half-angles: full inside `inner`, gone at `outer`.
+     */
+    public var outer: Float
+    public var inner: Float
+    /**
+     * Rides on the camera, and is not turned by the lighting's rotation.
+     */
+    public var followsCamera: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(kind: LampKind, 
+        /**
+         * Linear RGB.
+         */color: Rgba, intensity: Float, 
+        /**
+         * Where a point or a spot stands, about the badge's centre; for a lamp
+         * that follows the camera, as the camera sees it unturned.
+         */position: Direction, 
+        /**
+         * Which way a directional light or a spot shines: down -z, turned as
+         * `Light` says, orientation = Rx(pitch) · Ry(yaw).
+         */pitch: Float, yaw: Float, 
+        /**
+         * A spot's half-angles: full inside `inner`, gone at `outer`.
+         */outer: Float, inner: Float, 
+        /**
+         * Rides on the camera, and is not turned by the lighting's rotation.
+         */followsCamera: Bool) {
+        self.kind = kind
+        self.color = color
+        self.intensity = intensity
+        self.position = position
+        self.pitch = pitch
+        self.yaw = yaw
+        self.outer = outer
+        self.inner = inner
+        self.followsCamera = followsCamera
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension StudioLamp: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeStudioLamp: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> StudioLamp {
+        return
+            try StudioLamp(
+                kind: FfiConverterTypeLampKind.read(from: &buf), 
+                color: FfiConverterTypeRgba.read(from: &buf), 
+                intensity: FfiConverterFloat.read(from: &buf), 
+                position: FfiConverterTypeDirection.read(from: &buf), 
+                pitch: FfiConverterFloat.read(from: &buf), 
+                yaw: FfiConverterFloat.read(from: &buf), 
+                outer: FfiConverterFloat.read(from: &buf), 
+                inner: FfiConverterFloat.read(from: &buf), 
+                followsCamera: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: StudioLamp, into buf: inout [UInt8]) {
+        FfiConverterTypeLampKind.write(value.kind, into: &buf)
+        FfiConverterTypeRgba.write(value.color, into: &buf)
+        FfiConverterFloat.write(value.intensity, into: &buf)
+        FfiConverterTypeDirection.write(value.position, into: &buf)
+        FfiConverterFloat.write(value.pitch, into: &buf)
+        FfiConverterFloat.write(value.yaw, into: &buf)
+        FfiConverterFloat.write(value.outer, into: &buf)
+        FfiConverterFloat.write(value.inner, into: &buf)
+        FfiConverterBool.write(value.followsCamera, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStudioLamp_lift(_ buf: RustBuffer) throws -> StudioLamp {
+    return try FfiConverterTypeStudioLamp.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStudioLamp_lower(_ value: StudioLamp) -> RustBuffer {
+    return FfiConverterTypeStudioLamp.lower(value)
+}
+
+
+/**
+ * What a view builds of a lighting, but for how much of its panorama it
+ * takes, which waits on the panorama (`studio_preset`).
+ */
+public struct StudioLighting: Equatable, Hashable {
+    /**
+     * Its JSON, every field written: what the other calls take.
+     */
+    public var json: String
+    /**
+     * Names its panorama; empty when the panorama is black and the lamps
+     * alone light the badge.
+     */
+    public var environmentKey: String
+    /**
+     * Radians its panorama is turned about the vertical, counterclockwise
+     * seen from above.
+     */
+    public var rotation: Float
+    public var finishes: [RoleFinish]
+    public var lamps: [StudioLamp]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Its JSON, every field written: what the other calls take.
+         */json: String, 
+        /**
+         * Names its panorama; empty when the panorama is black and the lamps
+         * alone light the badge.
+         */environmentKey: String, 
+        /**
+         * Radians its panorama is turned about the vertical, counterclockwise
+         * seen from above.
+         */rotation: Float, finishes: [RoleFinish], lamps: [StudioLamp]) {
+        self.json = json
+        self.environmentKey = environmentKey
+        self.rotation = rotation
+        self.finishes = finishes
+        self.lamps = lamps
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension StudioLighting: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeStudioLighting: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> StudioLighting {
+        return
+            try StudioLighting(
+                json: FfiConverterString.read(from: &buf), 
+                environmentKey: FfiConverterString.read(from: &buf), 
+                rotation: FfiConverterFloat.read(from: &buf), 
+                finishes: FfiConverterSequenceTypeRoleFinish.read(from: &buf), 
+                lamps: FfiConverterSequenceTypeStudioLamp.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: StudioLighting, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.json, into: &buf)
+        FfiConverterString.write(value.environmentKey, into: &buf)
+        FfiConverterFloat.write(value.rotation, into: &buf)
+        FfiConverterSequenceTypeRoleFinish.write(value.finishes, into: &buf)
+        FfiConverterSequenceTypeStudioLamp.write(value.lamps, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStudioLighting_lift(_ buf: RustBuffer) throws -> StudioLighting {
+    return try FfiConverterTypeStudioLighting.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStudioLighting_lower(_ value: StudioLighting) -> RustBuffer {
+    return FfiConverterTypeStudioLighting.lower(value)
+}
+
+
+/**
  * Vertices are laid out as `vertex_layout()` says: position f32×3, normal
  * f32×3, uv f32×2, tangent f32×4, little-endian. Indices are u32, three per
  * triangle.
@@ -2181,6 +2516,79 @@ public func FfiConverterTypeEntrance_lower(_ value: Entrance) -> RustBuffer {
 
 
 
+public enum LampKind: Equatable, Hashable {
+    
+    case directional
+    case point
+    case spot
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension LampKind: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLampKind: FfiConverterRustBuffer {
+    typealias SwiftType = LampKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> LampKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .directional
+        
+        case 2: return .point
+        
+        case 3: return .spot
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: LampKind, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .directional:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .point:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .spot:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLampKind_lift(_ buf: RustBuffer) throws -> LampKind {
+    return try FfiConverterTypeLampKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLampKind_lower(_ value: LampKind) -> RustBuffer {
+    return FfiConverterTypeLampKind.lower(value)
+}
+
+
+
+
 public enum LightRole: Equatable, Hashable {
     
     case key
@@ -2346,6 +2754,12 @@ enum LusterError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
     case Cancelled
     case Internal(reason: String
     )
+    /**
+     * A lighting that is no lighting, or of a newer version than this
+     * engine reads.
+     */
+    case InvalidLighting(reason: String
+    )
 
     
 
@@ -2386,6 +2800,9 @@ public struct FfiConverterTypeLusterError: FfiConverterRustBuffer {
         case 5: return .Internal(
             reason: try FfiConverterString.read(from: &buf)
             )
+        case 6: return .InvalidLighting(
+            reason: try FfiConverterString.read(from: &buf)
+            )
 
          default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -2418,6 +2835,11 @@ public struct FfiConverterTypeLusterError: FfiConverterRustBuffer {
         
         case let .Internal(reason):
             writeInt(&buf, Int32(5))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .InvalidLighting(reason):
+            writeInt(&buf, Int32(6))
             FfiConverterString.write(reason, into: &buf)
             
         }
@@ -2599,6 +3021,56 @@ fileprivate struct FfiConverterSequenceTypeMaterial: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeMaterial.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeRoleFinish: FfiConverterRustBuffer {
+    typealias SwiftType = [RoleFinish]
+
+    public static func write(_ value: [RoleFinish], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeRoleFinish.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [RoleFinish] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [RoleFinish]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeRoleFinish.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeStudioLamp: FfiConverterRustBuffer {
+    typealias SwiftType = [StudioLamp]
+
+    public static func write(_ value: [StudioLamp], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeStudioLamp.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [StudioLamp] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [StudioLamp]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeStudioLamp.read(from: &buf))
         }
         return seq
     }
@@ -2818,6 +3290,17 @@ public func lightDirection(pitch: Float, yaw: Float) -> Direction  {
     )
 })
 }
+/**
+ * A lighting's JSON with every field written, read from a name or JSON.
+ */
+public func lightingJson(lighting: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeLusterError_lift) {
+        uniffiCallStatus in
+    uniffi_luster_ffi_fn_func_lighting_json(
+        FfiConverterString.lower(lighting),uniffiCallStatus
+    )
+})
+}
 public func lightingPreset(lighting: Lighting) -> LightingPreset  {
     return try!  FfiConverterTypeLightingPreset_lift(try! rustCall() {
         uniffiCallStatus in
@@ -2903,10 +3386,45 @@ public func studioCamera() -> Camera  {
     )
 })
 }
+public func studioEnvironment(lighting: String)throws  -> StudioEnvironment  {
+    return try  FfiConverterTypeStudioEnvironment_lift(try rustCallWithError(FfiConverterTypeLusterError_lift) {
+        uniffiCallStatus in
+    uniffi_luster_ffi_fn_func_studio_environment(
+        FfiConverterString.lower(lighting),uniffiCallStatus
+    )
+})
+}
+/**
+ * Reads a lighting, `exposure` EV brighter and turned `rotation` radians
+ * more than it says.
+ */
+public func studioLighting(lighting: String, exposure: Float, rotation: Float)throws  -> StudioLighting  {
+    return try  FfiConverterTypeStudioLighting_lift(try rustCallWithError(FfiConverterTypeLusterError_lift) {
+        uniffiCallStatus in
+    uniffi_luster_ffi_fn_func_studio_lighting(
+        FfiConverterString.lower(lighting),
+        FfiConverterFloat.lower(exposure),
+        FfiConverterFloat.lower(rotation),uniffiCallStatus
+    )
+})
+}
 public func studioLights() -> [Light]  {
     return try!  FfiConverterSequenceTypeLight.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_luster_ffi_fn_func_studio_lights(uniffiCallStatus
+    )
+})
+}
+/**
+ * What a lighting (its JSON) is worth to a renderer, its panorama stored at
+ * `range` (`StudioEnvironment::range`).
+ */
+public func studioPreset(lighting: String, range: Float)throws  -> LightingPreset  {
+    return try  FfiConverterTypeLightingPreset_lift(try rustCallWithError(FfiConverterTypeLusterError_lift) {
+        uniffiCallStatus in
+    uniffi_luster_ffi_fn_func_studio_preset(
+        FfiConverterString.lower(lighting),
+        FfiConverterFloat.lower(range),uniffiCallStatus
     )
 })
 }
@@ -2976,6 +3494,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_luster_ffi_checksum_func_light_direction() != 30171) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_luster_ffi_checksum_func_lighting_json() != 60112) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_luster_ffi_checksum_func_lighting_preset() != 41119) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3000,7 +3521,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_luster_ffi_checksum_func_studio_camera() != 55354) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_luster_ffi_checksum_func_studio_environment() != 15876) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_luster_ffi_checksum_func_studio_lighting() != 49015) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_luster_ffi_checksum_func_studio_lights() != 29445) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_luster_ffi_checksum_func_studio_preset() != 18844) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_luster_ffi_checksum_func_version() != 10961) {

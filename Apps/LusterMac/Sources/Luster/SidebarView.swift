@@ -28,11 +28,12 @@ struct SidebarView: View {
                     section {
                         label("Lighting")
                         // Off is for checking a badge's shape: lamps alone, no
-                        // reflections.
+                        // reflections. A studio opened from a file shines unless
+                        // it is finished matte.
                         switchRow(
                             "Shine and reflections",
                             isOn: Binding(
-                                get: { model.lighting == .showcase },
+                                get: { model.lighting.surfaces == .polished },
                                 set: { model.lighting = $0 ? .showcase : .off }))
                     }
 
