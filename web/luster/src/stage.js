@@ -536,7 +536,8 @@ class Studio {
             normalMap,
           })
         : null;
-    if (!entry) return { panorama: lamps, lamps: null };
+    // Neither panorama nor lamp: a dark room, and a badge in it unlit.
+    if (!entry) return { panorama: lamps ?? new THREE.MeshBasicMaterial({ color: 0x000000 }), lamps: null };
     if (lamps) {
       // Added to the panorama's light, before the frame is exposed.
       lamps.blending = THREE.CustomBlending;
@@ -829,8 +830,14 @@ export class Stage {
         try {
           entry = await this.studio.environment(lighting);
         } catch (e) {
-          if (wanted === this.wanted) throw engineError(e);
-          continue;
+          if (wanted !== this.wanted) continue;
+          // A badge put on stage since the last lighting is not left
+          // unseen: it is lit by the showcase, which is always kept.
+          if (!this.appearance) {
+            const showcase = this.studio.lighting('showcase');
+            this.apply({ ...wanted, lighting: showcase }, this.studio.claim(showcase));
+          }
+          throw engineError(e);
         }
         if (this.disposed || wanted !== this.wanted) {
           this.studio.leave(entry, 0);
