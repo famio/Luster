@@ -217,8 +217,6 @@ struct SidebarView: View {
             }
             Slider(value: value, in: range, step: step) { Text(title) }
                 .labelsHidden()
-                .tint(Palette.accent)
-                .controlSize(.small)
                 .accessibilityValue(Text(verbatim: describe(value.wrappedValue)))
         }
     }
