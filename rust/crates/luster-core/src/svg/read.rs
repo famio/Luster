@@ -89,7 +89,7 @@ pub fn read(data: &[u8], cancel: &CancelToken) -> Result<Document, Error> {
         ..Default::default()
     };
     let xml = usvg::roxmltree::Document::parse_with_options(text, xml_options).map_err(|e| match e {
-        usvg::roxmltree::Error::NodesLimitReached => Error::InputTooComplex(format!("over {MAX_NODES} elements")),
+        usvg::roxmltree::Error::NodesLimitReached => Error::InputTooComplex(format!("over {MAX_NODES} XML nodes")),
         e => Error::InvalidSvg(e.to_string()),
     })?;
     structure::check(&xml)?;

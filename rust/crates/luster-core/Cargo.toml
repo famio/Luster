@@ -7,6 +7,8 @@ license.workspace = true
 
 [dependencies]
 usvg = { version = "0.48.1", default-features = false }
+# The CSS parser usvg reads <style> with, to see the references it adds.
+simplecss = "0.2.2"
 lyon_tessellation = "1.0.22"
 thiserror = "2"
 libm = "0.2.16"
