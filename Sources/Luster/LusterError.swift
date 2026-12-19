@@ -14,6 +14,9 @@ public enum LusterError: Error, Sendable, Hashable {
     case unreadableSource(String)
     /// The engine itself went wrong: a bug, not the document's doing.
     case engineFailure(String)
+    /// A lighting's JSON is no lighting, or one of a newer version than this
+    /// engine reads.
+    case invalidLighting(String)
 
     init(_ error: LusterCore.LusterError) {
         switch error {
@@ -21,6 +24,7 @@ public enum LusterError: Error, Sendable, Hashable {
         case .InputTooComplex(let reason): self = .inputTooComplex(reason)
         case .NothingToMint: self = .nothingToMint
         case .Internal(let reason): self = .engineFailure(reason)
+        case .InvalidLighting(let reason): self = .invalidLighting(reason)
         case .Cancelled: preconditionFailure("cancellation is a CancellationError")
         }
     }

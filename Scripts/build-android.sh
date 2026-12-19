@@ -42,9 +42,11 @@ esac
 # internal import. (Kotlin's internal is public to the JVM, so JNA's
 # reflection still reaches the structures and the library interface.)
 # Unformatted, a top-level function starts its line with a space or follows
-# the end of its doc comment; a member's is an override.
+# the end of its doc comment, after the exception it throws if it throws one;
+# a member's is an override.
 perl -pi -e 's/^(?:public )?((?:open |data |sealed |enum |abstract |inline |value |annotation |const |suspend )*)(class|interface|object|fun|val|var|typealias)\b/internal $1$2/;
-             s/^((?:\s*\*\/)? )((?:suspend )?fun )/$1internal $2/' \
+             s/^((?:\s*\*\/)? )((?:suspend )?fun )/$1internal $2/;
+             s/^((?:\s*\*\/)?\s*\@Throws\(\w+::class\) )((?:suspend )?fun )/$1internal $2/' \
     "$MODULE/kotlin/dev/famio/luster/core/luster_ffi.kt"
 
 echo "built $MODULE/jniLibs and the Kotlin bindings"

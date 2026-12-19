@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use luster_core::{badge, style, texture};
+use luster_core::{badge, studio, style, texture};
 
 uniffi::setup_scaffolding!();
 
@@ -37,6 +37,10 @@ pub enum LusterError {
     Cancelled,
     #[error("the engine failed: {reason}")]
     Internal { reason: String },
+    /// A lighting that is no lighting, or of a newer version than this
+    /// engine reads.
+    #[error("{reason}")]
+    InvalidLighting { reason: String },
 }
 
 impl From<luster_core::Error> for LusterError {
@@ -319,6 +323,164 @@ pub fn lighting_preset(lighting: Lighting) -> LightingPreset {
     }
 }
 
+/// A lighting by name, `showcase` or `off`, or its JSON, kept to what it
+/// can hold.
+fn studio_of(lighting: &str) -> Result<studio::Studio, LusterError> {
+    match lighting {
+        "showcase" => Ok(studio::Studio::showcase()),
+        "off" => Ok(studio::Studio::off()),
+        json => studio::Studio::from_json(json).map_err(|e| LusterError::InvalidLighting { reason: e.to_string() }),
+    }
+}
+
+/// A lighting's JSON with every field written, read from a name or JSON.
+#[uniffi::export]
+pub fn lighting_json(lighting: String) -> Result<String, LusterError> {
+    Ok(studio_of(&lighting)?.to_json())
+}
+
+#[derive(uniffi::Enum, Clone, Copy)]
+pub enum LampKind {
+    Directional,
+    Point,
+    Spot,
+}
+
+/// A lamp as a renderer builds it, right-handed and y up, placed for a badge
+/// one unit across its longer side: positions scale with the badge, and a
+/// point's or a spot's intensity, what it gives one unit away, with its
+/// square. Multiply the intensity by the preset's lux.
+#[derive(uniffi::Record)]
+pub struct StudioLamp {
+    pub kind: LampKind,
+    /// Linear RGB.
+    pub color: Rgba,
+    pub intensity: f32,
+    /// Where a point or a spot stands, about the badge's centre; for a lamp
+    /// that follows the camera, as the camera sees it unturned.
+    pub position: Direction,
+    /// Which way a directional light or a spot shines: down -z, turned as
+    /// `Light` says, orientation = Rx(pitch) · Ry(yaw).
+    pub pitch: f32,
+    pub yaw: f32,
+    /// A spot's half-angles: full inside `inner`, gone at `outer`.
+    pub outer: f32,
+    pub inner: f32,
+    /// Rides on the camera, and is not turned by the lighting's rotation.
+    pub follows_camera: bool,
+}
+
+/// How a material of `role` is finished.
+#[derive(uniffi::Record)]
+pub struct RoleFinish {
+    pub role: MaterialRole,
+    pub finish: Finish,
+}
+
+/// What a view builds of a lighting, but for how much of its panorama it
+/// takes, which waits on the panorama (`studio_preset`).
+#[derive(uniffi::Record)]
+pub struct StudioLighting {
+    /// Its JSON, every field written: what the other calls take.
+    pub json: String,
+    /// Names its panorama; empty when the panorama is black and the lamps
+    /// alone light the badge.
+    pub environment_key: String,
+    /// Radians its panorama is turned about the vertical, counterclockwise
+    /// seen from above.
+    pub rotation: f32,
+    pub finishes: Vec<RoleFinish>,
+    pub lamps: Vec<StudioLamp>,
+}
+
+/// Reads a lighting, `exposure` EV brighter and turned `rotation` radians
+/// more than it says.
+#[uniffi::export]
+pub fn studio_lighting(lighting: String, exposure: f32, rotation: f32) -> Result<StudioLighting, LusterError> {
+    let mut s = studio_of(&lighting)?;
+    s.exposure += if exposure.is_finite() { exposure } else { 0.0 };
+    s.rotation += if rotation.is_finite() { rotation } else { 0.0 };
+    let s = s.sanitized();
+    let preset = s.preset(texture::SHOWCASE_RANGE);
+    use badge::MaterialRole as R;
+    let finishes = [R::Plated, R::GoldBack, R::Field, R::Art, R::Glaze]
+        .into_iter()
+        .map(|role| RoleFinish { role: role.into(), finish: style::finish(role, &preset).into() })
+        .collect();
+    let lamps = s
+        .lamps
+        .iter()
+        .map(|lamp| {
+            let [r, g, b] = lamp.color;
+            // The way `Lamp::toward` turns it, as `Light` writes a turn.
+            let pitch = -lamp.elevation;
+            let yaw = if lamp.follows_camera { lamp.azimuth } else { lamp.azimuth + s.rotation };
+            let (kind, intensity, [x, y, z], outer, inner) = match lamp.placement(s.rotation, 1.0) {
+                studio::Placement::Directional { intensity, .. } => (LampKind::Directional, intensity, [0.0; 3], 0.0, 0.0),
+                studio::Placement::Point { position, intensity } => (LampKind::Point, intensity, position, 0.0, 0.0),
+                studio::Placement::Spot { position, intensity, outer, inner, .. } => {
+                    (LampKind::Spot, intensity, position, outer, inner)
+                }
+            };
+            StudioLamp {
+                kind,
+                color: Rgba { r, g, b, a: 1.0 },
+                intensity,
+                position: Direction { x, y, z },
+                pitch,
+                yaw,
+                outer,
+                inner,
+                follows_camera: lamp.follows_camera,
+            }
+        })
+        .collect();
+    Ok(StudioLighting {
+        json: s.to_json(),
+        environment_key: if s.has_environment() { format!("{:016x}", s.environment_key()) } else { String::new() },
+        rotation: s.rotation,
+        finishes,
+        lamps,
+    })
+}
+
+/// What a lighting (its JSON) is worth to a renderer, its panorama stored at
+/// `range` (`StudioEnvironment::range`).
+#[uniffi::export]
+pub fn studio_preset(lighting: String, range: f32) -> Result<LightingPreset, LusterError> {
+    let p = studio_of(&lighting)?.preset(range);
+    Ok(LightingPreset {
+        environment: p.environment,
+        lux: p.lux,
+        ibl_exponent: p.ibl_exponent,
+        filament_lux: p.filament_lux,
+        filament_environment_lux: p.filament_environment_lux,
+    })
+}
+
+/// A lighting's panorama (equirectangular), and the radiance its brightest
+/// byte stands for. Painted once while it is among the last few asked for,
+/// the showcase's for good; tens of milliseconds otherwise. Call it off the
+/// main thread.
+#[derive(uniffi::Record)]
+pub struct StudioEnvironment {
+    pub key: String,
+    pub range: f32,
+    pub panorama: Texture,
+}
+
+#[uniffi::export]
+pub fn studio_environment(lighting: String) -> Result<StudioEnvironment, LusterError> {
+    let s = studio_of(&lighting)?;
+    let painted = texture::environment(&s);
+    let t = &painted.texture;
+    Ok(StudioEnvironment {
+        key: format!("{:016x}", painted.key),
+        range: painted.range,
+        panorama: Texture { width: t.width, height: t.height, rgba: t.rgba.clone() },
+    })
+}
+
 /// The camera Filament exposes the studio with, whatever the lighting.
 #[derive(uniffi::Record)]
 pub struct FilamentCalibration {
@@ -427,17 +589,21 @@ pub struct Finish {
     pub filament_roughness: f32,
 }
 
+impl From<style::Finish> for Finish {
+    fn from(f: style::Finish) -> Self {
+        Self {
+            metallic: f.metallic,
+            roughness: f.roughness,
+            specular: f.specular,
+            plated: f.plated,
+            filament_roughness: f.filament_roughness,
+        }
+    }
+}
+
 #[uniffi::export]
 pub fn finish(role: MaterialRole, lighting: Lighting) -> Finish {
-    let preset = style::preset(core_lighting(lighting));
-    let f = style::finish(role.into(), &preset);
-    Finish {
-        metallic: f.metallic,
-        roughness: f.roughness,
-        specular: f.specular,
-        plated: f.plated,
-        filament_roughness: f.filament_roughness,
-    }
+    style::finish(role.into(), &style::preset(core_lighting(lighting))).into()
 }
 
 /// The roughness Filament gives the reverse in place of `Finish`'s, by how
@@ -605,4 +771,51 @@ pub fn showcase_irradiance(size: u32) -> Texture {
 pub fn sandblast() -> Texture {
     let t = texture::sandblast();
     Texture { width: t.width, height: t.height, rgba: t.rgba }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_lamps_lighting_turns_its_lamps_as_it_always_has() {
+        let off = studio_lighting("off".into(), 0.0, 0.0).unwrap();
+        assert_eq!(off.environment_key, "");
+        let preset = style::preset(style::Lighting::Off);
+        for (lamp, light) in off.lamps.iter().zip(style::lights()) {
+            assert!(matches!(lamp.kind, LampKind::Directional));
+            assert_eq!((lamp.pitch, lamp.yaw), (light.pitch, light.yaw));
+            assert_eq!((lamp.color.r, lamp.color.g, lamp.color.b), (light.color.r, light.color.g, light.color.b));
+            assert_eq!(lamp.intensity, style::lamp(light.role, &preset));
+            assert_eq!(lamp.follows_camera, light.role == style::LightRole::Headlight);
+        }
+    }
+
+    #[test]
+    fn the_two_lightings_give_what_their_presets_always_have() {
+        for (name, lighting) in [("showcase", Lighting::Showcase), ("off", Lighting::Off)] {
+            let studio = studio_lighting(name.into(), 0.0, 0.0).unwrap();
+            let range = if studio.environment_key.is_empty() {
+                texture::SHOWCASE_RANGE
+            } else {
+                studio_environment(studio.json.clone()).unwrap().range
+            };
+            let (a, b) = (studio_preset(studio.json.clone(), range).unwrap(), lighting_preset(lighting));
+            assert_eq!((a.lux, a.ibl_exponent, a.environment), (b.lux, b.ibl_exponent, b.environment));
+            for f in &studio.finishes {
+                let old = finish(f.role, lighting);
+                assert_eq!((f.finish.metallic, f.finish.roughness, f.finish.specular), (old.metallic, old.roughness, old.specular));
+            }
+        }
+        assert_eq!(
+            studio_lighting("showcase".into(), 0.0, 0.0).unwrap().json,
+            studio_lighting(lighting_json("showcase".into()).unwrap(), 0.0, 0.0).unwrap().json
+        );
+    }
+
+    #[test]
+    fn what_is_no_lighting_is_refused() {
+        assert!(matches!(lighting_json("{".into()), Err(LusterError::InvalidLighting { .. })));
+        assert!(matches!(studio_lighting(r#"{"version":9}"#.into(), 0.0, 0.0), Err(LusterError::InvalidLighting { .. })));
+    }
 }

@@ -704,6 +704,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_luster_ffi_checksum_func_light_direction(
     ): Int
+    external fun uniffi_luster_ffi_checksum_func_lighting_json(
+    ): Int
     external fun uniffi_luster_ffi_checksum_func_lighting_preset(
     ): Int
     external fun uniffi_luster_ffi_checksum_func_look(
@@ -720,7 +722,13 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_luster_ffi_checksum_func_studio_camera(
     ): Int
+    external fun uniffi_luster_ffi_checksum_func_studio_environment(
+    ): Int
+    external fun uniffi_luster_ffi_checksum_func_studio_lighting(
+    ): Int
     external fun uniffi_luster_ffi_checksum_func_studio_lights(
+    ): Int
+    external fun uniffi_luster_ffi_checksum_func_studio_preset(
     ): Int
     external fun uniffi_luster_ffi_checksum_func_version(
     ): Int
@@ -806,6 +814,8 @@ internal object UniffiLib {
     ): Float
     external fun uniffi_luster_ffi_fn_func_light_direction(`pitch`: Float,`yaw`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_luster_ffi_fn_func_lighting_json(`lighting`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_luster_ffi_fn_func_lighting_preset(`lighting`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_luster_ffi_fn_func_look(`zoom`: Float,`pointX`: Float,`pointY`: Float,`atX`: Float,`atY`: Float,uniffi_out_err: UniffiRustCallStatus, 
@@ -822,7 +832,13 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_luster_ffi_fn_func_studio_camera(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_luster_ffi_fn_func_studio_environment(`lighting`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_luster_ffi_fn_func_studio_lighting(`lighting`: RustBuffer.ByValue,`exposure`: Float,`rotation`: Float,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_luster_ffi_fn_func_studio_lights(uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_luster_ffi_fn_func_studio_preset(`lighting`: RustBuffer.ByValue,`range`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_luster_ffi_fn_func_version(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -980,6 +996,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_luster_ffi_checksum_func_light_direction() and 0xFFFF) != 30171) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_luster_ffi_checksum_func_lighting_json() and 0xFFFF) != 60112) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_luster_ffi_checksum_func_lighting_preset() and 0xFFFF) != 41119) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1004,7 +1023,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_luster_ffi_checksum_func_studio_camera() and 0xFFFF) != 55354) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_luster_ffi_checksum_func_studio_environment() and 0xFFFF) != 15876) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_luster_ffi_checksum_func_studio_lighting() and 0xFFFF) != 49015) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_luster_ffi_checksum_func_studio_lights() and 0xFFFF) != 29445) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_luster_ffi_checksum_func_studio_preset() and 0xFFFF) != 18844) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_luster_ffi_checksum_func_version() and 0xFFFF) != 10961) {
@@ -2693,6 +2721,260 @@ internal object FfiConverterTypeRgba: FfiConverterRustBuffer<Rgba> {
 
 
 /**
+ * How a material of `role` is finished.
+ */
+internal data class RoleFinish (
+    var `role`: MaterialRole
+    , 
+    var `finish`: Finish
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+internal object FfiConverterTypeRoleFinish: FfiConverterRustBuffer<RoleFinish> {
+    override fun read(buf: ByteBuffer): RoleFinish {
+        return RoleFinish(
+            FfiConverterTypeMaterialRole.read(buf),
+            FfiConverterTypeFinish.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RoleFinish) = (
+            FfiConverterTypeMaterialRole.allocationSize(value.`role`) +
+            FfiConverterTypeFinish.allocationSize(value.`finish`)
+    )
+
+    override fun write(value: RoleFinish, buf: ByteBuffer) {
+            FfiConverterTypeMaterialRole.write(value.`role`, buf)
+            FfiConverterTypeFinish.write(value.`finish`, buf)
+    }
+}
+
+
+
+/**
+ * A lighting's panorama (equirectangular), and the radiance its brightest
+ * byte stands for. Painted once while it is among the last few asked for,
+ * the showcase's for good; tens of milliseconds otherwise. Call it off the
+ * main thread.
+ */
+internal data class StudioEnvironment (
+    var `key`: kotlin.String
+    , 
+    var `range`: kotlin.Float
+    , 
+    var `panorama`: Texture
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+internal object FfiConverterTypeStudioEnvironment: FfiConverterRustBuffer<StudioEnvironment> {
+    override fun read(buf: ByteBuffer): StudioEnvironment {
+        return StudioEnvironment(
+            FfiConverterString.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterTypeTexture.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: StudioEnvironment) = (
+            FfiConverterString.allocationSize(value.`key`) +
+            FfiConverterFloat.allocationSize(value.`range`) +
+            FfiConverterTypeTexture.allocationSize(value.`panorama`)
+    )
+
+    override fun write(value: StudioEnvironment, buf: ByteBuffer) {
+            FfiConverterString.write(value.`key`, buf)
+            FfiConverterFloat.write(value.`range`, buf)
+            FfiConverterTypeTexture.write(value.`panorama`, buf)
+    }
+}
+
+
+
+/**
+ * A lamp as a renderer builds it, right-handed and y up, placed for a badge
+ * one unit across its longer side: positions scale with the badge, and a
+ * point's or a spot's intensity, what it gives one unit away, with its
+ * square. Multiply the intensity by the preset's lux.
+ */
+internal data class StudioLamp (
+    var `kind`: LampKind
+    , 
+    /**
+     * Linear RGB.
+     */
+    var `color`: Rgba
+    , 
+    var `intensity`: kotlin.Float
+    , 
+    /**
+     * Where a point or a spot stands, about the badge's centre; for a lamp
+     * that follows the camera, as the camera sees it unturned.
+     */
+    var `position`: Direction
+    , 
+    /**
+     * Which way a directional light or a spot shines: down -z, turned as
+     * `Light` says, orientation = Rx(pitch) · Ry(yaw).
+     */
+    var `pitch`: kotlin.Float
+    , 
+    var `yaw`: kotlin.Float
+    , 
+    /**
+     * A spot's half-angles: full inside `inner`, gone at `outer`.
+     */
+    var `outer`: kotlin.Float
+    , 
+    var `inner`: kotlin.Float
+    , 
+    /**
+     * Rides on the camera, and is not turned by the lighting's rotation.
+     */
+    var `followsCamera`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+internal object FfiConverterTypeStudioLamp: FfiConverterRustBuffer<StudioLamp> {
+    override fun read(buf: ByteBuffer): StudioLamp {
+        return StudioLamp(
+            FfiConverterTypeLampKind.read(buf),
+            FfiConverterTypeRgba.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterTypeDirection.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: StudioLamp) = (
+            FfiConverterTypeLampKind.allocationSize(value.`kind`) +
+            FfiConverterTypeRgba.allocationSize(value.`color`) +
+            FfiConverterFloat.allocationSize(value.`intensity`) +
+            FfiConverterTypeDirection.allocationSize(value.`position`) +
+            FfiConverterFloat.allocationSize(value.`pitch`) +
+            FfiConverterFloat.allocationSize(value.`yaw`) +
+            FfiConverterFloat.allocationSize(value.`outer`) +
+            FfiConverterFloat.allocationSize(value.`inner`) +
+            FfiConverterBoolean.allocationSize(value.`followsCamera`)
+    )
+
+    override fun write(value: StudioLamp, buf: ByteBuffer) {
+            FfiConverterTypeLampKind.write(value.`kind`, buf)
+            FfiConverterTypeRgba.write(value.`color`, buf)
+            FfiConverterFloat.write(value.`intensity`, buf)
+            FfiConverterTypeDirection.write(value.`position`, buf)
+            FfiConverterFloat.write(value.`pitch`, buf)
+            FfiConverterFloat.write(value.`yaw`, buf)
+            FfiConverterFloat.write(value.`outer`, buf)
+            FfiConverterFloat.write(value.`inner`, buf)
+            FfiConverterBoolean.write(value.`followsCamera`, buf)
+    }
+}
+
+
+
+/**
+ * What a view builds of a lighting, but for how much of its panorama it
+ * takes, which waits on the panorama (`studio_preset`).
+ */
+internal data class StudioLighting (
+    /**
+     * Its JSON, every field written: what the other calls take.
+     */
+    var `json`: kotlin.String
+    , 
+    /**
+     * Names its panorama; empty when the panorama is black and the lamps
+     * alone light the badge.
+     */
+    var `environmentKey`: kotlin.String
+    , 
+    /**
+     * Radians its panorama is turned about the vertical, counterclockwise
+     * seen from above.
+     */
+    var `rotation`: kotlin.Float
+    , 
+    var `finishes`: List<RoleFinish>
+    , 
+    var `lamps`: List<StudioLamp>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+internal object FfiConverterTypeStudioLighting: FfiConverterRustBuffer<StudioLighting> {
+    override fun read(buf: ByteBuffer): StudioLighting {
+        return StudioLighting(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterSequenceTypeRoleFinish.read(buf),
+            FfiConverterSequenceTypeStudioLamp.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: StudioLighting) = (
+            FfiConverterString.allocationSize(value.`json`) +
+            FfiConverterString.allocationSize(value.`environmentKey`) +
+            FfiConverterFloat.allocationSize(value.`rotation`) +
+            FfiConverterSequenceTypeRoleFinish.allocationSize(value.`finishes`) +
+            FfiConverterSequenceTypeStudioLamp.allocationSize(value.`lamps`)
+    )
+
+    override fun write(value: StudioLighting, buf: ByteBuffer) {
+            FfiConverterString.write(value.`json`, buf)
+            FfiConverterString.write(value.`environmentKey`, buf)
+            FfiConverterFloat.write(value.`rotation`, buf)
+            FfiConverterSequenceTypeRoleFinish.write(value.`finishes`, buf)
+            FfiConverterSequenceTypeStudioLamp.write(value.`lamps`, buf)
+    }
+}
+
+
+
+/**
  * Vertices are laid out as `vertex_layout()` says: position f32×3, normal
  * f32×3, uv f32×2, tangent f32×4, little-endian. Indices are u32, three per
  * triangle.
@@ -2940,6 +3222,41 @@ internal object FfiConverterTypeEntrance: FfiConverterRustBuffer<Entrance> {
 
 
 
+internal enum class LampKind {
+    
+    DIRECTIONAL,
+    POINT,
+    SPOT;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+internal object FfiConverterTypeLampKind: FfiConverterRustBuffer<LampKind> {
+    override fun read(buf: ByteBuffer) = try {
+        LampKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: LampKind) = 4UL
+
+    override fun write(value: LampKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 internal enum class LightRole {
     
     KEY,
@@ -3056,6 +3373,18 @@ internal sealed class LusterException: kotlin.Exception() {
             get() = "reason=${ `reason` }"
     }
     
+    /**
+     * A lighting that is no lighting, or of a newer version than this
+     * engine reads.
+     */
+    class InvalidLighting(
+        
+        val `reason`: kotlin.String
+        ) : LusterException() {
+        override val message
+            get() = "reason=${ `reason` }"
+    }
+    
 
     
 
@@ -3084,6 +3413,9 @@ internal object FfiConverterTypeLusterError : FfiConverterRustBuffer<LusterExcep
             3 -> LusterException.NothingToMint()
             4 -> LusterException.Cancelled()
             5 -> LusterException.Internal(
+                FfiConverterString.read(buf),
+                )
+            6 -> LusterException.InvalidLighting(
                 FfiConverterString.read(buf),
                 )
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
@@ -3115,6 +3447,11 @@ internal object FfiConverterTypeLusterError : FfiConverterRustBuffer<LusterExcep
                 4UL
                 + FfiConverterString.allocationSize(value.`reason`)
             )
+            is LusterException.InvalidLighting -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
         }
     }
 
@@ -3140,6 +3477,11 @@ internal object FfiConverterTypeLusterError : FfiConverterRustBuffer<LusterExcep
             }
             is LusterException.Internal -> {
                 buf.putInt(5)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is LusterException.InvalidLighting -> {
+                buf.putInt(6)
                 FfiConverterString.write(value.`reason`, buf)
                 Unit
             }
@@ -3273,6 +3615,62 @@ internal object FfiConverterSequenceTypeMaterial: FfiConverterRustBuffer<List<Ma
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeMaterial.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+internal object FfiConverterSequenceTypeRoleFinish: FfiConverterRustBuffer<List<RoleFinish>> {
+    override fun read(buf: ByteBuffer): List<RoleFinish> {
+        val len = buf.getInt()
+        return List<RoleFinish>(len) {
+            FfiConverterTypeRoleFinish.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<RoleFinish>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeRoleFinish.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<RoleFinish>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeRoleFinish.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+internal object FfiConverterSequenceTypeStudioLamp: FfiConverterRustBuffer<List<StudioLamp>> {
+    override fun read(buf: ByteBuffer): List<StudioLamp> {
+        val len = buf.getInt()
+        return List<StudioLamp>(len) {
+            FfiConverterTypeStudioLamp.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<StudioLamp>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeStudioLamp.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<StudioLamp>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeStudioLamp.write(it, buf)
         }
     }
 }
@@ -3489,6 +3887,21 @@ internal object FfiConverterSequenceTypeTexture: FfiConverterRustBuffer<List<Tex
     )
     }
     
+
+        /**
+         * A lighting's JSON with every field written, read from a name or JSON.
+         */
+    @Throws(LusterException::class) internal fun `lightingJson`(`lighting`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(LusterException) { _status ->
+    UniffiLib.uniffi_luster_ffi_fn_func_lighting_json(
+    
+        
+        FfiConverterString.lower(`lighting`),_status)
+}
+    )
+    }
+    
  internal fun `lightingPreset`(`lighting`: Lighting): LightingPreset {
             return FfiConverterTypeLightingPreset.lift(
     uniffiRustCall() { _status ->
@@ -3598,12 +4011,59 @@ internal object FfiConverterSequenceTypeTexture: FfiConverterRustBuffer<List<Tex
     )
     }
     
+
+    @Throws(LusterException::class) internal fun `studioEnvironment`(`lighting`: kotlin.String): StudioEnvironment {
+            return FfiConverterTypeStudioEnvironment.lift(
+    uniffiRustCallWithError(LusterException) { _status ->
+    UniffiLib.uniffi_luster_ffi_fn_func_studio_environment(
+    
+        
+        FfiConverterString.lower(`lighting`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Reads a lighting, `exposure` EV brighter and turned `rotation` radians
+         * more than it says.
+         */
+    @Throws(LusterException::class) internal fun `studioLighting`(`lighting`: kotlin.String, `exposure`: kotlin.Float, `rotation`: kotlin.Float): StudioLighting {
+            return FfiConverterTypeStudioLighting.lift(
+    uniffiRustCallWithError(LusterException) { _status ->
+    UniffiLib.uniffi_luster_ffi_fn_func_studio_lighting(
+    
+        
+        FfiConverterString.lower(`lighting`),
+        FfiConverterFloat.lower(`exposure`),
+        FfiConverterFloat.lower(`rotation`),_status)
+}
+    )
+    }
+    
  internal fun `studioLights`(): List<Light> {
             return FfiConverterSequenceTypeLight.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_luster_ffi_fn_func_studio_lights(
     
         _status)
+}
+    )
+    }
+    
+
+        /**
+         * What a lighting (its JSON) is worth to a renderer, its panorama stored at
+         * `range` (`StudioEnvironment::range`).
+         */
+    @Throws(LusterException::class) internal fun `studioPreset`(`lighting`: kotlin.String, `range`: kotlin.Float): LightingPreset {
+            return FfiConverterTypeLightingPreset.lift(
+    uniffiRustCallWithError(LusterException) { _status ->
+    UniffiLib.uniffi_luster_ffi_fn_func_studio_preset(
+    
+        
+        FfiConverterString.lower(`lighting`),
+        FfiConverterFloat.lower(`range`),_status)
 }
     )
     }
