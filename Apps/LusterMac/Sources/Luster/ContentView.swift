@@ -54,7 +54,7 @@ struct ContentView: View {
                 restingSpin: model.restingSpin,
                 autoRotationEnabled: model.autoRotation,
                 autoRotationSpeed: model.autoRotationSpeed,
-                entrance: model.entrance,
+                entrance: model.playedEntrance,
                 entranceDuration: model.entranceDuration
             ) { state in
                 switch state {
@@ -63,9 +63,6 @@ struct ContentView: View {
                 case .idle, .minting: break
                 }
             }
-            // Made anew for a replay: the same entrance plays only on a new
-            // view or a new badge.
-            .id(model.entranceReplays)
             if model.svgData == nil {
                 Text("Open an SVG to make a 3D badge.")
                     .font(.system(size: 12))
