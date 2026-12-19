@@ -208,9 +208,14 @@ pub struct Finish {
 /// should keep them so: a lamp's highlight in Filament is already broader
 /// than in RealityKit, and a rougher reverse would spread it further.
 pub fn filament_back_roughness(preset: &LightingPreset, facing: f32) -> f32 {
-    let p = preset;
+    reverse_roughness(preset.filament_back_roughness, preset.back_roughness, facing)
+}
+
+/// The same from the reverse's two roughnesses, `Finish::filament_roughness`
+/// head on and `Finish::roughness` edge on.
+pub fn reverse_roughness(head_on: f32, edge_on: f32, facing: f32) -> f32 {
     let away = 1.0 - facing.clamp(0.0, 1.0);
-    p.filament_back_roughness + (p.back_roughness - p.filament_back_roughness) * away
+    head_on + (edge_on - head_on) * away
 }
 
 pub fn finish(role: MaterialRole, preset: &LightingPreset) -> Finish {

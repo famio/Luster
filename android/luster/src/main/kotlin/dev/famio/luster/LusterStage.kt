@@ -12,14 +12,18 @@ import dev.famio.luster.core.coast
 import dev.famio.luster.core.entrance as entranceLeft
 import dev.famio.luster.core.fieldOfView
 import dev.famio.luster.core.filamentCalibration
+import dev.famio.luster.core.Finish
 import dev.famio.luster.core.handling
-import dev.famio.luster.core.lamp
+import dev.famio.luster.core.LampKind
 import dev.famio.luster.core.lightDirection
-import dev.famio.luster.core.lightingPreset
+import dev.famio.luster.core.LightingPreset
 import dev.famio.luster.core.look
 import dev.famio.luster.core.Look
+import dev.famio.luster.core.MaterialRole
 import dev.famio.luster.core.studioCamera
-import dev.famio.luster.core.studioLights
+import dev.famio.luster.core.StudioLighting
+import dev.famio.luster.core.studioLighting
+import dev.famio.luster.core.studioPreset
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
@@ -84,6 +88,15 @@ class LusterStage(private val context: Context) {
          * renderer: the engine's, matched against the Apple side.
          */
         private val calibration = filamentCalibration()
+        /** What names the showcase's panorama, which every stage keeps once it has it. */
+        private val showcaseKey = studioLighting("showcase", 0f, 0f).environmentKey
+        /**
+         * The directional lamps Filament is given as such; past them a lamp
+         * is a point far off along its direction, lit as brightly at the badge.
+         */
+        private const val DIRECTIONAL_LAMPS = 5
+        /** How far off that point stands, in lengths of the badge's longer side. */
+        private const val FAR = 50f
     }
 
     /** The document to strike. A different one mints a new badge; the same one does nothing. */
@@ -249,10 +262,18 @@ class LusterStage(private val context: Context) {
     private var grit: Texture? = null
     private var lights = mutableListOf<Int>()
     private var environment: IndirectLight? = null
-    private var reflections: Texture? = null
-    private var irradiance: Texture? = null
-    /** Making the panorama the badge is lit by, once it has been asked for. */
-    private var panorama: Job? = null
+    /** The lighting on screen, and the metal the badge is plated in under it. */
+    private var shown: StudioLighting? = null
+    private var shownMetal = appearance.metal
+    /** The showcase's cubemaps, kept for good once made: the lamps' lighting reflects them too. */
+    private var showcase: Cubemaps? = null
+    /** Another lighting's, while it is on screen. */
+    private var own: Cubemaps? = null
+    /**
+     * Readying a new lighting whose cubemaps are still to come; the one on
+     * screen stays until they are. A newer lighting gives it up.
+     */
+    private var dressing: Job? = null
     private var minting: Job? = null
 
     private var pose = Companion.restingPose.copyOf()
@@ -519,7 +540,7 @@ class LusterStage(private val context: Context) {
                 // Gold with nothing to reflect is black: the first badge waits
                 // for the panorama, which is seldom still being made.
                 val grit = grit()
-                panorama?.join()
+                lit()
                 show(parts, grit)
                 onStateChange?.invoke(LusterState.Ready(badge))
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -546,10 +567,12 @@ class LusterStage(private val context: Context) {
             return
         }
 
-        val built = BadgeModel(engine, materials, parts, grit, appearance)
+        val built = BadgeModel(engine, materials, parts, grit, shownMetal, finishes(shown))
         scene.addEntities(built.entities)
         model = built
         badgeSize = parts.size
+        // A point's or a spot's place is measured by the badge.
+        shown?.let { studio -> if (studio.lamps.any { it.kind != LampKind.DIRECTIONAL }) relight() }
         frame()
         enter()
         redraw()
@@ -568,60 +591,170 @@ class LusterStage(private val context: Context) {
 
     // MARK: The studio
 
+    /**
+     * Lights the badge as [appearance] says: at once when its cubemaps are
+     * at hand, and otherwise once they are, the lighting on screen staying
+     * until then.
+     */
     private fun relight() {
-        val preset = lightingPreset(appearance.lighting.core())
-        model?.dress(appearance)
+        dressing?.cancel()
+        dressing = null
+        val wanted = appearance
+        // A LusterLighting is one the engine has read.
+        val studio = studioLighting(wanted.lighting.engine, 0f, 0f)
+        // A lighting with no panorama keeps the showcase's, at no strength:
+        // gold with nothing to reflect is black.
+        val key = studio.environmentKey.ifEmpty { showcaseKey }
+        val ready = showcase?.takeIf { it.key == key } ?: own?.takeIf { it.key == key }
+        if (ready != null) {
+            light(studio, ready)
+            return
+        }
+        dressing = scope.launch {
+            val made = try {
+                if (key == showcaseKey) showcaseCubemaps() else ownCubemaps(studio.json, key)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                // The lighting on screen stays.
+                android.util.Log.w("Luster", "could not light the badge", error)
+                dressing = null
+                return@launch
+            }
+            // Nothing has come between: a newer lighting would have cancelled this.
+            dressing = null
+            light(studio, made)
+        }
+    }
+
+    /** Waits until the lighting asked for is on screen, or has failed. */
+    private suspend fun lit() {
+        while (true) {
+            val job = dressing ?: return
+            job.join()
+            // A newer lighting may have taken its place meanwhile.
+            if (dressing === job) return
+        }
+    }
+
+    private suspend fun showcaseCubemaps(): Cubemaps {
+        showcase?.let { return it }
+        val panorama = Studio.showcase.await()
+        // Another lighting may have made them meanwhile.
+        return showcase ?: Cubemaps(panorama, null).also { showcase = it }
+    }
+
+    private suspend fun ownCubemaps(json: String, key: String): Cubemaps {
+        val claim = Studio.claim(json, key)
+        val panorama = try {
+            claim.panorama.await()
+        } catch (e: Throwable) {
+            claim.leave()
+            throw e
+        }
+        return Cubemaps(panorama, claim)
+    }
+
+    /** Puts [studio] on stage, lit by [cubemaps]. */
+    private fun light(studio: StudioLighting, cubemaps: Cubemaps) {
+        val preset = studioPreset(studio.json, cubemaps.range)
+        shownMetal = appearance.metal
+        shown = studio
+        model?.dress(shownMetal, finishes(studio))
         turn()
+        placeLamps(studio, preset)
+        environment?.let { engine.destroyIndirectLight(it) }
+        environment = IndirectLight.Builder()
+            .reflections(cubemaps.reflections)
+            .irradiance(cubemaps.irradiance)
+            .intensity(preset.environment * preset.filamentEnvironmentLux)
+            .apply { if (studio.rotation != 0f) rotation(turned(studio.rotation)) }
+            .build(engine)
+            .also { scene.indirectLight = it }
+        cubemaps.claim?.show()
+        // Another lighting's cubemaps go once nothing is lit by them.
+        if (cubemaps !== own && cubemaps !== showcase) {
+            own?.destroy()
+            own = cubemaps
+        } else if (cubemaps === showcase) {
+            own?.destroy()
+            own = null
+        }
+        redraw()
+    }
+
+    /** How each material is finished in [studio]; none until a lighting is on screen. */
+    private fun finishes(studio: StudioLighting?): Map<MaterialRole, Finish> =
+        studio?.finishes?.associate { it.role to it.finish } ?: emptyMap()
+
+    /**
+     * Puts [studio]'s lamps in the scene, placed for the badge on stage, in
+     * Filament's units: lux for a directional lamp, candela for a point or a
+     * spot, which gives what the engine asks for at one length of the
+     * badge's longer side.
+     */
+    private fun placeLamps(studio: StudioLighting, preset: LightingPreset) {
         lights.forEach { entity ->
             scene.removeEntity(entity)
             engine.lightManager.destroy(entity)
             EntityManager.get().destroy(entity)
         }
         lights.clear()
-
-        for (light in studioLights()) {
-            val intensity = lamp(light.role, appearance.lighting.core()) * preset.filamentLux
-            val direction = lightDirection(light.pitch, light.yaw)
+        val size = max(max(badgeSize.first, badgeSize.second), 1e-3f)
+        var directional = 0
+        for (lamp in studio.lamps) {
+            val lux = lamp.intensity * preset.filamentLux
+            val toward = lightDirection(lamp.pitch, lamp.yaw)
+            val (r, g, b) = Triple(lamp.color.r, lamp.color.g, lamp.color.b)
+            val builder = when {
+                lamp.kind == LampKind.DIRECTIONAL && directional++ < DIRECTIONAL_LAMPS ->
+                    LightManager.Builder(LightManager.Type.DIRECTIONAL)
+                        .intensity(lux)
+                        .direction(toward.x, toward.y, toward.z)
+                lamp.kind == LampKind.DIRECTIONAL -> {
+                    val far = FAR * size
+                    LightManager.Builder(LightManager.Type.POINT)
+                        .position(-toward.x * far, -toward.y * far, -toward.z * far)
+                        .intensityCandela(lux * far * far)
+                        .falloff(20 * far)
+                }
+                else -> {
+                    val p = lamp.position
+                    // Filament fades a point's light out to nothing at its
+                    // falloff: far enough off, it has hardly begun at the badge.
+                    val reach = 20 * max(kotlin.math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z), 1f) * size
+                    val kind = if (lamp.kind == LampKind.SPOT) LightManager.Type.SPOT else LightManager.Type.POINT
+                    LightManager.Builder(kind)
+                        .position(p.x * size, p.y * size, p.z * size)
+                        .intensityCandela(lux * size * size)
+                        .falloff(reach)
+                        .apply {
+                            if (lamp.kind == LampKind.SPOT) {
+                                direction(toward.x, toward.y, toward.z)
+                                spotLightCone(min(lamp.inner, lamp.outer), lamp.outer)
+                            }
+                        }
+                }
+            }
             val entity = EntityManager.get().create()
-            LightManager.Builder(LightManager.Type.DIRECTIONAL)
-                .color(light.color.r, light.color.g, light.color.b)
-                .intensity(intensity)
-                .direction(direction.x, direction.y, direction.z)
-                .castShadows(false)
-                .build(engine, entity)
+            builder.color(r, g, b).castShadows(false).build(engine, entity)
             scene.addEntity(entity)
             lights.add(entity)
         }
-        redraw()
-
-        // Gold is fully metallic: without something to reflect it renders
-        // black, so the showcase's panorama is the environment, whatever the
-        // lighting makes of it.
-        if (panorama == null) {
-            panorama = scope.launch {
-                val (cube, diffuse) = Studio.panorama.await()
-                reflections = cubemap(cube, prefilter = true)
-                irradiance = cubemap(diffuse, prefilter = false)
-                surround()
-            }
-        } else {
-            surround()
-        }
     }
 
-    /** Lights the badge with the room's panorama, at the lighting's strength. */
-    private fun surround() {
-        val reflections = reflections ?: return
-        val irradiance = irradiance ?: return
-        val preset = lightingPreset(appearance.lighting.core())
-        environment?.let { engine.destroyIndirectLight(it) }
-        environment = IndirectLight.Builder()
-            .reflections(reflections)
-            .irradiance(irradiance)
-            .intensity(preset.environment * preset.filamentEnvironmentLux)
-            .build(engine)
-            .also { scene.indirectLight = it }
-        redraw()
+    /** A lighting's cubemaps on this stage's engine, and its claim on the panorama they were made from. */
+    private inner class Cubemaps(panorama: Panorama, val claim: Environments.Claim?) {
+        val key = panorama.key
+        val range = panorama.range
+        val reflections = cubemap(panorama.cube, prefilter = true)
+        val irradiance = cubemap(panorama.irradiance, prefilter = false)
+
+        fun destroy() {
+            engine.destroyTexture(reflections)
+            engine.destroyTexture(irradiance)
+            claim?.leave()
+        }
     }
 
     /**
@@ -737,8 +870,9 @@ class LusterStage(private val context: Context) {
                                background: LusterColor?): Bitmap {
         minting?.cancel()
         val parts = withContext(Dispatchers.Default) { BadgeParts.of(badge.core) }
-        show(parts, grit())
-        panorama?.join()
+        val grit = grit()
+        lit()
+        show(parts, grit)
         this.pose = pose.copyOf()
         turn()
         view.viewport = Viewport(0, 0, size, size)
@@ -794,8 +928,8 @@ class LusterStage(private val context: Context) {
             EntityManager.get().destroy(it)
         }
         environment?.let { engine.destroyIndirectLight(it) }
-        reflections?.let { engine.destroyTexture(it) }
-        irradiance?.let { engine.destroyTexture(it) }
+        showcase?.destroy()
+        own?.destroy()
         engine.destroyRenderer(renderer)
         engine.destroyView(view)
         engine.destroyScene(scene)
@@ -825,4 +959,13 @@ internal fun rotation(tilt: Float, spin: Float, flip: Float = 0f): FloatArray {
         -sf * y[0] + cf * z[0], -sf * y[1] + cf * z[1], -sf * y[2] + cf * z[2], 0f,
         0f, 0f, 0f, 1f,
     )
+}
+
+/**
+ * A turn of [angle] radians about the vertical, counterclockwise seen from
+ * above, as Filament's image-based light takes it: 3×3, column-major.
+ */
+internal fun turned(angle: Float): FloatArray {
+    val (c, s) = cos(angle) to sin(angle)
+    return floatArrayOf(c, 0f, -s, 0f, 1f, 0f, s, 0f, c)
 }

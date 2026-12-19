@@ -3,7 +3,7 @@ package dev.famio.luster
 import dev.famio.luster.core.Material
 import dev.famio.luster.core.MaterialRole
 import dev.famio.luster.core.filamentBackRoughness
-import dev.famio.luster.core.finish
+import dev.famio.luster.core.Finish
 import dev.famio.luster.core.sandblast
 import dev.famio.luster.core.vertexLayout
 import com.google.android.filament.Box
@@ -154,7 +154,8 @@ internal class BadgeModel(
     parts: BadgeParts,
     /** The sandblast, which the view keeps for every badge. */
     grit: Texture,
-    appearance: LusterAppearance,
+    metal: LusterColor,
+    finishes: Map<MaterialRole, Finish>,
 ) {
     val root: Int = EntityManager.get().create()
     val entities: IntArray
@@ -167,8 +168,10 @@ internal class BadgeModel(
     private val indexBuffers = mutableListOf<IndexBuffer>()
     private var filler: ByteBuffer? = null
 
-    /** The appearance last dressed in, which the reverse follows as it turns. */
-    private var appearance = appearance
+    /** How the reverse is finished, which it follows as it turns. */
+    private var back: Finish? = null
+    /** How squarely the reverse last faced the camera. */
+    private var facing = 1f
 
     init {
         engine.transformManager.create(root)
@@ -176,21 +179,19 @@ internal class BadgeModel(
             instance(provider, material, material.texture?.let { textures[it.toInt()] },
                      grit.takeIf { material.role == MaterialRole.GOLD_BACK })
         }
-        dress(appearance)
+        dress(metal, finishes)
         entities = parts.meshes.map { mesh -> renderable(mesh) }.toIntArray()
     }
 
     /**
-     * Plates the badge in the appearance's metal and gives each material the
-     * sheen its lighting asks for. The engine says how each is finished, as
-     * it does for the Apple side; the enamel and painted faces keep their
-     * colours.
+     * Plates the badge in [metal] and finishes each material as the lighting
+     * says, as it does for the Apple side; the enamel and painted faces keep
+     * their colours.
      */
-    fun dress(appearance: LusterAppearance) {
-        this.appearance = appearance
-        val metal = appearance.metal
+    fun dress(metal: LusterColor, finishes: Map<MaterialRole, Finish>) {
+        back = finishes[MaterialRole.GOLD_BACK]
         for ((instance, role) in instances.zip(roles)) {
-            val finish = finish(role, appearance.lighting.core())
+            val finish = finishes[role] ?: continue
             if (finish.plated) {
                 instance.setParameter("baseColorFactor",
                                       metal.red.linear(), metal.green.linear(), metal.blue.linear(), 1f)
@@ -203,6 +204,7 @@ internal class BadgeModel(
             // square; the engine's is a part of glass's.
             instance.setParameter("reflectance", 0.5f * sqrt(finish.specular))
         }
+        face(facing)
     }
 
     /**
@@ -212,7 +214,9 @@ internal class BadgeModel(
      * and the engine says how much rougher to make it instead.
      */
     fun face(facing: Float) {
-        val roughness = filamentBackRoughness(appearance.lighting.core(), facing)
+        this.facing = facing
+        val back = back ?: return
+        val roughness = filamentBackRoughness(back.filamentRoughness, back.roughness, facing)
         for ((instance, role) in instances.zip(roles)) {
             if (role == MaterialRole.GOLD_BACK) instance.setParameter("roughnessFactor", roughness)
         }

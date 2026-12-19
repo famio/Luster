@@ -92,4 +92,6 @@ dependencies {
     api("com.google.android.filament:gltfio-android:1.70.0")
 
     testImplementation("junit:junit:4.13.2")
+    // Android's own org.json is a stub in unit tests.
+    testImplementation("org.json:json:20250517")
 }

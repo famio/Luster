@@ -1,7 +1,6 @@
 package dev.famio.luster
 
 import dev.famio.luster.core.Entrance
-import dev.famio.luster.core.Lighting
 import dev.famio.luster.core.MintOptions
 import dev.famio.luster.core.MintRequest
 import dev.famio.luster.core.Rgba
@@ -16,10 +15,11 @@ import kotlinx.coroutines.withContext
 /** The metal's colour, sRGB 0…1. */
 data class LusterColor(val red: Float, val green: Float, val blue: Float) {
     companion object {
+        // Asked of the engine when first wanted: a colour of one's own needs no engine.
         /** The engine's default metal: pale gold. */
-        val Gold = defaultGold().let { LusterColor(it.r, it.g, it.b) }
-        val Silver = silver().let { LusterColor(it.r, it.g, it.b) }
-        val Copper = copper().let { LusterColor(it.r, it.g, it.b) }
+        val Gold by lazy { defaultGold().let { LusterColor(it.r, it.g, it.b) } }
+        val Silver by lazy { silver().let { LusterColor(it.r, it.g, it.b) } }
+        val Copper by lazy { copper().let { LusterColor(it.r, it.g, it.b) } }
     }
 
     internal fun core() = Rgba(red, green, blue, 1f)
@@ -85,18 +85,6 @@ internal fun LusterEntrance.core() = when (this) {
     LusterEntrance.FLIP_DOWN -> Entrance.FLIP_DOWN
 }
 
-enum class LusterLighting {
-    /**
-     * A product photographer's studio: strip lights that sweep across the
-     * enamel as a band of sheen when the badge turns, over a dim tent that
-     * keeps plated lines their colour at any angle, and no lamps. The enamel
-     * shows the colours the document paints.
-     */
-    SHOWCASE,
-    /** For checking a badge's shape: lamps alone, no reflections, and nothing that shines. */
-    OFF,
-}
-
 /**
  * How the badge is lit and plated. Changing it re-lights and re-plates; it never rebuilds.
  */
@@ -154,13 +142,12 @@ object Luster {
 }
 
 /** The engine's error as this side tells it; a mint given up is a cancellation. */
-private fun dev.famio.luster.core.LusterException.translated(): Exception = when (this) {
+internal fun dev.famio.luster.core.LusterException.translated(): Exception = when (this) {
     is dev.famio.luster.core.LusterException.InvalidSvg -> LusterException.InvalidSvg(reason)
     is dev.famio.luster.core.LusterException.InputTooComplex -> LusterException.InputTooComplex(reason)
     is dev.famio.luster.core.LusterException.NothingToMint -> LusterException.NothingToMint()
     is dev.famio.luster.core.LusterException.Internal -> LusterException.EngineFailure(reason)
-    // Only a lighting's own calls give this, and this side makes none yet.
-    is dev.famio.luster.core.LusterException.InvalidLighting -> LusterException.EngineFailure(reason)
+    is dev.famio.luster.core.LusterException.InvalidLighting -> LusterException.InvalidLighting(reason)
     is dev.famio.luster.core.LusterException.Cancelled -> CancellationException("the mint was given up")
 }
 
@@ -186,9 +173,4 @@ class LusterBadge internal constructor(internal val core: dev.famio.luster.core.
     override fun equals(other: Any?) = other is LusterBadge && other.designKey == designKey
     override fun hashCode() = designKey.hashCode()
     override fun toString() = "LusterBadge($designKey)"
-}
-
-internal fun LusterLighting.core() = when (this) {
-    LusterLighting.SHOWCASE -> Lighting.SHOWCASE
-    LusterLighting.OFF -> Lighting.OFF
 }

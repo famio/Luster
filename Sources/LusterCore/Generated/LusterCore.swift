@@ -1385,74 +1385,8 @@ public func FfiConverterTypeHandling_lower(_ value: Handling) -> RustBuffer {
 
 
 /**
- * A directional light that shines down -z, turned by `pitch` and `yaw`
- * (radians): orientation = Rx(pitch) · Ry(yaw).
- */
-public struct Light: Equatable, Hashable {
-    public var role: LightRole
-    public var color: Rgba
-    public var pitch: Float
-    public var yaw: Float
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(role: LightRole, color: Rgba, pitch: Float, yaw: Float) {
-        self.role = role
-        self.color = color
-        self.pitch = pitch
-        self.yaw = yaw
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension Light: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeLight: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Light {
-        return
-            try Light(
-                role: FfiConverterTypeLightRole.read(from: &buf), 
-                color: FfiConverterTypeRgba.read(from: &buf), 
-                pitch: FfiConverterFloat.read(from: &buf), 
-                yaw: FfiConverterFloat.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: Light, into buf: inout [UInt8]) {
-        FfiConverterTypeLightRole.write(value.role, into: &buf)
-        FfiConverterTypeRgba.write(value.color, into: &buf)
-        FfiConverterFloat.write(value.pitch, into: &buf)
-        FfiConverterFloat.write(value.yaw, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeLight_lift(_ buf: RustBuffer) throws -> Light {
-    return try FfiConverterTypeLight.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeLight_lower(_ value: Light) -> RustBuffer {
-    return FfiConverterTypeLight.lower(value)
-}
-
-
-/**
- * What a renderer needs of a lighting beyond each lamp and material, which
- * come from `lamp` and `finish`.
+ * What a renderer needs of a lighting beyond its lamps and materials, which
+ * come from `studio_lighting`.
  */
 public struct LightingPreset: Equatable, Hashable {
     /**
@@ -1945,6 +1879,74 @@ public func FfiConverterTypeStudioEnvironment_lift(_ buf: RustBuffer) throws -> 
 #endif
 public func FfiConverterTypeStudioEnvironment_lower(_ value: StudioEnvironment) -> RustBuffer {
     return FfiConverterTypeStudioEnvironment.lower(value)
+}
+
+
+/**
+ * A lighting's panorama as a renderer that reflects a cubemap takes it:
+ * the reflections' faces, `cubemap` square, and what a diffuse surface
+ * receives, `irradiance` square, each six faces stacked in one image in
+ * the order +X, -X, +Y, -Y, +Z, -Z and sRGB-encoded as the panorama is.
+ */
+public struct StudioFaces: Equatable, Hashable {
+    public var key: String
+    public var range: Float
+    public var cubemap: Texture
+    public var irradiance: Texture
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(key: String, range: Float, cubemap: Texture, irradiance: Texture) {
+        self.key = key
+        self.range = range
+        self.cubemap = cubemap
+        self.irradiance = irradiance
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension StudioFaces: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeStudioFaces: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> StudioFaces {
+        return
+            try StudioFaces(
+                key: FfiConverterString.read(from: &buf), 
+                range: FfiConverterFloat.read(from: &buf), 
+                cubemap: FfiConverterTypeTexture.read(from: &buf), 
+                irradiance: FfiConverterTypeTexture.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: StudioFaces, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.key, into: &buf)
+        FfiConverterFloat.write(value.range, into: &buf)
+        FfiConverterTypeTexture.write(value.cubemap, into: &buf)
+        FfiConverterTypeTexture.write(value.irradiance, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStudioFaces_lift(_ buf: RustBuffer) throws -> StudioFaces {
+    return try FfiConverterTypeStudioFaces.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStudioFaces_lower(_ value: StudioFaces) -> RustBuffer {
+    return FfiConverterTypeStudioFaces.lower(value)
 }
 
 
@@ -2588,159 +2590,6 @@ public func FfiConverterTypeLampKind_lower(_ value: LampKind) -> RustBuffer {
 
 
 
-
-public enum LightRole: Equatable, Hashable {
-    
-    case key
-    case fill
-    case back
-    case headlight
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension LightRole: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeLightRole: FfiConverterRustBuffer {
-    typealias SwiftType = LightRole
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> LightRole {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .key
-        
-        case 2: return .fill
-        
-        case 3: return .back
-        
-        case 4: return .headlight
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: LightRole, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .key:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .fill:
-            writeInt(&buf, Int32(2))
-        
-        
-        case .back:
-            writeInt(&buf, Int32(3))
-        
-        
-        case .headlight:
-            writeInt(&buf, Int32(4))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeLightRole_lift(_ buf: RustBuffer) throws -> LightRole {
-    return try FfiConverterTypeLightRole.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeLightRole_lower(_ value: LightRole) -> RustBuffer {
-    return FfiConverterTypeLightRole.lower(value)
-}
-
-
-
-
-public enum Lighting: Equatable, Hashable {
-    
-    /**
-     * A product photographer's studio, lit by its panorama alone: see
-     * `showcase_environment`.
-     */
-    case showcase
-    /**
-     * Lamps alone and nothing that shines, for looking at a badge's shape.
-     */
-    case off
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension Lighting: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeLighting: FfiConverterRustBuffer {
-    typealias SwiftType = Lighting
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Lighting {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .showcase
-        
-        case 2: return .off
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: Lighting, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .showcase:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .off:
-            writeInt(&buf, Int32(2))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeLighting_lift(_ buf: RustBuffer) throws -> Lighting {
-    return try FfiConverterTypeLighting.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeLighting_lower(_ value: Lighting) -> RustBuffer {
-    return FfiConverterTypeLighting.lower(value)
-}
-
-
-
 public 
 enum LusterError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
@@ -2979,31 +2828,6 @@ fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeLight: FfiConverterRustBuffer {
-    typealias SwiftType = [Light]
-
-    public static func write(_ value: [Light], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeLight.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Light] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [Light]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeLight.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterSequenceTypeMaterial: FfiConverterRustBuffer {
     typealias SwiftType = [Material]
 
@@ -3230,14 +3054,16 @@ public func fieldOfView(width: Float, height: Float, aspect: Float) -> Float  {
 })
 }
 /**
- * The roughness Filament gives the reverse in place of `Finish`'s, by how
- * squarely it faces the camera: 1 head on, 0 edge on.
+ * The roughness Filament gives the reverse in place of its finish's, by
+ * how squarely it faces the camera, 1 head on and 0 edge on: its finish's
+ * `filament_roughness` head on, going over to its `roughness` edge on.
  */
-public func filamentBackRoughness(lighting: Lighting, facing: Float) -> Float  {
+public func filamentBackRoughness(headOn: Float, edgeOn: Float, facing: Float) -> Float  {
     return try!  FfiConverterFloat.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_luster_ffi_fn_func_filament_back_roughness(
-        FfiConverterTypeLighting_lower(lighting),
+        FfiConverterFloat.lower(headOn),
+        FfiConverterFloat.lower(edgeOn),
         FfiConverterFloat.lower(facing),uniffiCallStatus
     )
 })
@@ -3249,32 +3075,10 @@ public func filamentCalibration() -> FilamentCalibration  {
     )
 })
 }
-public func finish(role: MaterialRole, lighting: Lighting) -> Finish  {
-    return try!  FfiConverterTypeFinish_lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_luster_ffi_fn_func_finish(
-        FfiConverterTypeMaterialRole_lower(role),
-        FfiConverterTypeLighting_lower(lighting),uniffiCallStatus
-    )
-})
-}
 public func handling() -> Handling  {
     return try!  FfiConverterTypeHandling_lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_luster_ffi_fn_func_handling(uniffiCallStatus
-    )
-})
-}
-/**
- * What a lamp is worth in the preset's units; multiply by the renderer's
- * own lux.
- */
-public func lamp(role: LightRole, lighting: Lighting) -> Float  {
-    return try!  FfiConverterFloat.lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_luster_ffi_fn_func_lamp(
-        FfiConverterTypeLightRole_lower(role),
-        FfiConverterTypeLighting_lower(lighting),uniffiCallStatus
     )
 })
 }
@@ -3298,14 +3102,6 @@ public func lightingJson(lighting: String)throws  -> String  {
         uniffiCallStatus in
     uniffi_luster_ffi_fn_func_lighting_json(
         FfiConverterString.lower(lighting),uniffiCallStatus
-    )
-})
-}
-public func lightingPreset(lighting: Lighting) -> LightingPreset  {
-    return try!  FfiConverterTypeLightingPreset_lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_luster_ffi_fn_func_lighting_preset(
-        FfiConverterTypeLighting_lower(lighting),uniffiCallStatus
     )
 })
 }
@@ -3338,19 +3134,6 @@ public func sandblast() -> Texture  {
 })
 }
 /**
- * The showcase's panorama as a cubemap: six square faces stacked in one
- * image, in the order +X, -X, +Y, -Y, +Z, -Z. For renderers that reflect a
- * cubemap rather than a panorama.
- */
-public func showcaseCubemap(size: UInt32) -> Texture  {
-    return try!  FfiConverterTypeTexture_lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_luster_ffi_fn_func_showcase_cubemap(
-        FfiConverterUInt32.lower(size),uniffiCallStatus
-    )
-})
-}
-/**
  * The panorama the badge reflects (equirectangular): the showcase's. Takes a
  * few milliseconds: call it off the main thread and keep the result.
  */
@@ -3358,17 +3141,6 @@ public func showcaseEnvironment() -> Texture  {
     return try!  FfiConverterTypeTexture_lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_luster_ffi_fn_func_showcase_environment(uniffiCallStatus
-    )
-})
-}
-/**
- * What a diffuse surface receives from the showcase, in the same layout.
- */
-public func showcaseIrradiance(size: UInt32) -> Texture  {
-    return try!  FfiConverterTypeTexture_lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_luster_ffi_fn_func_showcase_irradiance(
-        FfiConverterUInt32.lower(size),uniffiCallStatus
     )
 })
 }
@@ -3395,6 +3167,20 @@ public func studioEnvironment(lighting: String)throws  -> StudioEnvironment  {
 })
 }
 /**
+ * Painted as `studio_environment` is, and turned into faces each call:
+ * call it off the main thread.
+ */
+public func studioFaces(lighting: String, cubemap: UInt32, irradiance: UInt32)throws  -> StudioFaces  {
+    return try  FfiConverterTypeStudioFaces_lift(try rustCallWithError(FfiConverterTypeLusterError_lift) {
+        uniffiCallStatus in
+    uniffi_luster_ffi_fn_func_studio_faces(
+        FfiConverterString.lower(lighting),
+        FfiConverterUInt32.lower(cubemap),
+        FfiConverterUInt32.lower(irradiance),uniffiCallStatus
+    )
+})
+}
+/**
  * Reads a lighting, `exposure` EV brighter and turned `rotation` radians
  * more than it says.
  */
@@ -3405,13 +3191,6 @@ public func studioLighting(lighting: String, exposure: Float, rotation: Float)th
         FfiConverterString.lower(lighting),
         FfiConverterFloat.lower(exposure),
         FfiConverterFloat.lower(rotation),uniffiCallStatus
-    )
-})
-}
-public func studioLights() -> [Light]  {
-    return try!  FfiConverterSequenceTypeLight.lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_luster_ffi_fn_func_studio_lights(uniffiCallStatus
     )
 })
 }
@@ -3476,19 +3255,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_luster_ffi_checksum_func_field_of_view() != 17032) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_luster_ffi_checksum_func_filament_back_roughness() != 48153) {
+    if (uniffi_luster_ffi_checksum_func_filament_back_roughness() != 24491) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_luster_ffi_checksum_func_filament_calibration() != 46442) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_luster_ffi_checksum_func_finish() != 24832) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_luster_ffi_checksum_func_handling() != 10587) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_luster_ffi_checksum_func_lamp() != 1115) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_luster_ffi_checksum_func_light_direction() != 30171) {
@@ -3497,22 +3270,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_luster_ffi_checksum_func_lighting_json() != 60112) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_luster_ffi_checksum_func_lighting_preset() != 41119) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_luster_ffi_checksum_func_look() != 53074) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_luster_ffi_checksum_func_sandblast() != 43030) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_luster_ffi_checksum_func_showcase_cubemap() != 32251) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_luster_ffi_checksum_func_showcase_environment() != 33589) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_luster_ffi_checksum_func_showcase_irradiance() != 41804) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_luster_ffi_checksum_func_silver() != 61782) {
@@ -3524,10 +3288,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_luster_ffi_checksum_func_studio_environment() != 15876) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_luster_ffi_checksum_func_studio_lighting() != 49015) {
+    if (uniffi_luster_ffi_checksum_func_studio_faces() != 1546) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_luster_ffi_checksum_func_studio_lights() != 29445) {
+    if (uniffi_luster_ffi_checksum_func_studio_lighting() != 49015) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_luster_ffi_checksum_func_studio_preset() != 18844) {
