@@ -211,3 +211,12 @@ to take in all of them), so a change to the engine alone gets new files. That is
 the package carries the sources, which the hash and a build from source both need.
 `dart run build_tool gen-key` in `flutter/luster/cargokit/build_tool` makes a new key
 pair.
+
+`flutter/luster/cargokit` is the copy flutter_rust_bridge 2.13.0 ships
+(`frb_example/flutter_package/cargokit`), which is ahead of upstream
+irondash/cargokit (it runs on Gradle 9). It differs from that copy in three
+places: the crate hash above, precompiled binaries going into a prerelease so
+they never become the repository's Latest, and no `build-pod` command, since
+the plugin builds with Swift packages. When flutter_rust_bridge moves on, copy
+its cargokit over this one and put those three back; CI's `flutter-android`
+job builds the example for Android with it.

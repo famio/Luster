@@ -164,3 +164,23 @@ jobs:
         run: flutter build macos --debug
       - run: flutter analyze
         working-directory: flutter/luster
+
+  # The plugin's Android side, which nothing else here builds: its Gradle
+  # file, the vendored cargokit, and the engine built for Android from source.
+  flutter-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+        working-directory: rust
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          # What flutter/luster/.fvmrc pins.
+          flutter-version: 3.47.5
+      - name: The example builds for Android, engine and all
+        working-directory: flutter/luster/example
+        run: flutter build apk --debug --target-platform android-arm64

@@ -10,7 +10,10 @@ buildscript {
     }
 
     dependencies {
-        classpath 'com.android.tools.build:gradle:7.3.0'
+        // Inside an app, the app's Android Gradle Plugin is the one used; this
+        // one is for building the plugin on its own, and matches the
+        // repository's Android library and the example.
+        classpath 'com.android.tools.build:gradle:9.0.1'
     }
 }
 
@@ -24,21 +27,20 @@ rootProject.allprojects {
 apply plugin: 'com.android.library'
 
 android {
-    if (project.android.hasProperty("namespace")) {
-        namespace 'com.flutter_rust_bridge.luster'
-    }
+    namespace = 'com.flutter_rust_bridge.luster'
 
-    compileSdkVersion 36
+    compileSdk = 36
 
-    ndkVersion android.ndkVersion
+    ndkVersion = android.ndkVersion
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
-        minSdkVersion 19
+        // Flutter's own minimum is higher, so an app never sees this one.
+        minSdk = 21
     }
 }
 
