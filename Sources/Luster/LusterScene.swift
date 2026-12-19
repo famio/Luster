@@ -46,12 +46,24 @@ struct Stopwatch {
 @MainActor
 public final class LusterScene {
     public let root = Entity()
+    /// Holds everything but the panorama, turned against the lighting's
+    /// rotation.
+    private let stage = Entity()
     /// Turns the badge; the lights and camera stay put.
     let pivot = Entity()
     public let model: ModelEntity
     public let camera: PerspectiveCamera
     private let imageBasedLight = Entity()
-    private var lights: [LusterCore.LightRole: DirectionalLight] = [:]
+    /// The lamps, each with what it was built from.
+    private var lamps: [(entity: Entity, lamp: LusterCore.StudioLamp)] = []
+    /// What the lighting shown is made of.
+    private var studio: LusterCore.StudioLighting
+    /// The panorama it reflects, held while it is shown, and since when.
+    private var environment: Environments.Claim?
+    private var shownAt = ContinuousClock.now
+    /// Brings the scene up to the appearance last asked for, one lighting
+    /// at a time.
+    private var dressing: Task<Void, Never>?
     private let materials: [LusterCore.Material]
     public let badge: LusterBadge
     public private(set) var appearance: LusterAppearance
@@ -116,24 +128,39 @@ public final class LusterScene {
             simd_quatf(angle: -atan(across), axis: [0, 1, 0])
             * simd_quatf(angle: atan2(up, (1 + across * across).squareRoot()), axis: [1, 0, 0])
         camera.orientation = turn
-        // The headlight rides on the camera, and keeps pointing as it did.
-        if let headlight = lights[.headlight] {
-            headlight.orientation = turn.inverse * headlightOrientation
+        ride()
+    }
+
+    /// Lamps that follow the camera ride on it, and keep pointing, and
+    /// standing, where they were placed as it turns.
+    private func ride() {
+        let turn = camera.orientation
+        for (entity, lamp) in lamps where lamp.followsCamera {
+            entity.orientation = turn.inverse * Self.orientation(SIMD2(lamp.pitch, lamp.yaw))
+            if lamp.kind != .directional {
+                entity.position = turn.inverse.act(placed(lamp) - camera.position)
+            }
         }
     }
 
-    /// The headlight's own turn, before the camera's.
-    private var headlightOrientation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+    /// Where a point or a spot stands about the badge, for its size.
+    private func placed(_ lamp: LusterCore.StudioLamp) -> SIMD3<Float> {
+        SIMD3(lamp.position.x, lamp.position.y, lamp.position.z) * longerSide
+    }
+
+    /// The badge's longer side, which the lamps are placed by.
+    private var longerSide: Float { max(size.x, size.y, 1e-3) }
 
     public static func make(_ badge: LusterBadge, appearance: LusterAppearance) async throws
         -> LusterScene
     {
         let clock = Stopwatch()
+        let studio = try Self.studio(appearance.lighting)
         // None of these waits on another: the mesh is built off the main
         // actor while the materials are made on it, and the studio's shared
         // resources are ready at once unless this is the first badge.
         async let mesh = Self.mesh(for: badge)
-        async let environment = StudioResources.environment()
+        async let environment = Environments.claim(studio)
         async let grit = StudioResources.sandblast()
         let materials = badge.core.materials()
         // The faces the document paints, and the reverse's sandblast.
@@ -144,15 +171,17 @@ public final class LusterScene {
         let sandblast = try await grit
         clock.lap("grit")
         try Task.checkCancellation()
-        let built = await Self.materials(materials, appearance, textures: textures, grit: sandblast)
+        let built = await Self.materials(
+            materials, metal: appearance.metal, finishes: Self.finishes(studio),
+            textures: textures, grit: sandblast)
         clock.lap("materials \(materials.count)")
         let made = try await mesh
         clock.lap("mesh")
-        let lit = try await environment
+        let lit = await environment
         clock.lap("environment")
         return LusterScene(
             badge: badge, mesh: made, materials: materials, built: built,
-            environment: lit, appearance: appearance,
+            studio: studio, environment: lit, appearance: appearance,
             textures: textures, grit: sandblast)
     }
 
@@ -170,10 +199,13 @@ public final class LusterScene {
 
     private init(
         badge: LusterBadge, mesh: MeshResource, materials: [LusterCore.Material],
-        built: [PhysicallyBasedMaterial], environment: EnvironmentResource?,
+        built: [PhysicallyBasedMaterial], studio: LusterCore.StudioLighting,
+        environment: Environments.Claim?,
         appearance: LusterAppearance, textures: [TextureResource] = [],
         grit: TextureResource? = nil
     ) {
+        self.studio = studio
+        self.environment = environment
         self.textures = textures
         self.grit = grit
         self.badge = badge
@@ -182,7 +214,8 @@ public final class LusterScene {
         model = ModelEntity(mesh: mesh, materials: built)
         camera = PerspectiveCamera()
 
-        root.addChild(pivot)
+        root.addChild(stage)
+        stage.addChild(pivot)
         pivot.addChild(model)
 
         let setup = LusterCore.studioCamera()
@@ -190,25 +223,15 @@ public final class LusterScene {
         size = SIMD2(bounds.x, bounds.y)
         camera.camera.near = 0.1
         camera.position = [0, 0, setup.distance]
-        root.addChild(camera)
+        stage.addChild(camera)
         frame()
 
-        for light in LusterCore.studioLights() {
-            let entity = DirectionalLight()
-            entity.light.color = PlatformColor(light.color)
-            entity.orientation = Self.orientation(SIMD2(light.pitch, light.yaw))
-            if light.role == .headlight {
-                headlightOrientation = entity.orientation
-                camera.addChild(entity)
-            } else {
-                root.addChild(entity)
-            }
-            lights[light.role] = entity
-        }
+        placeLamps()
 
         root.addChild(imageBasedLight)
         if let environment {
-            imageBasedLight.components.set(ImageBasedLightComponent(source: .single(environment)))
+            imageBasedLight.components.set(
+                ImageBasedLightComponent(source: .single(environment.entry.resource)))
         }
         model.components.set(ImageBasedLightReceiverComponent(imageBasedLight: imageBasedLight))
 
@@ -216,38 +239,184 @@ public final class LusterScene {
         relight()
     }
 
+    /// What the engine makes of a lighting.
+    static func studio(_ lighting: LusterLighting) throws -> LusterCore.StudioLighting {
+        do {
+            return try LusterCore.studioLighting(
+                lighting: lighting.engine, exposure: 0, rotation: 0)
+        } catch let error as LusterCore.LusterError {
+            throw LusterError(error)
+        }
+    }
+
+    private static func finishes(
+        _ studio: LusterCore.StudioLighting
+    ) -> [LusterCore.MaterialRole: LusterCore.Finish] {
+        Dictionary(studio.finishes.map { ($0.role, $0.finish) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// Builds the lamps the studio has, or reuses the ones there when they
+    /// are of the same kinds.
+    private func placeLamps() {
+        let wanted = studio.lamps.filter { $0.intensity > 0 }
+        let fits =
+            lamps.count == wanted.count
+            && zip(lamps, wanted).allSatisfy {
+                $0.lamp.kind == $1.kind && $0.lamp.followsCamera == $1.followsCamera
+            }
+        if !fits {
+            for (entity, _) in lamps { entity.removeFromParent() }
+            lamps = wanted.map { lamp in
+                let entity: Entity =
+                    switch lamp.kind {
+                    case .directional: DirectionalLight()
+                    case .point: PointLight()
+                    case .spot: SpotLight()
+                    }
+                (lamp.followsCamera ? camera : stage).addChild(entity)
+                return (entity, lamp)
+            }
+        }
+        for i in lamps.indices {
+            let (entity, lamp) = (lamps[i].entity, wanted[i])
+            lamps[i].lamp = lamp
+            let color = PlatformColor(lamp.color)
+            switch entity {
+            case let light as DirectionalLight:
+                light.light.color = color
+            case let light as PointLight:
+                light.light.color = color
+                light.light.attenuationRadius = Self.reach(lamp, longerSide)
+            case let light as SpotLight:
+                light.light.color = color
+                light.light.attenuationRadius = Self.reach(lamp, longerSide)
+                light.light.outerAngleInDegrees = lamp.outer * Self.spotAngle
+                // A spot whose inner cone is its outer gives no light at all.
+                light.light.innerAngleInDegrees =
+                    min(lamp.inner, lamp.outer * 0.99) * Self.spotAngle
+            default: break
+            }
+            if !lamp.followsCamera {
+                entity.orientation = Self.orientation(SIMD2(lamp.pitch, lamp.yaw))
+                if lamp.kind != .directional { entity.position = placed(lamp) }
+            }
+        }
+        ride()
+    }
+
+    /// How far a point's or a spot's light carries: far enough past the
+    /// badge that the fall to nothing at its end leaves the badge alone.
+    private static func reach(_ lamp: LusterCore.StudioLamp, _ size: Float) -> Float {
+        let p = lamp.position
+        return 20 * max((p.x * p.x + p.y * p.y + p.z * p.z).squareRoot(), 1) * size
+    }
+
+    /// RealityKit's spot angles are the whole cone's, in degrees, where the
+    /// engine's are half-angles in radians (measured: a cone's pool of light
+    /// on the badge is as wide as the whole angle says).
+    private static let spotAngle = 360 / Float.pi
+
+    /// What a point's or a spot's intensity (its light one unit away) is
+    /// worth to RealityKit, which takes lumens: for a point, 4π of them for
+    /// each lux one metre away, spread every way; for a spot, π, whatever its
+    /// cone (measured against a directional lamp, at two distances and two
+    /// cones).
+    private static let pointLumens = 4 * Float.pi
+    private static let spotLumens = Float.pi
+
     /// The textures this badge's materials refer to, made once.
     private var textures: [TextureResource] = []
     private var grit: TextureResource?
 
-    /// Re-plates and re-lights the badge; the mesh stays.
+    /// Re-plates and re-lights the badge; the mesh stays. A lighting whose
+    /// panorama is still to be painted waits for it, the badge staying lit
+    /// as it was; asked for several meanwhile, only the last is painted.
+    /// Returns once the scene shows the appearance last asked for.
     public func apply(_ appearance: LusterAppearance) async {
         guard appearance != self.appearance else { return }
-        let old = self.appearance
         self.appearance = appearance
-        if appearance.metal != old.metal || appearance.lighting != old.lighting {
-            let built = await Self.materials(materials, appearance, textures: textures, grit: grit)
-            // A later call may have moved on while these were made.
-            guard appearance == self.appearance else { return }
-            model.model?.materials = built
+        if let dressing {
+            await dressing.value
+            return
         }
+        let task = Task {
+            while true {
+                let wanted = self.appearance
+                await dress(wanted)
+                // Caught up, it lets go in the same turn it looked: a call
+                // after this starts afresh.
+                if wanted == self.appearance {
+                    dressing = nil
+                    return
+                }
+            }
+        }
+        dressing = task
+        await task.value
+    }
+
+    /// Shows `appearance`, once what it needs is ready.
+    private func dress(_ appearance: LusterAppearance) async {
+        guard let studio = try? Self.studio(appearance.lighting) else { return }
+        var claim = environment
+        if Environments.key(studio) != environment?.entry.key {
+            claim = await Environments.claim(studio) ?? environment
+        }
+        var built: [PhysicallyBasedMaterial]?
+        if studio.finishes != self.studio.finishes || appearance.metal != shownMetal {
+            built = await Self.materials(
+                materials, metal: appearance.metal, finishes: Self.finishes(studio),
+                textures: textures, grit: grit)
+        }
+        // All at once, so the badge is never half in one lighting.
+        if let claim, claim !== environment {
+            let now = ContinuousClock.now
+            environment?.leave(shown: now - shownAt)
+            environment = claim
+            shownAt = now
+            imageBasedLight.components.set(
+                ImageBasedLightComponent(source: .single(claim.entry.resource)))
+        }
+        if let built {
+            model.model?.materials = built
+            shownMetal = appearance.metal
+        }
+        self.studio = studio
+        placeLamps()
         relight()
     }
 
+    /// The metal the materials are plated in.
+    private lazy var shownMetal = appearance.metal
+
+    /// The key of the panorama shown, and the lamps lighting it: for tests.
+    var shownEnvironment: String? { environment?.entry.key }
+    var shownLamps: [Entity] { lamps.map(\.entity) }
+
     private func relight() {
-        let preset = LusterCore.lightingPreset(lighting: appearance.lighting.core)
+        let range = environment?.entry.range ?? Environments.showcaseRange
+        guard let preset = try? LusterCore.studioPreset(lighting: studio.json, range: range)
+        else { return }
 
         // The studio's own numbers, in the units this renderer works in.
         // The two overrides are for calibrating against another renderer.
         let environment = ProcessInfo.processInfo.environment
         let lux = environment["LUSTER_LUX"].flatMap(Float.init) ?? preset.lux
         let boost = environment["LUSTER_IBL"].flatMap(Float.init) ?? 0
-        for (role, light) in lights {
-            light.light.intensity =
-                LusterCore.lamp(role: role, lighting: appearance.lighting.core) * lux
-            // A lamp at nothing still costs every pixel its share of the
-            // shading; the showcase has none lit.
-            light.isEnabled = light.light.intensity > 0
+        // A point's and a spot's intensity is what they give one unit away:
+        // placed for a badge one unit across, they are as bright at its centre
+        // at any size.
+        let area = longerSide * longerSide
+        for (entity, lamp) in lamps {
+            switch entity {
+            case let light as DirectionalLight:
+                light.light.intensity = lamp.intensity * lux
+            case let light as PointLight:
+                light.light.intensity = lamp.intensity * lux * area * Self.pointLumens
+            case let light as SpotLight:
+                light.light.intensity = lamp.intensity * lux * area * Self.spotLumens
+            default: break
+            }
         }
 
         if var ibl = imageBasedLight.components[ImageBasedLightComponent.self] {
@@ -255,6 +424,9 @@ public final class LusterScene {
             ibl.intensityExponent = preset.iblExponent + boost
             imageBasedLight.components.set(ibl)
         }
+        // RealityKit turns no panorama: the badge, the camera and the lamps,
+        // which came turned, are turned the other way about it instead.
+        stage.orientation = simd_quatf(angle: -studio.rotation, axis: [0, 1, 0])
     }
 
     /// RealityKit materials for the badge's.
@@ -267,7 +439,8 @@ public final class LusterScene {
     /// into slices with a frame between them rather than done in one hitch.
     static func materials(
         _ materials: [LusterCore.Material],
-        _ appearance: LusterAppearance,
+        metal: LusterColor,
+        finishes: [LusterCore.MaterialRole: LusterCore.Finish],
         textures: [TextureResource] = [],
         grit: TextureResource? = nil
     ) async -> [PhysicallyBasedMaterial] {
@@ -280,7 +453,7 @@ public final class LusterScene {
             }
             // The engine says how each material is finished; only the
             // metal's colour is this side's.
-            let finish = LusterCore.finish(role: m.role, lighting: appearance.lighting.core)
+            let finish = finishes[m.role] ?? LusterCore.finish(role: m.role, lighting: .showcase)
             var pbr: PhysicallyBasedMaterial
             if let index = m.texture, Int(index) < textures.count {
                 // What the document paints on this face, where its colour is
@@ -288,7 +461,7 @@ public final class LusterScene {
                 pbr = finished(finish)
                 pbr.baseColor = .init(tint: .white, texture: .init(textures[Int(index)]))
             } else {
-                pbr = tinted(finish, finish.plated ? appearance.metal.core : m.color)
+                pbr = tinted(finish, finish.plated ? metal.core : m.color)
             }
             if m.role == .goldBack, let grit {
                 pbr.normal = .init(texture: .init(grit, sampler: StudioResources.repeating))
@@ -345,7 +518,7 @@ public final class LusterScene {
     /// Makes the shared RealityKit resources ahead of the first badge.
     static func prewarm() async {
         _ = prototype
-        async let environment = StudioResources.environment()
+        async let environment = Environments.showcase()
         async let grit = StudioResources.sandblast()
         async let mesh: Void = StudioResources.warmUp()
         _ = try? await (environment, grit, mesh)
@@ -403,11 +576,10 @@ public final class LusterScene {
 /// The studio's shared resources, made once.
 @MainActor
 enum StudioResources {
-    private static let lighting = Kept(makeEnvironment)
     /// How many texels across each face of the cube the panorama is
     /// reflected from. The showcase's strips are crossed by glossy enamel,
     /// whose sheen has an edge only as sharp as this; at 256 it goes soft.
-    private static let faceSize = 512
+    static let faceSize = 512
 
     /// The badge's own textures, uploaded once per badge.
     static func textures(_ images: [CGImage]) async throws -> [TextureResource] {
@@ -445,24 +617,16 @@ enum StudioResources {
         }
     }
 
-    static func environment() async throws -> EnvironmentResource? {
-        do {
-            return try await lighting.value()
-        } catch is Unmade {
-            return nil
-        }
-    }
-
     /// The engine's pixels would not make an image.
-    private struct Unmade: Error {}
+    struct Unmade: Error {}
 
     /// Builds a single triangle, which takes on the first mesh's cost.
     static func warmUp() async throws {
         _ = try await firstMesh.value()
     }
 
-    private static func makeEnvironment() async throws -> EnvironmentResource {
-        guard let image = await Studio.shared.environmentImage() else { throw Unmade() }
+    /// A panorama as RealityKit lights with it.
+    static func environment(_ image: CGImage) async throws -> EnvironmentResource {
         // The async initializers keep the cube conversion and prefiltering
         // from blocking the main actor.
         let cube = try await TextureResource(
