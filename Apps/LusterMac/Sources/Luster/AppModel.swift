@@ -67,8 +67,8 @@ final class AppModel: ObservableObject {
     /// The speed the view is given, its sign the way the face moves.
     var autoRotationSpeed: Float { rotationDirection * rotationSpeed }
 
-    /// Off the engine's pose by more than the sliders' half-degree steps can
-    /// miss it: a slider put back on its mark shows no Reset.
+    /// Off the engine's pose by more than half a degree, the most the
+    /// sliders' whole degrees miss it by: put back on its mark, no Reset.
     var isAngleMoved: Bool {
         let halfDegree = Float.pi / 360
         return abs(restingTilt - LusterView.restingTilt) > halfDegree
