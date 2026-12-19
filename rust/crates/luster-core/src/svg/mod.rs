@@ -11,4 +11,5 @@ pub mod cells;
 pub mod composite;
 pub mod paint;
 pub mod read;
+mod structure;
 

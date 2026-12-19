@@ -8,11 +8,25 @@ use kurbo::{Affine, BezPath, Point, Rect};
 use crate::geom::boolean::{self, Rule};
 use crate::geom::path::{self, Contours};
 use crate::geom::stroke::{self, LineCap, LineJoin};
+use super::structure;
 use crate::{CancelToken, Error, model::Rgba, svg::paint::{Gradient, Paint, Spread, Stop}};
 
 /// Limits for untrusted input.
 pub const MAX_BYTES: usize = 20 << 20;
 pub const MAX_ELEMENTS: usize = 5_000;
+/// Elements in the document once every `use` is expanded, which is what usvg
+/// builds and what is walked here.
+pub const MAX_NODES: usize = 100_000;
+/// How deep elements nest, counting each `use`, `href` and `url(#…)` reference
+/// as a level, since roxmltree, usvg and the walk below all recurse on it.
+/// Badge artwork nests a handful of levels. A 512 KB thread stack, which is
+/// what a background thread gets on Apple platforms, holds about 150 in a
+/// release build and about 32 in a debug one.
+pub const MAX_DEPTH: usize = 32;
+/// The longer side of an embedded bitmap, in pixels, and the memory its
+/// decoder may take. A mask is sampled down to `IMAGE_RESOLUTION` anyway.
+pub const MAX_IMAGE_SIDE: u32 = 4096;
+pub const MAX_IMAGE_BYTES: u64 = 64 << 20;
 
 /// Where a stroke ends, and how wide it is there.
 #[derive(Clone, Copy, Debug)]
@@ -66,7 +80,21 @@ pub fn read(data: &[u8], cancel: &CancelToken) -> Result<Document, Error> {
         },
         ..usvg::Options::default()
     };
-    let tree = usvg::Tree::from_data(data, &options).map_err(|e| Error::InvalidSvg(e.to_string()))?;
+    let text = std::str::from_utf8(data).map_err(|_| Error::InvalidSvg("not UTF-8".into()))?;
+    structure::nesting(text)?;
+    // DTDs as usvg allows them itself; roxmltree guards against entity bombs.
+    let xml_options = usvg::roxmltree::ParsingOptions {
+        allow_dtd: true,
+        nodes_limit: u32::try_from(MAX_NODES).unwrap_or(u32::MAX),
+        ..Default::default()
+    };
+    let xml = usvg::roxmltree::Document::parse_with_options(text, xml_options).map_err(|e| match e {
+        usvg::roxmltree::Error::NodesLimitReached => Error::InputTooComplex(format!("over {MAX_NODES} elements")),
+        e => Error::InvalidSvg(e.to_string()),
+    })?;
+    structure::check(&xml)?;
+    cancel.check()?;
+    let tree = usvg::Tree::from_xmltree(&xml, &options).map_err(|e| Error::InvalidSvg(e.to_string()))?;
     cancel.check()?;
 
     let size = tree.size();
@@ -311,15 +339,15 @@ fn ends(path: &BezPath) -> Vec<Point> {
 /// `IMAGE_RESOLUTION` on its longer side, with an empty border, so that a shape
 /// reaching the image's edge still traces as a closed region.
 fn sample(kind: &usvg::ImageKind) -> Option<(Vec<f32>, usize, usize)> {
-    let data = match kind {
-        usvg::ImageKind::PNG(data) | usvg::ImageKind::JPEG(data) | usvg::ImageKind::GIF(data) => {
-            data.as_ref()
-        }
+    let (data, format) = match kind {
+        usvg::ImageKind::PNG(data) => (data.as_ref(), image::ImageFormat::Png),
+        usvg::ImageKind::JPEG(data) => (data.as_ref(), image::ImageFormat::Jpeg),
+        usvg::ImageKind::GIF(data) => (data.as_ref(), image::ImageFormat::Gif),
         // WebP is not compiled in, and a nested SVG is read as a tree, not an
         // image; neither has appeared in badge artwork.
         usvg::ImageKind::WEBP(_) | usvg::ImageKind::SVG(_) => return None,
     };
-    let decoded = image::load_from_memory(data).ok()?.into_rgba8();
+    let decoded = decode(data, format)?;
     let (source_width, source_height) = (decoded.width() as usize, decoded.height() as usize);
     if source_width == 0 || source_height == 0 {
         return None;
@@ -346,6 +374,20 @@ fn sample(kind: &usvg::ImageKind) -> Option<(Vec<f32>, usize, usize)> {
         }
     }
     Some((out, width, height))
+}
+
+/// Decodes an embedded bitmap as the format usvg found it to be, within
+/// `MAX_IMAGE_SIDE` and `MAX_IMAGE_BYTES`. A few bytes of header can claim an
+/// image of any size, and the decoder would set aside room for all of it; such
+/// an image is left out, as an undecodable one is.
+fn decode(data: &[u8], format: image::ImageFormat) -> Option<image::RgbaImage> {
+    let mut reader = image::ImageReader::with_format(std::io::Cursor::new(data), format);
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_IMAGE_SIDE);
+    limits.max_image_height = Some(MAX_IMAGE_SIDE);
+    limits.max_alloc = Some(MAX_IMAGE_BYTES);
+    reader.limits(limits);
+    Some(reader.decode().ok()?.into_rgba8())
 }
 
 fn rectangle(rect: Rect) -> Contours {
@@ -543,6 +585,45 @@ mod tests {
         let document = image_masked(file.to_str().unwrap());
         std::fs::remove_file(&file).unwrap();
         assert!(document.elements.is_empty(), "{:?}", document.elements);
+    }
+
+    /// A PNG that is all header: it claims `side` by `side` pixels.
+    fn header_only_png(side: u32) -> Vec<u8> {
+        fn crc(bytes: &[u8]) -> u32 {
+            !bytes.iter().fold(!0u32, |c, &b| {
+                (0..8).fold(c ^ u32::from(b), |c, _| if c & 1 == 1 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 })
+            })
+        }
+        let mut chunk = b"IHDR".to_vec();
+        chunk.extend(side.to_be_bytes());
+        chunk.extend(side.to_be_bytes());
+        chunk.extend([8, 6, 0, 0, 0]);
+        let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+        out.extend(13u32.to_be_bytes());
+        out.extend(&chunk);
+        out.extend(crc(&chunk).to_be_bytes());
+        out
+    }
+
+    #[test]
+    fn an_image_claiming_to_be_huge_is_left_out_like_an_undecodable_one() {
+        // Nothing traced, so the mask is its whole box, as for a broken image.
+        let document = image_masked(&format!("data:image/png;base64,{}", base64(&header_only_png(10_000))));
+        assert_eq!(document.elements.len(), 1);
+        let area = area(&document.elements[0]);
+        assert!((area - 10_000.0).abs() < 1.0, "{area}");
+    }
+
+    #[test]
+    fn deep_nesting_is_refused_before_usvg_recurses_into_it() {
+        let levels = 10_000;
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">{}<rect width="5" height="5"/>{}</svg>"#,
+            "<g>".repeat(levels),
+            "</g>".repeat(levels)
+        );
+        let result = read(svg.as_bytes(), &CancelToken::new());
+        assert!(matches!(result, Err(Error::InputTooComplex(_))), "{result:?}");
     }
 
     #[test]
