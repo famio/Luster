@@ -99,7 +99,7 @@ private func components(_ color: LusterColor) -> [Float] {
     components(color.cgColor)
 }
 
-private func fixture(_ name: String) -> URL {
+func fixture(_ name: String) -> URL {
     URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent("fixtures/svg/\(name)")
 }

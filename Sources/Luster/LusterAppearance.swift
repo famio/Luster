@@ -44,25 +44,6 @@ public enum LusterEntrance: String, Sendable, Hashable, CaseIterable {
     case flipDown
 }
 
-/// The raw value is the lighting's name, for a command line or a setting.
-public enum LusterLighting: String, Sendable, Hashable, CaseIterable {
-    /// A product photographer's studio: strip lights that sweep across the
-    /// enamel as a band of sheen when the badge turns, over a dim tent that
-    /// keeps plated lines their colour at any angle, and no lamps. The
-    /// enamel shows the colours the document paints.
-    case showcase
-    /// For checking a badge's shape: lamps alone, no reflections, and nothing
-    /// that shines.
-    case off
-
-    var core: LusterCore.Lighting {
-        switch self {
-        case .showcase: .showcase
-        case .off: .off
-        }
-    }
-}
-
 /// What to strike. Changing any of it rebuilds the badge.
 ///
 /// A badge is the art's silhouette in metal, its fills set into it as enamel
