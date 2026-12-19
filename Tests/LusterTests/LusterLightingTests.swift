@@ -115,12 +115,15 @@ import Testing
     }
     #expect(scene.appearance == asked.last)
     let last = scene.shownEnvironment
-    #expect(last != nil && Environments.keys.last == last)
+    #expect(last != nil && Environments.keys.contains(last!))
     // Held a while, then let go: kept. Those passed through were not.
     try await Task.sleep(for: .milliseconds(600))
     await scene.apply(.init())
     #expect(Environments.keys.contains(last!))
-    let passed = Set(Environments.keys).subtracting([last!])
+    // The cache is the process's, and other tests use it at once: only the
+    // panoramas asked for here count.
+    let ours = Set(try asked.map { try LusterScene.studio($0.lighting).environmentKey })
+    let passed = Set(Environments.keys).intersection(ours).subtracting([last!])
     #expect(passed.count <= 1, "\(passed)")
 }
 
