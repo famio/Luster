@@ -159,6 +159,8 @@ private fun dev.famio.luster.core.LusterException.translated(): Exception = when
     is dev.famio.luster.core.LusterException.InputTooComplex -> LusterException.InputTooComplex(reason)
     is dev.famio.luster.core.LusterException.NothingToMint -> LusterException.NothingToMint()
     is dev.famio.luster.core.LusterException.Internal -> LusterException.EngineFailure(reason)
+    // Only a lighting's own calls give this, and this side makes none yet.
+    is dev.famio.luster.core.LusterException.InvalidLighting -> LusterException.EngineFailure(reason)
     is dev.famio.luster.core.LusterException.Cancelled -> CancellationException("the mint was given up")
 }
 

@@ -22,6 +22,7 @@ enum Feedback {
         case .tooLarge(let bytes): return "Too large: \(bytes / 1024) KB."
         case .unreadableSource(let reason): return "Couldn't read it: \(reason)"
         case .engineFailure(let reason): return "The engine went wrong: \(reason)"
+        case .invalidLighting(let reason): return "Not a lighting: \(reason)"
         }
     }
 
