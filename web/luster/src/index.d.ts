@@ -18,7 +18,9 @@ export type LusterErrorKind =
   /** The URL could not be fetched. */
   | 'unreadableSource'
   /** The engine itself went wrong: a bug, not the document's doing. */
-  | 'engineFailure';
+  | 'engineFailure'
+  /** A lighting that is none, or of a newer version than this engine reads. */
+  | 'invalidLighting';
 
 /** Why a badge could not be made: the document, its source, or the engine. */
 export class LusterError extends Error {
@@ -98,6 +100,61 @@ export class LusterBadge {
   glb(options?: { scale?: number; metal?: Rgba; signal?: AbortSignal }): Promise<Uint8Array>;
 }
 
+/** Linear RGB, each 0 to 1. */
+export type LusterLightingColor = [number, number, number];
+
+/** A light the badge reflects, painted into the panorama around it. Angles
+ *  are radians: azimuth from the camera's side (0) towards +x, elevation
+ *  up from the horizon. */
+export interface LusterPanel {
+  azimuth?: number;
+  elevation?: number;
+  /** Angular size, radians, 0.01 to 3. */
+  width?: number;
+  height?: number;
+  roll?: number;
+  shape?: 'ellipse' | 'rounded' | 'rectangle';
+  /** How soft its edge is, 0 to 1. */
+  softness?: number;
+  color?: LusterLightingColor;
+  intensity?: number;
+  /** How it fades towards its top and its bottom. */
+  falloff?: [number, number];
+}
+
+/** A light that shines on the badge: from far away unless it has a
+ *  `distance` (in the badge's longer side), and a spot if it also has a
+ *  `cone` (half-angle, radians). `intensity` is its brightness at the
+ *  badge's centre. */
+export interface LusterLamp {
+  azimuth?: number;
+  elevation?: number;
+  color?: LusterLightingColor;
+  intensity?: number;
+  distance?: number | null;
+  cone?: number | null;
+  coneSoftness?: number;
+  /** Rides on the camera rather than standing in the studio. */
+  followsCamera?: boolean;
+}
+
+/** A lighting: the studio a badge is lit in, in the JSON every platform
+ *  reads. What it leaves out takes its default; at most 32 panels, 8 lamps
+ *  and 8 surround stops. */
+export interface LusterLighting {
+  version?: number;
+  panels?: LusterPanel[];
+  lamps?: LusterLamp[];
+  /** The colour around the badge, graded by elevation. */
+  surround?: { elevation: number; color: LusterLightingColor }[];
+  /** `polished` metal and glassy enamel, or `matte`, for a badge's shape. */
+  surfaces?: 'polished' | 'matte';
+  /** EV, -5 to 5. */
+  exposure?: number;
+  /** Radians about the vertical. */
+  rotation?: number;
+}
+
 /** An SVG: its text, its bytes, or an http(s) URL fetched with
  *  `Luster.loader`. */
 export type LusterSource = string | URL | Uint8Array | ArrayBuffer;
@@ -116,6 +173,11 @@ export declare const Luster: {
   version(): Promise<string>;
   /** The engine's metals. */
   metals(): Promise<{ gold: Rgba; silver: Rgba; copper: Rgba }>;
+  /** A lighting with every field written, as views read it: `showcase`,
+   *  `off`, or one of the page's own, kept to what it can hold. A starting
+   *  point for one's own studio. Fails with a `LusterError` of kind
+   *  `invalidLighting`. */
+  lighting(lighting: 'showcase' | 'off' | LusterLighting | string): Promise<Required<LusterLighting>>;
   /** Mints a badge in a worker, off the thread that draws. At most two mints
    *  run at once across the page; the rest wait their turn. Recent badges are
    *  kept by their bytes and options, so asking again is immediate, and asking

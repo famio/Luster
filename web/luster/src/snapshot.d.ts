@@ -1,11 +1,16 @@
-import type { LusterBadge, LusterSource, MintOptions, Rgba } from './index.js';
+import type { LusterBadge, LusterLighting, LusterSource, MintOptions, Rgba } from './index.js';
 
 export interface LusterStillOptions {
   /** `gold`, `silver`, `copper`, a `#rrggbb` colour, or a colour in sRGB
    *  from 0 to 1. The engine's pale gold unless given. */
   metal?: 'gold' | 'silver' | 'copper' | string | Omit<Rgba, 'a'> | null;
-  /** `showcase`, the studio the badge is made for, or `off`: lamps alone. */
-  lighting?: 'showcase' | 'off';
+  /** `showcase`, the studio the badge is made for, `off`, lamps alone, or
+   *  a lighting of the page's own. Fails with a `LusterError` of kind
+   *  `invalidLighting` for one that cannot be read. */
+  lighting?: 'showcase' | 'off' | LusterLighting;
+  /** EV brighter, and radians turned, on top of the lighting's own. */
+  lightingExposure?: number;
+  lightingRotation?: number;
   /** About x and about y, radians; the resting pose unless given. */
   tilt?: number;
   spin?: number;

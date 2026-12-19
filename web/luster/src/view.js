@@ -4,7 +4,7 @@
 // about it; a double tap puts it back.
 import { Luster } from './index.js';
 import { LusterError } from './errors.js';
-import { Stage, lightingOf, metalColor, studio as setUpStudio } from './stage.js';
+import { Stage, lightingSource, metalColor, studio as setUpStudio } from './stage.js';
 
 const TEMPLATE = `
 <style>
@@ -90,6 +90,8 @@ export class LusterView extends HTMLElement {
     'src',
     'metal',
     'lighting',
+    'lighting-exposure',
+    'lighting-rotation',
     'metal-lines',
     'without-hidden-faces',
     'zoomable',
@@ -250,14 +252,51 @@ export class LusterView extends HTMLElement {
 
   #metal = null;
 
-  /** `showcase`, the studio the badge is made for, or `off`: lamps alone,
-   *  for looking at its shape. */
+  /** `showcase`, the studio the badge is made for, `off`, lamps alone, for
+   *  looking at its shape, or a lighting of the page's own, an object in the
+   *  JSON every platform reads. A name is the `lighting` attribute; an
+   *  object is copied as it is set, and given back as it was. */
   get lighting() {
-    return lightingOf(this.getAttribute('lighting'));
+    if (this.#lighting !== null) return JSON.parse(this.#lighting);
+    return this.getAttribute('lighting') === 'off' ? 'off' : 'showcase';
   }
 
   set lighting(value) {
-    this.setAttribute('lighting', value);
+    if (value && typeof value === 'object') {
+      this.#lighting = JSON.stringify(value);
+      this.#appear();
+    } else {
+      this.#lighting = null;
+      if (value === null || value === undefined) this.removeAttribute('lighting');
+      else this.setAttribute('lighting', value);
+      // The same name as before changes no attribute, but may replace an
+      // object.
+      this.#appear();
+    }
+  }
+
+  /** A lighting given as an object, as JSON. */
+  #lighting = null;
+
+  /** EV the lighting is brought up by, or down below zero, on top of its
+   *  own exposure: 0 unless given. */
+  get lightingExposure() {
+    return this.#number('lighting-exposure') ?? 0;
+  }
+
+  set lightingExposure(value) {
+    this.#setNumber('lighting-exposure', value);
+  }
+
+  /** Radians the lighting is turned by about the vertical, on top of its
+   *  own rotation, its panorama and the lamps that do not follow the
+   *  camera: 0 unless given. */
+  get lightingRotation() {
+    return this.#number('lighting-rotation') ?? 0;
+  }
+
+  set lightingRotation(value) {
+    this.#setNumber('lighting-rotation', value);
   }
 
   get metalLines() {
@@ -407,6 +446,10 @@ export class LusterView extends HTMLElement {
       // The attribute set over a colour given as an object takes its place.
       if (value !== null) this.#metal = null;
       this.#appear();
+    } else if (name === 'lighting') {
+      // The attribute set over a lighting given as an object takes its place.
+      if (value !== null) this.#lighting = null;
+      this.#appear();
     } else if (name === 'zoomable') {
       if (!this.zoomable) {
         this.#pinch = null;
@@ -446,6 +489,8 @@ export class LusterView extends HTMLElement {
       'src',
       'metal',
       'lighting',
+      'lightingExposure',
+      'lightingRotation',
       'metalLines',
       'withoutHiddenFaces',
       'momentum',
@@ -540,7 +585,7 @@ export class LusterView extends HTMLElement {
       }
       this.#pose();
       if (this.#badge) {
-        stage.show(this.#badge, this.#appearance());
+        this.#show(this.#badge);
         this.#draw();
         if (!this.#settled) this.#settle();
         this.#turnOn();
@@ -608,7 +653,7 @@ export class LusterView extends HTMLElement {
     if (this.#empty()) {
       this.#badge = null;
       this.#entering = null;
-      this.#stage?.show(null, this.#appearance());
+      if (this.#stage) this.#show(null);
       this.#settled = false;
       this.#emptied++;
       this.#draw();
@@ -635,7 +680,7 @@ export class LusterView extends HTMLElement {
       // again.
       this.#turningScale = 1;
       this.#tried = null;
-      this.#stage?.show(badge, this.#appearance());
+      if (this.#stage) this.#show(badge);
       this.#enter();
       this.#report('ready', badge, null);
       if (!this.#settled) this.#settle();
@@ -678,12 +723,39 @@ export class LusterView extends HTMLElement {
 
   #appearance() {
     const metals = this.#studio?.metals;
-    return { metal: metalColor(this.#metal ?? this.getAttribute('metal'), metals), lighting: this.lighting };
+    return { metal: metalColor(this.#metal ?? this.getAttribute('metal'), metals), lighting: this.#lit() };
+  }
+
+  /** The lighting the studio builds of what is set; one it cannot read
+   *  leaves the last it could, and is told on the console. */
+  #lit() {
+    const source = this.#lighting ?? lightingSource(this.getAttribute('lighting'));
+    try {
+      this.#litBy = this.#studio.lighting(source, this.lightingExposure, this.lightingRotation);
+    } catch (e) {
+      console.error('luster: the lighting could not be read', e);
+      this.#litBy ??= this.#studio.lighting('showcase');
+    }
+    return this.#litBy;
+  }
+
+  #litBy = null;
+
+  /** Puts `badge` on stage, and draws again once a lighting still being
+   *  painted has come. */
+  #show(badge) {
+    const stage = this.#stage;
+    stage.show(badge, this.#appearance()).then(() => {
+      if (stage === this.#stage) this.#draw();
+    }, (e) => console.error('luster: the lighting could not be painted', e));
   }
 
   #appear() {
-    if (!this.#stage) return;
-    this.#stage.plate(this.#appearance());
+    const stage = this.#stage;
+    if (!stage) return;
+    stage.plate(this.#appearance()).then(() => {
+      if (stage === this.#stage) this.#draw();
+    }, (e) => console.error('luster: the lighting could not be painted', e));
     this.#draw();
   }
 

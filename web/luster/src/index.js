@@ -11,9 +11,9 @@ const MAXIMUM_BYTES = 20 << 20;
 let mints;
 const page = () => (mints ??= new Mints({ spawn: () => new Engine() }));
 
-async function ask(op) {
+async function ask(op, args) {
   try {
-    return await askHelper(op);
+    return await askHelper(op, args);
   } catch (e) {
     throw engineError(e);
   }
@@ -49,6 +49,20 @@ export const Luster = {
   /** The engine's metals: its pale gold, silver and copper. */
   metals() {
     return ask('metals');
+  },
+
+  /**
+   * A lighting with every field written, as views read it: `showcase`,
+   * `off`, or a lighting of the page's own, an object or its JSON, kept to
+   * what it can hold. A starting point for one's own studio. Fails with a
+   * `LusterError` of kind `invalidLighting` for what is no lighting, or one
+   * of a newer version than this engine reads.
+   *
+   * @param {'showcase' | 'off' | object | string} lighting
+   */
+  async lighting(lighting) {
+    const asked = lighting && typeof lighting === 'object' ? JSON.stringify(lighting) : String(lighting);
+    return JSON.parse(await ask('lighting', { lighting: asked }));
   },
 
   /**

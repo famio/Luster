@@ -74,19 +74,27 @@ const ops = {
     return engine.version();
   },
 
-  /** What a view lights every badge with: the panorama it reflects, what a
-   *  diffuse surface receives from it, and the reverse's sandblast. */
+  /** What every view starts with: the showcase's panorama and the
+   *  reverse's sandblast. */
   studio({ irradianceSize }) {
-    const read = (texture) => {
-      const out = { width: texture.width, height: texture.height, rgba: texture.rgba };
-      texture.free();
-      return out;
-    };
-    const panorama = read(engine.showcaseEnvironment());
-    const irradiance = read(engine.showcaseIrradiance(irradianceSize));
     const sandblast = read(engine.sandblast());
-    const transfer = [panorama, irradiance, sandblast].map((t) => t.rgba.buffer);
-    return [{ panorama, irradiance, sandblast }, transfer];
+    const [showcase, transfer] = environment(engine.StudioLighting.showcase(), irradianceSize);
+    return [{ showcase, sandblast }, [...transfer, sandblast.rgba.buffer]];
+  },
+
+  /** A lighting's panorama, painted here: the page's thread is left to draw. */
+  environment({ lighting, irradianceSize }) {
+    return environment(new engine.StudioLighting(lighting), irradianceSize);
+  },
+
+  /** A lighting read from its JSON, every field written. */
+  lighting({ lighting }) {
+    const studio = lighting === 'showcase' ? engine.StudioLighting.showcase() : lighting === 'off' ? engine.StudioLighting.off() : new engine.StudioLighting(lighting);
+    try {
+      return studio.toJson();
+    } finally {
+      studio.free();
+    }
   },
 
   metals() {
@@ -99,6 +107,24 @@ const ops = {
     return { gold: read(engine.defaultGold), silver: read(engine.silver), copper: read(engine.copper) };
   },
 };
+
+function read(texture) {
+  const out = { width: texture.width, height: texture.height, rgba: texture.rgba };
+  texture.free();
+  return out;
+}
+
+/** Paints `lighting`'s panorama and lets go of it. */
+function environment(lighting, irradianceSize) {
+  try {
+    const painted = lighting.environment(irradianceSize);
+    const out = { key: painted.key, range: painted.range, panorama: read(painted.panorama), irradiance: read(painted.irradiance) };
+    painted.free();
+    return [out, [out.panorama.rgba.buffer, out.irradiance.rgba.buffer]];
+  } finally {
+    lighting.free();
+  }
+}
 
 self.onmessage = async ({ data }) => {
   const { call, op } = data;
