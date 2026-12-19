@@ -14,14 +14,21 @@ func flagValue(_ flag: String) -> String? {
 // start now, while the window is coming up.
 LusterEngine.prewarm()
 
-// `--lighting`, `--appearance light|dark` and `--open art.svg` are for
-// photographing the same badge the same way twice.
+// `--lighting showcase|off|studio.json`, `--appearance light|dark` and
+// `--open art.svg` are for photographing the same badge the same way twice.
 MainActor.assumeIsolated {
     if let name = flagValue("--appearance") {
         NSApplication.shared.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
     }
-    if let lighting = flagValue("--lighting").flatMap(LusterLighting.init(rawValue:)) {
-        AppModel.shared.lighting = lighting
+    // A lighting by name, or a studio's JSON from a file.
+    if let asked = flagValue("--lighting") {
+        do {
+            AppModel.shared.lighting =
+                try LusterLighting(named: asked)
+                ?? LusterLighting(json: Data(contentsOf: URL(fileURLWithPath: asked)))
+        } catch {
+            FileHandle.standardError.write(Data("--lighting \(asked): \(error)\n".utf8))
+        }
     }
     if let path = flagValue("--open") {
         AppModel.shared.load(url: URL(fileURLWithPath: path))
