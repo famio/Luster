@@ -61,7 +61,14 @@ extension XCTestCase {
     @MainActor
     func moveAndReset(_ app: XCUIApplication) {
         let slider = app.sliders["Resting spin"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 10), "no Resting spin slider")
+        // A table makes a row only as it comes on screen: below the
+        // lighting's rows, the slider may be further down than one screen.
+        _ = slider.waitForExistence(timeout: 10)
+        for _ in 0..<3 where !slider.exists {
+            app.swipeUp()
+            _ = slider.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(slider.exists, "no Resting spin slider")
         // Clear of the screen's bottom, where a drag on the slider can miss.
         app.swipeUp()
         let reset = app.buttons["Reset Resting spin"]
