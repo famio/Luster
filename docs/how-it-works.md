@@ -166,10 +166,10 @@ build's on Apple and Android and pixel-identical on the web.
   flutter_scene's tone curves keep a colour's saturation as it brightens, where
   RealityKit's let it fade towards white, so the widget draws with no curve of its own
   and reads the result through RealityKit's, measured into a table
-  (`LusterShot --tone-table`). Under a studio with no lamps, the showcase among them, the badge is
-  drawn with its own shader (`shaders/luster_badge.frag`): flutter_scene's standard
-  image-based lighting and nothing else, without the cost of the lamps, shadows and fog
-  the standard material carries. A studio with lamps is drawn with the standard
+  (`LusterShot --tone-table`). Under a studio with no lamps, the showcase among them,
+  the badge is drawn with its own shader (`shaders/luster_badge.frag`): flutter_scene's
+  standard image-based lighting and nothing else, without the cost of the lamps, shadows
+  and fog the standard material carries. A studio with lamps is drawn with the standard
   material, which adds the panorama's light to theirs. The badge is drawn every frame
   only while it turns, and on a GPU too slow for full resolution the widget starts each
   turn coarser.
