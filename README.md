@@ -255,11 +255,11 @@ another.
 
 Changing the panels or the surround paints a new panorama. It is painted off the main
 thread, which takes from a few tens of milliseconds to a few hundred, by device; on
-Android, handing it to the GPU then holds the main thread for about a tenth of a
-second (measured on an emulator). The badge keeps the lighting it has until the new one is ready, and of several
-set in a row only the last is painted. The last few panoramas shown are kept, so going
-back to one is immediate, and the showcase's always is. Changing only exposure,
-rotation, lamps or surfaces never paints.
+Android, handing it to the GPU then holds the main thread for about a tenth of a second
+(measured on an emulator). The badge keeps the lighting it has until the new one is
+ready, and of several set in a row only the last is painted. The last few panoramas
+shown are kept, so going back to one is immediate, and the showcase's always is.
+Changing only exposure, rotation, lamps or surfaces never paints.
 
 ## Without a view
 
