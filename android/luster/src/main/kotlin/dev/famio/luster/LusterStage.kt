@@ -246,7 +246,11 @@ class LusterStage(private val context: Context) {
     var released = false
         private set
 
-    private val engine = Engine.create()
+    // Filament draws one directional light unless asked for more: a dominant
+    // one and up to four others, none of which casts a shadow here.
+    private val engine = Engine.Builder()
+        .config(Engine.Config().apply { enableMultipleDirectionalLights = true })
+        .build()
     private val renderer = engine.createRenderer()
     private val scene = engine.createScene()
     private val view = engine.createView()
@@ -341,7 +345,7 @@ class LusterStage(private val context: Context) {
         view.blendMode = com.google.android.filament.View.BlendMode.TRANSLUCENT
         renderer.clearOptions = Renderer.ClearOptions().apply {
             clear = true
-            clearColor = floatArrayOf(0f, 0f, 0f, 0f)
+            clearColor = doubleArrayOf(0.0, 0.0, 0.0, 0.0)
         }
         relight()
     }
@@ -880,8 +884,9 @@ class LusterStage(private val context: Context) {
         frame()
         renderer.clearOptions = Renderer.ClearOptions().apply {
             clear = true
-            clearColor = background?.let { floatArrayOf(it.red.linear(), it.green.linear(), it.blue.linear(), 1f) }
-                ?: floatArrayOf(0f, 0f, 0f, 0f)
+            clearColor = background?.let {
+                doubleArrayOf(it.red.linear().toDouble(), it.green.linear().toDouble(), it.blue.linear().toDouble(), 1.0)
+            } ?: doubleArrayOf(0.0, 0.0, 0.0, 0.0)
         }
         val chain = engine.createSwapChain(size, size,
             SwapChainFlags.CONFIG_TRANSPARENT or SwapChainFlags.CONFIG_READABLE)
