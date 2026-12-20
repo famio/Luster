@@ -25,14 +25,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * The View demo: the same as the Compose app, with `dev.famio.luster.LusterView`
- * laid out in Android Views. The badge is above, and below it a table of rows
- * that open another source, set the metal lines, the metal, the lighting, the
- * resting tilt and spin, the auto rotation speed, the entrance and how long it
- * takes, and export the badge as a GLB. Picking an entrance puts a new badge
- * view in the old one's place, so it brings the badge on from the resting pose
- * as a new view does. The table scrolls down to the window's bottom edge,
- * under the navigation bar. A badge that cannot be made says why where it would be;
+ * The View demo: the same as the Compose app, with
+ * `dev.famio.luster.LusterView` laid out in Android Views. The badge is above,
+ * and below it a table of rows that open another source, set the metal lines,
+ * the metal, the lighting and its exposure and rotation, the resting tilt and
+ * spin, the auto rotation speed, the entrance and how long it takes, and export
+ * the badge as a GLB. Picking an entrance puts a new badge view in the old
+ * one's place, so it brings the badge on from the resting pose as a new view
+ * does. The table scrolls down to the window's bottom edge, under the
+ * navigation bar. A badge that cannot be made says why where it would be;
  * `--ez status true` shows a status line under the table. See [Launch] for
  * what adb can set.
  */
@@ -143,7 +144,8 @@ class MainActivity : AppCompatActivity() {
         sourceRow = addRow(table, R.layout.row, "Source", R.drawable.ic_folder, "›")
         sourceRow.setOnClickListener { openSvg.launch(arrayOf("image/svg+xml")) }
         addMenuRows(table, DemoMenu.metalLines, DemoMenu.metal, DemoMenu.lighting)
-        addSliderRows(table, DemoSlider.restingTilt, DemoSlider.restingSpin, DemoSlider.autoRotationSpeed)
+        addSliderRows(table, DemoSlider.lightingExposure, DemoSlider.lightingRotation,
+                      DemoSlider.restingTilt, DemoSlider.restingSpin, DemoSlider.autoRotationSpeed)
         addMenuRows(table, DemoMenu.entrance)
         addSliderRows(table, DemoSlider.entranceDuration)
         exportRow = addRow(table, R.layout.row, "Export GLB", R.drawable.ic_export, null)

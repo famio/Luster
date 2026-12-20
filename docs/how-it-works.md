@@ -90,7 +90,8 @@ another meet across hairline seams, which are closed first so none shows.
 Gold is fully metallic, so a generated panorama does the lighting: the showcase, below,
 which every appearance reflects. `off` is for looking at a badge's shape instead: key,
 fill and back lights and a headlight on the camera, no panorama, and nothing that
-shines.
+shines. Both are studios written out as data (`studio.rs`), and an app's own studio is
+the same data, so every lighting takes the same path ([Studios](#studios)).
 
 No two renderers agree on what a light is worth: RealityKit tone maps, Filament works
 in real photometric units and tone maps its own way, and flutter_scene draws through
@@ -114,6 +115,37 @@ from going black at any angle. The enamel is seen as through a polarizer, which 
 half its glare and leaves the metal's alone, as enamel badges are photographed. Exposed
 for the enamel, it shows the colours the document paints.
 
+## Studios
+
+A studio is panels, lamps, a surround, a finish for the surfaces, an exposure and a
+rotation, read from one JSON on every platform and kept to its limits in the engine
+before anything uses it, however it was built. The engine hands each renderer what it
+needs: the panorama, each material's finish, the lamps placed for the badge, and the
+numbers that expose them on that renderer.
+
+- **Panels** are painted into an equirectangular panorama with the surround behind
+  them. Each is a flat panel facing the badge, measured as the badge sees it, so it keeps
+  its shape wherever it hangs rather than stretching toward the poles. Painting is the
+  costly part, so a panorama is named by a hash of its panels and surround alone: two
+  studios that differ only in lamps, exposure, rotation or finish share one. The engine
+  keeps the last few it painted, and each platform keeps the last few it has turned into
+  its renderer's form once they are off screen; the showcase's is kept for good. A view
+  keeps the lighting it has until the new one is ready, and of several asked for in a
+  row only the last is made.
+- **Rotation** turns the panorama as it is sampled and the lamps as they are placed, so
+  it paints nothing. **Exposure** scales every light.
+- **Lamps** are directional, or with a distance points, or with a cone too spots. A
+  lamp's intensity is its brightness at the badge's centre: a point or a spot is given
+  the renderer as that times its distance squared, so moving it changes the shading's
+  direction and fall-off across the badge, not how bright the badge is. Its colour is
+  linear on every renderer.
+- **Surfaces**: `polished` is the finishes the showcase has always had; `matte` is
+  `off`'s.
+
+The presets give exactly what they gave before studios existed: the tests compare their
+presets and finishes field by field, and their stills are byte-identical to the old
+build's on Apple and Android and pixel-identical on the web.
+
 ## Renderers
 
 - **Apple** — RealityKit. On iOS, `LusterView` and `LusterUIView` are drawn by an
@@ -124,17 +156,25 @@ for the enamel, it shows the colours the document paints.
   in between, shaded with gltfio's ubershaders as the same badge's glTF would be. The
   studio is built as a cubemap at runtime, so no baked environment travels with the
   app. A frame is drawn only when something has changed: a badge at rest is drawn
-  once, and the surface keeps it.
+  once, and the surface keeps it. Filament 1.70 draws one directional light, the
+  brightest; lamps past the fifth are given it as points far off along their direction,
+  as bright at the badge. A point or a spot fades to nothing at its falloff, so that is
+  set twenty times its distance, where the fade has hardly begun at the badge.
 - **Flutter** — flutter_scene, in Dart rather than a platform view: the engine hands
   over the meshes and the sheet of colours, and the widget builds the scene.
   flutter_scene's tone curves keep a colour's saturation as it brightens, where
   RealityKit's let it fade towards white, so the widget draws with no curve of its own
   and reads the result through RealityKit's, measured into a table
-  (`LusterShot --tone-table`). Under the showcase the badge is drawn with its own shader
-  (`shaders/luster_badge.frag`): flutter_scene's standard image-based lighting and
-  nothing else, without the cost of the lamps, shadows and fog the standard material
-  carries. The badge is drawn every frame only while it turns, and on a GPU too slow
+  (`LusterShot --tone-table`). Under a studio with no lamps, the showcase among them,
+  the badge is drawn with its own shader (`shaders/luster_badge.frag`): flutter_scene's
+  standard image-based lighting and nothing else, without the cost of the lamps, shadows
+  and fog the standard material carries. A studio with lamps is drawn with the standard
+  material, which adds the panorama's light to theirs. The badge is drawn every frame only while it turns, and on a GPU too slow
   for full resolution the widget starts each turn coarser.
+- **Web** — three.js, with the engine in module workers. Where a studio has both a
+  panorama and lamps, the badge's material reflects the panorama alone and the lamps
+  are drawn over it as a second pass of the same mesh, added to the first, so the
+  panorama keeps the shading the other renderers give it.
 
 ## Concurrency
 

@@ -100,6 +100,31 @@ double _stop(SliderSpec spec, double value) =>
 
 String _radians(double value) => '${value >= 0 ? '+' : ''}${value.toStringAsFixed(2)} rad';
 
+/// Stops brighter, or darker below zero, than the lighting picked: +1 is
+/// twice as bright.
+final SliderSpec lightingExposureSlider = (
+  title: 'Lighting exposure',
+  icon: CupertinoIcons.sun_max,
+  min: -2.0,
+  max: 2.0,
+  perUnit: 10,
+  reset: 0,
+  text: (double v) => '${v >= 0 ? '+' : ''}${v.toStringAsFixed(1)} EV',
+);
+
+/// How far the lighting is turned about the vertical, radians:
+/// counterclockwise seen from above, as a positive auto rotation turns the
+/// badge.
+final SliderSpec lightingRotationSlider = (
+  title: 'Lighting rotation',
+  icon: CupertinoIcons.arrow_counterclockwise_circle,
+  min: -3.14,
+  max: 3.14,
+  perUnit: 100,
+  reset: 0,
+  text: _radians,
+);
+
 /// How far the badge leans back at rest, radians, within the limit a drag has.
 final SliderSpec restingTiltSlider = (
   title: 'Resting tilt',
@@ -173,6 +198,11 @@ class _DemoPageState extends State<DemoPage> {
     'off' => LusterLighting.off,
     _ => LusterLighting.showcase,
   };
+
+  /// What the two sliders under the lighting set; they keep their values
+  /// when another lighting is picked.
+  double lightingExposure = 0;
+  double lightingRotation = 0;
 
   /// How fast the badge turns on its own, radians a second; 0, it does not.
   /// Negative turns it the other way.
@@ -349,7 +379,11 @@ class _DemoPageState extends State<DemoPage> {
               options: LusterOptions(metalLines: metalLines),
               appearance: LusterAppearance(
                 metal: metals.firstWhere((m) => m.$1 == metal).$2(),
-                lighting: lighting,
+                // A lighting of one's own is read from the engine's, so only
+                // once a slider is moved, which waits for the engine.
+                lighting: lightingExposure == 0 && lightingRotation == 0
+                    ? lighting
+                    : lighting.copyWith(exposure: lightingExposure, rotation: lightingRotation),
               ),
               restingTilt: restingTilt,
               restingSpin: restingSpin,
@@ -415,6 +449,22 @@ class _DemoPageState extends State<DemoPage> {
                                 choices: lightings,
                                 selected: lighting,
                                 onSelected: (v) => setState(() => lighting = v),
+                              ),
+                              SliderRow(
+                                spec: lightingExposureSlider,
+                                value: lightingExposure,
+                                onChanged: (v) async {
+                                  await Luster.init();
+                                  if (mounted) setState(() => lightingExposure = v);
+                                },
+                              ),
+                              SliderRow(
+                                spec: lightingRotationSlider,
+                                value: lightingRotation,
+                                onChanged: (v) async {
+                                  await Luster.init();
+                                  if (mounted) setState(() => lightingRotation = v);
+                                },
                               ),
                               SliderRow(
                                 spec: restingTiltSlider,

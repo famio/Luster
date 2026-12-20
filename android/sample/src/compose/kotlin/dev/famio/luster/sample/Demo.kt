@@ -66,14 +66,14 @@ import kotlinx.coroutines.launch
 
 /**
  * The demo: the badge above, and below it a table of rows that open another
- * source, set the metal lines, the metal, the lighting, the resting tilt and
- * spin, the auto rotation speed, the entrance and how long it takes, and
- * export the badge as a GLB. Picking an entrance makes the badge view again,
- * so it brings the badge on from the resting pose as a new view does. A badge
- * that cannot be made says why where it would be. The table scrolls down to
- * the window's bottom edge, under the navigation bar. With [showStatus], a
- * status line under the table says what the badge reports, and how long a
- * mint took.
+ * source, set the metal lines, the metal, the lighting and its exposure and
+ * rotation, the resting tilt and spin, the auto rotation speed, the entrance
+ * and how long it takes, and export the badge as a GLB. Picking an entrance
+ * makes the badge view again, so it brings the badge on from the resting pose
+ * as a new view does. A badge that cannot be made says why where it would be.
+ * The table scrolls down to the window's bottom edge, under the navigation bar.
+ * With [showStatus], a status line under the table says what the badge reports,
+ * and how long a mint took.
  */
 @Composable
 fun Demo(state: DemoState, dark: Boolean, showStatus: Boolean, modifier: Modifier = Modifier) {
@@ -175,7 +175,8 @@ fun Demo(state: DemoState, dark: Boolean, showStatus: Boolean, modifier: Modifie
                     RowDivider(dark)
                     MenuRow(menu, state, foreground)
                 }
-                for (slider in listOf(DemoSlider.restingTilt, DemoSlider.restingSpin,
+                for (slider in listOf(DemoSlider.lightingExposure, DemoSlider.lightingRotation,
+                                      DemoSlider.restingTilt, DemoSlider.restingSpin,
                                       DemoSlider.autoRotationSpeed)) {
                     RowDivider(dark)
                     SliderRow(slider, state, foreground)

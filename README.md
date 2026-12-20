@@ -149,7 +149,7 @@ LusterView(source: .url(url),
 | What to strike | `LusterOptions(metalLines:withoutHiddenFaces:)` | `LusterOptions(metalLines, withoutHiddenFaces)` | `LusterOptions(metalLines:, withoutHiddenFaces:)` |
 | How to light it | `LusterAppearance(metal:lighting:)` | `LusterAppearance(metal, lighting)` | `LusterAppearance(metal:, lighting:)` |
 | The metal | `.gold`, `.silver`, `.copper`, any `LusterColor` | `LusterColor.Gold`, `Silver`, `Copper`, … | `LusterColor.gold`, `silver`, `copper`, … |
-| The lighting | `.showcase`, `.off` | `SHOWCASE`, `OFF` | `showcase`, `off` |
+| The lighting | `.showcase`, `.off`, any `LusterLighting` | `LusterLighting.SHOWCASE`, `OFF`, … | `LusterLighting.showcase`, `off`, … |
 | What it is doing | `LusterState` `.idle / .minting / .ready / .failed` | `LusterState.Idle / Minting / Ready / Failed` | `LusterIdle / LusterMinting / LusterReady / LusterFailed` |
 | Until the badge is up | `placeholder: { state in … }`; `placeholderView` on UIKit and AppKit | `placeholder = { state -> … }`; `placeholderView` on the View | `placeholder: (context, state) => …` |
 
@@ -159,10 +159,87 @@ LusterView(source: .url(url),
 - **`withoutHiddenFaces`** — Leaves out the faces no view can see. It costs more time
   than it saves on screen, so it suits GLB files made once and loaded many times.
 - **`showcase`** lights the badge as a product photograph would; **`off`** shows its
-  shape under plain lamps, with nothing that shines.
+  shape under plain lamps, with nothing that shines. An app can also bring either up or
+  down, turn it, or light the badge in a studio of its own: [see below](#lighting).
 
 A different source or options mints again; a different appearance only re-lights and
 re-plates.
+
+### Lighting
+
+A lighting is a studio: **panels** the badge reflects, painted into the panorama round
+it, **lamps** that shine on it, the **surround** between the panels, and how its
+**surfaces** are finished. `showcase` and `off` are two such studios, and every field of
+them can be changed. Two need nothing painted again, so they suit a slider:
+
+- **`exposure`** — stops of light over the whole studio, -5 to 5: +1 is twice as bright.
+- **`rotation`** — turns the studio about the vertical, in radians, counterclockwise seen
+  from above.
+
+```swift
+var lighting = LusterLighting.showcase
+lighting.exposure = 0.5
+lighting.rotation = .pi / 4
+LusterView(source: .url(url), appearance: LusterAppearance(lighting: lighting))
+```
+
+```kotlin
+val lighting = LusterLighting.SHOWCASE.copy(exposure = 0.5f, rotation = PI.toFloat() / 4)
+```
+
+```dart
+final lighting = LusterLighting.showcase.copyWith(exposure: 0.5, rotation: pi / 4);
+```
+
+On the web these are `lighting-exposure` and `lighting-rotation`, added to the
+lighting's own.
+
+For a studio of one's own, add, move or take away lights, starting from either preset or
+from nothing:
+
+```swift
+var studio = LusterLighting.showcase
+studio.panels[0].intensity *= 2
+studio.lamps.append(LusterLamp(azimuth: -0.8, elevation: 0.4, intensity: 60, distance: 2))
+```
+
+- **Angles** are radians. An `azimuth` runs from straight ahead of the badge (0) towards
+  its right; an `elevation` up from the horizon. A panel's `width` and `height` are the
+  angles it spans as the badge sees it.
+- **A panel** is a flat light facing the badge, `rectangle`, `rounded` or `ellipse`, with
+  soft edges (`softness`) and a brightness that can fall off towards its top or bottom.
+  Its `intensity` is its radiance: the showcase's softbox overhead is 7.5 and its strips
+  3.5 to 8.
+- **A lamp** with no `distance` shines from far away. With one, in lengths of the
+  badge's longer side, it stands that far off, and with a `cone` as well (a half-angle)
+  it is a spot aimed at the badge. Its `intensity` is its brightness at the badge's
+  centre, however far it stands: `off`'s key is 110 and its fill 60. A lamp that
+  `followsCamera` is placed by the camera's view rather than the studio's, and
+  `rotation` leaves it where it is.
+- **Colours** of panels, lamps and the surround are linear RGB.
+- **`surfaces`** — `polished` (glossy gold and enamel) suits panels: lamps alone leave
+  polished metal dark. `matte` suits lamps: panels alone hardly light it.
+- **Limits** — at most 32 panels, 8 lamps and 8 surround stops; past that, and any number
+  out of its range, is kept to what the engine can hold. What a studio leaves out takes
+  its default. On Android, Filament draws only the brightest of the far-away lamps for
+  now (as it always has for `off`), and lamps past the fifth become far-off points.
+
+The enamel takes its colour from what the badge's face seldom points at, so a studio
+lights it best with large panels high overhead and high to either side, darkness
+straight ahead, and narrow strips at the angles a face turns through: those cross the
+enamel as a band of sheen rather than wash it out. `showcase` is laid out that way, and
+is the place to start.
+
+Every platform reads and writes the same JSON: `json()` and `init(json:)` (Swift),
+`toJson()` and `fromJson()` (Kotlin, Dart), and on the web the `lighting` property takes
+the object and `Luster.lighting()` gives one. A studio built in one app looks the same in
+another.
+
+A new set of panels or a new surround is painted off the main thread the first time,
+which takes a few tens of milliseconds to a few hundred, by device. The badge keeps the
+lighting it has meanwhile, and of several set in a row only the last is painted. The
+last few shown are kept, and the presets always are. Exposure, rotation, lamps and
+surfaces never need a panorama painted.
 
 ## Without a view
 
@@ -220,6 +297,9 @@ platform:
 | `invalidSvg`, `inputTooComplex`, `nothingToMint` | The document |
 | `tooLarge`, `unreadableSource` | Where it came from |
 | `engineFailure` | A bug |
+
+Reading a lighting's JSON that is not one, or is a newer version than the engine knows,
+throws `invalidLighting` the same way.
 
 ## From the web
 
@@ -377,7 +457,8 @@ See [the package's README](flutter/luster/README.md) for the setup.
 ### Web
 
 The engine runs in module workers and `<luster-view>` draws with three.js, which the
-page provides. Its settings are attributes: `src`, `metal`, `lighting`, `metal-lines`,
+page provides. Its settings are attributes: `src`, `metal`, `lighting`,
+`lighting-exposure` (EV) and `lighting-rotation` (radians), `metal-lines`,
 `without-hidden-faces`, `resting-tilt` and `resting-spin` (radians), `auto-rotate`,
 which is off unless there, `auto-rotate-speed` (radians a second), and `momentum` and `zoomable`, which are on unless set to
 `"false"`. See [the package's README](web/luster/README.md) for bundlers, CDNs and the
@@ -387,7 +468,7 @@ rest.
 
 | | |
 | --- | --- |
-| `Examples/LusterDemo` | The iOS demos: open an SVG, pick the lines, the metal, the light, how it turns on its own, the pose it opens on and how it comes on, save a GLB. Two apps, the same demo in each framework: `LusterDemo-SwiftUI` (`LusterView`) and `LusterDemo-UIKit` (`LusterUIView`). `xcodegen generate` first |
+| `Examples/LusterDemo` | The iOS demos: open an SVG, pick the lines, the metal, the light and its exposure and rotation, how it turns on its own, the pose it opens on and how it comes on, save a GLB. Two apps, the same demo in each framework: `LusterDemo-SwiftUI` (`LusterView`) and `LusterDemo-UIKit` (`LusterUIView`). `xcodegen generate` first |
 | `android/sample` | The Android demos, the same two ways: Luster Compose and Luster View, the second with Views alone. `cd android && ./gradlew :sample:installComposeDebug` or `:sample:installViewsDebug` |
 | `flutter/luster/example` | The Flutter demo. `cd flutter/luster/example && fvm flutter run`, after `Scripts/build-flutter-xcframework.sh` for iOS and macOS |
 | `Apps/LusterMac` | A macOS app: drop an SVG, pick the metal, the lighting and the lines, export a GLB. A notarized build is on each [release](https://github.com/famio/Luster/releases); `Apps/LusterMac/make-app.sh` builds one |
