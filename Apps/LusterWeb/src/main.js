@@ -4,6 +4,7 @@
 import '@famio/luster/view';
 import { Luster } from '@famio/luster';
 import { lang, t } from './strings.js';
+import { setUpStudioEditor } from './studio-editor.js';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -38,7 +39,7 @@ view.metal = metal;
 
 // Lighting and lines
 
-$('shine').onchange = (e) => (view.lighting = e.target.checked ? 'showcase' : 'off');
+setUpStudioEditor({ view, stage, t });
 $('metal-lines').onchange = (e) => (view.metalLines = e.target.checked);
 
 // Angle: the pose the badge rests at, in degrees here and radians to the
@@ -206,6 +207,14 @@ function show(bytes, name) {
   $('file').textContent = name;
   $('placeholder').hidden = true;
   view.source = bytes;
+}
+
+// ?studio opens the studio editor on a sample badge, for trying it out.
+if (new URLSearchParams(location.search).has('studio')) {
+  fetch('/samples/fuji.svg')
+    .then((r) => r.arrayBuffer())
+    .then((b) => !fileName && show(new Uint8Array(b), 'fuji.svg'))
+    .catch(() => {});
 }
 
 view.addEventListener('statechange', ({ detail }) => {

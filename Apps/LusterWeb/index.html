@@ -24,6 +24,8 @@
           <button class="open" id="open" data-text="open"></button>
           <input type="file" id="pick" accept=".svg,image/svg+xml" hidden>
         </div>
+        <div class="room" id="room" hidden></div>
+        <div class="editing-tag" id="editing-tag" hidden><span class="dot" aria-hidden="true"></span><span data-text="editingCustom"></span><button id="compare" data-text="compare"></button></div>
         <div class="veil" id="veil"><span data-text="drop"></span></div>
       </section>
       <aside class="sidebar">
@@ -36,9 +38,19 @@
           </div>
         </section>
         <section>
-          <h2 data-text="lighting"></h2>
-          <label><input type="checkbox" autocomplete="off" switch id="shine" checked><span data-text="shine"></span></label>
+          <h2 id="lighting-title" data-text="lighting"></h2>
+          <div class="segments three" role="radiogroup" aria-labelledby="lighting-title">
+            <label><input type="radio" autocomplete="off" name="lighting" value="showcase" checked><span data-text="showcase"></span></label>
+            <label><input type="radio" autocomplete="off" name="lighting" value="off"><span data-text="off"></span></label>
+            <label><input type="radio" autocomplete="off" name="lighting" value="custom"><span data-text="custom"></span></label>
+          </div>
+          <p class="note" id="lighting-note"></p>
+          <div class="custom-card" id="custom-card" hidden>
+            <div><span data-text="customStudio"></span><span class="note" id="custom-summary"></span></div>
+            <button class="primary" id="edit-studio" data-text="edit"></button>
+          </div>
         </section>
+        <section class="studio-editor" id="studio-editor" hidden></section>
         <section>
           <h2 data-text="lines"></h2>
           <label><input type="checkbox" autocomplete="off" switch id="metal-lines"><span data-text="metalLines"></span></label>
