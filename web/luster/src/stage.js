@@ -548,6 +548,16 @@ class Studio {
       lamps.blendDstAlpha = THREE.OneFactor;
       lamps.depthFunc = THREE.LessEqualDepth;
       lamps.depthWrite = false;
+      // Placed as the panorama's shader places a vertex, so that this pass
+      // meets the same depth everywhere rather than speckling where three.js's
+      // own sum rounds the other way.
+      lamps.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\ngl_Position = projectionMatrix * viewMatrix * (modelMatrix * vec4(transformed, 1.0));',
+        );
+      };
+      lamps.customProgramCacheKey = () => 'luster-lamps-over-panorama';
     }
     const f0 = Math.min(Math.max(0.04 * finish.specular, 0), 1);
     const unturn = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(-lighting.rotation));
