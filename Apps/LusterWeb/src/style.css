@@ -330,3 +330,183 @@ dialog button { align-self: flex-end; min-width: 72px; }
   .sidebar { width: auto; border-left: none; border-top: 1px solid var(--sidebar-edge); overflow: visible; }
   .sidebar section.end { position: static; margin-top: 0; }
 }
+
+/* Lighting: three choices, and the custom studio's card. */
+
+.segments.three { grid-template-columns: repeat(3, 1fr); }
+.custom-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--button);
+  font-size: 12px;
+}
+.custom-card[hidden] { display: none; }
+.custom-card > div { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.custom-card button { padding: 5px 14px; }
+
+/* Editing: the sidebar holds the studio; the room docks under the badge. */
+
+.sidebar.editing > section:not(.studio-editor):not(.end) { display: none; }
+.studio-editor[hidden] { display: none; }
+.sidebar section.studio-editor { padding: 0; gap: 0; border-bottom: none; }
+.editor-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+  padding: 0 10px;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--hairline);
+}
+.editor-head .back { padding: 4px 8px; background: none; color: var(--accent); font-size: 13px; white-space: nowrap; }
+.editor-title { flex: 1; min-width: 0; text-align: center; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editor-head select { width: 62px; padding: 3px 4px; font-size: 12px; }
+.editor-group { display: flex; flex-direction: column; gap: 11px; padding: 16px 18px; border-bottom: 1px solid var(--hairline); }
+.studio-editor .note { line-height: 1.45; }
+.list-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 4px 18px; }
+button.add { width: 28px; height: 28px; padding: 0; background: none; font-size: 17px; }
+.lights { display: flex; flex-direction: column; padding: 0 8px 8px; }
+.light-row { display: flex; align-items: center; border-radius: 6px; }
+.light-row:hover { background: var(--button); }
+.light-row .pick { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; height: 28px; padding: 0 0 0 10px; background: none; font-size: 12px; text-align: left; }
+.light-row .pick:hover { background: none; }
+.light-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.light-kind { color: var(--file-text); font-size: 11px; }
+.light-row .eye { width: 30px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; background: none; color: var(--file-text); }
+.light-row.hidden-light .pick { opacity: 0.45; }
+.swatch { width: 12px; height: 12px; flex: none; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--hairline); }
+.swatch.round { border-radius: 6px; }
+.studio-editor .slider .number {
+  width: 76px;
+  padding: 1px 6px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--button);
+  color: var(--text);
+  font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: right;
+}
+.studio-editor label.colour { justify-content: space-between; font-size: 12px; }
+.studio-editor input[type="color"] { width: 36px; height: 22px; padding: 0; border: 1px solid var(--hairline); border-radius: 5px; background: none; }
+.studio-editor label.check { justify-content: space-between; align-items: flex-start; font-size: 12px; }
+.studio-editor label.check > span { display: flex; flex-direction: column; gap: 2px; order: -1; }
+.studio-editor .segments label { font-size: 11px; }
+.item-buttons { flex-direction: row; border-bottom: none; }
+.item-buttons button { flex: 1; font-size: 12px; }
+.item-buttons .danger { color: #e5534b; }
+.surround summary { display: flex; align-items: center; gap: 10px; font-size: 12px; cursor: pointer; }
+.surround .bar { flex: 1; height: 10px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--hairline); }
+.surround .stop { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.surround .stop output { width: 36px; text-align: right; font: 11px ui-monospace, Menlo, monospace; color: var(--file-text); }
+.surround .note { margin-top: 8px; }
+
+.editing-tag {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px 5px 14px;
+  border-radius: 16px;
+  background: var(--sidebar);
+  border: 1px solid var(--hairline);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.editing-tag[hidden] { display: none; }
+.editing-tag .dot { width: 7px; height: 7px; border-radius: 4px; background: var(--accent); }
+.editing-tag button { padding: 3px 10px; border-radius: 12px; font-size: 11px; user-select: none; -webkit-user-select: none; touch-action: none; }
+.editing-tag button.on { background: var(--accent); color: var(--on-accent); }
+
+.room {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 10px 20px 14px;
+  background: var(--sidebar);
+  border-top: 1px solid var(--sidebar-edge);
+  z-index: 3;
+}
+.room[hidden] { display: none; }
+.stage.editing luster-view { bottom: 362px; height: auto; }
+.stage.editing .bottom { bottom: 362px; }
+.stage:not(.editing) .room:not([hidden]) ~ .bottom, .stage:has(.room:not([hidden])):not(.editing) .bottom { bottom: 50px; }
+.stage:has(.room:not([hidden])):not(.editing) luster-view { bottom: 50px; height: auto; }
+.room-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 26px; }
+.room-head .fold { padding: 0; background: none; font-size: 10px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--section-label); }
+.room-head .fold:hover { background: none; color: var(--text); }
+.room-body { display: flex; justify-content: safe center; gap: 8px; padding-top: 8px; overflow-x: auto; }
+.axis-y { position: relative; width: 56px; height: 288px; flex: none; font-size: 11px; color: var(--file-text); }
+.axis-y span { position: absolute; right: 0; }
+.axis-x { position: relative; width: 576px; height: 16px; margin-top: 4px; font-size: 11px; color: var(--file-text); }
+.axis-x span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.axis-x span:first-child { transform: none; }
+.axis-x span:last-child { transform: none; }
+.axis-x .front { color: var(--text); }
+.map {
+  position: relative;
+  width: 576px;
+  height: 288px;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background-color: #121215;
+  background-image: linear-gradient(to right, rgb(255 255 255 / 0.07) 1px, transparent 1px), linear-gradient(to bottom, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 72px 72px;
+  touch-action: none;
+}
+.map .panels { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.map .hit { fill: transparent; stroke: transparent; stroke-width: 1; pointer-events: all; cursor: grab; }
+.map .hit:hover { stroke: rgb(255 255 255 / 0.25); }
+.map .hit.hidden-light { stroke: rgb(255 255 255 / 0.2); stroke-dasharray: 3 3; }
+.map .hit.selected { stroke: #ffcc85; stroke-width: 1.5; filter: drop-shadow(0 0 3px rgb(255 204 133 / 0.5)); }
+.map .lamp .cone { position: absolute; left: 50%; top: 50%; width: calc(var(--r) * 2); height: calc(var(--r) * 2); margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1); border: 1.5px dashed rgb(255 255 255 / 0.55); border-radius: 50%; pointer-events: none; }
+.map .lamp {
+  position: absolute;
+  z-index: 90;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  border: 2px solid #0b0b0c;
+  cursor: grab;
+}
+.map .lamp.selected { border-color: #ffcc85; box-shadow: 0 0 0 4px rgb(255 204 133 / 0.3); }
+.map .lamp.hidden-light { opacity: 0.35; }
+.map .face { position: absolute; z-index: 95; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 1.5px dashed #8fd3ff; border-radius: 13px; pointer-events: none; }
+.map .face-label { position: absolute; z-index: 95; font-size: 10px; color: #8fd3ff; pointer-events: none; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .room { position: static; padding: 10px 12px 14px; }
+  .stage.editing luster-view { bottom: auto; height: min(100vw, 60dvh); }
+  .stage.editing .bottom { bottom: auto; }
+  .room-body { justify-content: flex-start; }
+  .editing-tag { top: 8px; }
+  /* While editing, the badge stays in sight at the top as the room and the
+     lights scroll under it: the stage's box gives way, so the badge sticks
+     to the page rather than to the stage. */
+  body.editing .stage { display: contents; }
+  body.editing .stage luster-view { position: sticky; top: 0; z-index: 200; height: min(62vw, 34dvh); background: var(--window); border-bottom: 1px solid var(--hairline); }
+  body.editing .stage .bottom, body.editing .placeholder { display: none; }
+  body.editing .editing-tag { position: fixed; z-index: 201; }
+}
+
+.surround .stop .remove { width: 22px; height: 22px; padding: 0; border-radius: 11px; background: none; color: var(--file-text); }
+.surround .add-stop { margin-top: 6px; font-size: 12px; }
+/* On the narrowest phones the tag's words give way before its button. */
+.editing-tag { max-width: calc(100vw - 16px); }
+.editing-tag > span:not(.dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.editing-tag button { flex: none; }

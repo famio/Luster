@@ -357,6 +357,16 @@ export class LusterView extends HTMLElement {
     this.#setNumber('resting-spin', value);
   }
 
+  /** How the badge is turned this moment, radians: its tilt about x and its
+   *  spin about y, as a drag, its coasting, turning on its own or an
+   *  entrance leave it. Read only, and new on each read.
+   *
+   *  Not part of the API: for the studio editor on the site, and it may
+   *  change. Left out of the type declarations and the README. */
+  get pose() {
+    return { tilt: this.#tilt, spin: this.#spin + this.#entranceLeft()[1] };
+  }
+
   /** The attribute `name` as a number, or null if it is not one. */
   #number(name) {
     const text = this.getAttribute(name);
