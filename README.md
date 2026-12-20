@@ -167,14 +167,19 @@ re-plates.
 
 ### Lighting
 
-A lighting is a studio: **panels** the badge reflects, painted into the panorama round
-it, **lamps** that shine on it, the **surround** between the panels, and how its
-**surfaces** are finished. `showcase` and `off` are two such studios, and every field of
-them can be changed. Two need nothing painted again, so they suit a slider:
+A lighting is a studio: **panels** the badge reflects, **lamps** that shine on it, the
+**surround** (what the badge reflects where there is no panel), and how its
+**surfaces** are finished. The panels and the surround are painted into a panorama,
+an image of the whole room round the badge. `showcase` and `off` are two such studios,
+and every field of them can be changed.
 
-- **`exposure`** — stops of light over the whole studio, -5 to 5: +1 is twice as bright.
-- **`rotation`** — turns the studio about the vertical, in radians, counterclockwise seen
-  from above.
+Two fields light the same studio differently without painting anything, so they are
+cheap enough to follow a slider:
+
+- **`exposure`** — how much brighter the whole studio is, in stops (EV), -5 to 5: +1 is
+  twice as bright, -1 half.
+- **`rotation`** — turns the whole studio about the vertical, in radians,
+  counterclockwise seen from above.
 
 ```swift
 var lighting = LusterLighting.showcase
@@ -203,9 +208,9 @@ studio.panels[0].intensity *= 2
 studio.lamps.append(LusterLamp(azimuth: -0.8, elevation: 0.4, intensity: 60, distance: 2))
 ```
 
-- **Angles** are radians. An `azimuth` runs from straight ahead of the badge (0) towards
-  its right; an `elevation` up from the horizon. A panel's `width` and `height` are the
-  angles it spans as the badge sees it.
+- **Angles** are radians. An `azimuth` of 0 is on the camera's side of the badge, and it
+  grows towards the right as the camera sees it; an `elevation` is up from the horizon.
+  A panel's `width` and `height` are the angles it spans as the badge sees it.
 - **A panel** is a flat light facing the badge, `rectangle`, `rounded` or `ellipse`, with
   soft edges (`softness`) and a brightness that can fall off towards its top or bottom.
   Its `intensity` is its radiance: the showcase's softbox overhead is 7.5 and its strips
@@ -219,13 +224,15 @@ studio.lamps.append(LusterLamp(azimuth: -0.8, elevation: 0.4, intensity: 60, dis
 - **Colours** of panels, lamps and the surround are linear RGB.
 - **`surfaces`** — `polished` (glossy gold and enamel) suits panels: lamps alone leave
   polished metal dark. `matte` suits lamps: panels alone hardly light it.
-- **Limits** — at most 32 panels, 8 lamps and 8 surround stops; past that, and any number
-  out of its range, is kept to what the engine can hold. What a studio leaves out takes
-  its default. On Android, Filament draws only the brightest of the far-away lamps for
-  now (as it always has for `off`), and lamps past the fifth become far-off points.
+- **Limits** — at most 32 panels, 8 lamps and 8 surround stops. Anything past that, or
+  a number out of its range, is cut back to what the engine can hold. A field a studio
+  leaves out takes its default.
+- **Android, for now** — of the first five lamps with no `distance`, Filament draws only
+  the brightest, as it always has for `off`. Points and spots are all drawn. A later
+  version of Luster lifts this.
 
 The enamel takes its colour from what the badge's face seldom points at, so a studio
-lights it best with large panels high overhead and high to either side, darkness
+lights it best with large panels high overhead and high to either side, dim light
 straight ahead, and narrow strips at the angles a face turns through: those cross the
 enamel as a band of sheen rather than wash it out. `showcase` is laid out that way, and
 is the place to start.
@@ -235,11 +242,13 @@ Every platform reads and writes the same JSON: `json()` and `init(json:)` (Swift
 the object and `Luster.lighting()` gives one. A studio built in one app looks the same in
 another.
 
-A new set of panels or a new surround is painted off the main thread the first time,
-which takes a few tens of milliseconds to a few hundred, by device. The badge keeps the
-lighting it has meanwhile, and of several set in a row only the last is painted. The
-last few shown are kept, and the presets always are. Exposure, rotation, lamps and
-surfaces never need a panorama painted.
+Changing the panels or the surround paints a new panorama. It is painted off the main
+thread, which takes from a few tens of milliseconds to a few hundred, by device; on
+Android, handing it to the GPU then holds the main thread for about a tenth of a
+second. The badge keeps the lighting it has until the new one is ready, and of several
+set in a row only the last is painted. The last few panoramas shown are kept, so going
+back to one is immediate, and the showcase's always is. Changing only exposure,
+rotation, lamps or surfaces never paints.
 
 ## Without a view
 
