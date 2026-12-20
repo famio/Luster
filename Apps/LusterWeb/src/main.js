@@ -209,14 +209,6 @@ function show(bytes, name) {
   view.source = bytes;
 }
 
-// ?studio opens the studio editor on a sample badge, for trying it out.
-if (new URLSearchParams(location.search).has('studio')) {
-  fetch('/samples/fuji.svg')
-    .then((r) => r.arrayBuffer())
-    .then((b) => !fileName && show(new Uint8Array(b), 'fuji.svg'))
-    .catch(() => {});
-}
-
 view.addEventListener('statechange', ({ detail }) => {
   if (detail.state === 'ready') {
     badge = detail.badge;

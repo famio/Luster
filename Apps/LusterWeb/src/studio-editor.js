@@ -729,12 +729,6 @@ export function setUpStudioEditor({ view, stage, t }) {
     }
     history.push(JSON.stringify(studio));
     showChoice();
-    if (new URLSearchParams(location.search).has('studio')) {
-      document.querySelector('input[name="lighting"][value="custom"]').checked = true;
-      choice = 'custom';
-      setEditing(true);
-      relight();
-    }
   })();
   showChoice();
 }
