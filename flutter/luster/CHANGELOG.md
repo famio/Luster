@@ -1,3 +1,19 @@
+## 0.5.0
+
+* `LusterLighting` is a studio of panels the badge reflects, lamps that shine
+  on it (far off, a point, or a spot), the surround, how its surfaces are
+  finished, an `exposure` and a `rotation`. `showcase` and `off` are two such
+  studios and look as they always have; `copyWith` on either starts one's own.
+  `exposure` and `rotation` paint nothing again, so they can follow a slider.
+* Every platform reads and writes the same JSON: `LusterLighting.fromJson`
+  and `toJson`. One that is not a lighting throws a `LusterException` of kind
+  `invalidLighting`.
+* A new set of panels is painted off the UI thread; the badge keeps the
+  lighting it has until it is ready, and the last few shown are kept.
+* `LusterLighting` is a class rather than an enum: a `switch` over it needs a
+  default case, or a look at `name`, and `LusterLighting.presets` takes the
+  place of `values`.
+
 ## 0.4.0
 
 * Pinch the badge up to five times closer, and slide two fingers, or a

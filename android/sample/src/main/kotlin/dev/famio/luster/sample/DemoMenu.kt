@@ -17,7 +17,12 @@ data class DemoSettings(
     /** The lines and the edge's top left in the metal rather than plated in the art's colours. */
     val metalLines: Boolean = false,
     val metal: LusterColor = LusterColor.Gold,
+    /** The lighting picked from the menu, before the two sliders below bring it up or turn it. */
     val lighting: LusterLighting = LusterLighting.SHOWCASE,
+    /** Stops brighter, or darker below zero, than [lighting] is. */
+    val lightingExposure: Float = 0f,
+    /** How far [lighting] is turned about the vertical, radians. */
+    val lightingRotation: Float = 0f,
     /** How far the badge leans back at rest, radians. */
     val restingTilt: Float = LusterView.restingTilt,
     /** How far the badge is turned at rest, radians. */
@@ -40,7 +45,8 @@ data class DemoSettings(
 
     val options get() = LusterOptions(metalLines = metalLines)
 
-    val appearance get() = LusterAppearance(metal, lighting)
+    val appearance get() = LusterAppearance(
+        metal, lighting.copy(exposure = lightingExposure, rotation = lightingRotation))
 }
 
 /**
@@ -162,6 +168,19 @@ class DemoSlider(
     fun valueAt(progress: Int) = stop(range.start + progress.toFloat() / perUnit)
 
     companion object {
+        /** Stops up or down: +1 is twice as bright. */
+        val lightingExposure = DemoSlider(
+            "Lighting exposure", "lightingExposure", R.drawable.ic_light, -2f..2f, 10, 0f,
+            { it.lightingExposure }, { copy(lightingExposure = it) },
+            { String.format(Locale.ROOT, "%+.1f EV", it) },
+        )
+
+        /** Counterclockwise seen from above, as a positive auto rotation turns the badge. */
+        val lightingRotation = DemoSlider(
+            "Lighting rotation", "lightingRotation", R.drawable.ic_spin, -3.14f..3.14f, 100, 0f,
+            { it.lightingRotation }, { copy(lightingRotation = it) }, { radians(it) },
+        )
+
         /** Within the limit a drag has. */
         val restingTilt = DemoSlider(
             "Resting tilt", "restingTilt", R.drawable.ic_pose, -0.55f..0.55f, 100, LusterView.restingTilt,
@@ -187,7 +206,8 @@ class DemoSlider(
             { String.format(Locale.ROOT, "%.1f s", it) },
         )
 
-        val all = listOf(restingTilt, restingSpin, autoRotationSpeed, entranceDuration)
+        val all = listOf(lightingExposure, lightingRotation, restingTilt, restingSpin, autoRotationSpeed,
+                         entranceDuration)
 
         private fun radians(value: Float) = String.format(Locale.ROOT, "%+.2f rad", value)
     }
@@ -207,8 +227,8 @@ class DemoSlider(
  * argument the menu sets, its value the choice's name as it shows. Each
  * slider is set the same way with a number, on its nearest stop:
  * `--ef autoRotationSpeed 0.5` turns the badge on its own at that speed,
- * radians a second, and `restingTilt`, `restingSpin` and `entranceDuration`
- * are set alike. `--ez status true` shows the status line under the table.
+ * radians a second, and `lightingExposure`, `lightingRotation`, `restingTilt`,
+ * `restingSpin` and `entranceDuration` are set alike. `--ez status true` shows the status line under the table.
  */
 data class Launch(
     val bare: Boolean,

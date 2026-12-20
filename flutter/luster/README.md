@@ -103,13 +103,15 @@ LusterView(
 | --- | --- |
 | The document | `LusterSource.url(uri)`, `.bytes(bytes)`, `.svg(text)` |
 | What to strike | `LusterOptions(metalLines:, withoutHiddenFaces:)` |
-| How to light it | `LusterAppearance(metal:, lighting:)`, with `LusterColor.gold / silver / copper` or any `LusterColor`, and `LusterLighting.showcase / off` |
+| How to light it | `LusterAppearance(metal:, lighting:)`, with `LusterColor.gold / silver / copper` or any `LusterColor`, and `LusterLighting.showcase / off` or a studio of one's own ([Lighting](https://github.com/famio/Luster#lighting)) |
 | What it is doing | `LusterIdle`, `LusterMinting`, `LusterReady(badge)`, `LusterFailed(error)` |
 | Until the badge is up | `placeholder: (context, state) => …`, given `LusterMinting` or `LusterFailed` |
 
 `Luster.init()` loads the engine and flutter_scene's shaders. The widget calls it
 itself; calling it at launch gets it done before the first badge is wanted. The
-named colours are the engine's, so they are there once it has loaded.
+named colours are the engine's, so they are there once it has loaded, and so
+is what `LusterLighting.showcase` and `off` hold: `copyWith` on either, or
+reading their fields, needs it.
 
 ### Without a view
 
@@ -169,7 +171,8 @@ own and reads the result through RealityKit's, measured into a table, so a badge
 shows the colours it shows on the Apple side.
 
 The badge is drawn every frame only while it turns; at rest it is drawn once,
-when something changes. Under the showcase it is drawn with its own shader
+when something changes. Under a studio with no lamps, the showcase among
+them, it is drawn with its own shader
 (`shaders/luster_badge.frag`, compiled by `hook/build.dart`): flutter_scene's
 standard image-based lighting and nothing else, several times cheaper a pixel
 than the standard material. On a GPU too slow for full resolution the widget

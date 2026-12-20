@@ -25,6 +25,34 @@ struct DemoSettings: Equatable {
     /// for screenshots.
     var appearance = LusterAppearance(lighting: DemoSettings.startingLighting)
 
+    /// The lighting picked from the menu, before the two sliders below
+    /// bring it up or turn it: those keep their values when another is
+    /// picked.
+    var lighting: LusterLighting {
+        get {
+            var picked = appearance.lighting
+            picked.exposure = 0
+            picked.rotation = 0
+            return picked
+        }
+        set {
+            let (exposure, rotation) = (lightingExposure, lightingRotation)
+            appearance.lighting = newValue
+            appearance.lighting.exposure = exposure
+            appearance.lighting.rotation = rotation
+        }
+    }
+    /// Stops brighter, or darker below zero, than the lighting picked.
+    var lightingExposure: Float {
+        get { appearance.lighting.exposure }
+        set { appearance.lighting.exposure = newValue }
+    }
+    /// How far the lighting is turned about the vertical, radians.
+    var lightingRotation: Float {
+        get { appearance.lighting.rotation }
+        set { appearance.lighting.rotation = newValue }
+    }
+
     private static var startingLighting: LusterLighting {
         let arguments = CommandLine.arguments
         guard let index = arguments.firstIndex(of: "-lighting"), index + 1 < arguments.endIndex
@@ -104,7 +132,7 @@ struct DemoMenu: Identifiable {
         ])
 
     @MainActor static let light = choices(
-        "Lighting", "lightbulb", \.appearance.lighting,
+        "Lighting", "lightbulb", \.lighting,
         [("Showcase", .showcase), ("Off", .off)])
 
     /// Picking one, even the one set, makes the view anew to show it.
@@ -156,6 +184,18 @@ struct DemoSlider: Identifiable {
     /// The name of the row's ↺, for VoiceOver and the UI tests.
     var resetTitle: String { "Reset \(title)" }
 
+    /// Stops up or down: +1 is twice as bright.
+    @MainActor static let lightingExposure = DemoSlider(
+        title: "Lighting exposure", symbol: "sun.max", range: -2...2, step: 0.1,
+        value: \.lightingExposure, reset: 0,
+        describe: { String(format: "%+.1f EV", $0) })
+
+    /// Counterclockwise seen from above, as a positive auto rotation turns the badge.
+    @MainActor static let lightingRotation = DemoSlider(
+        title: "Lighting rotation", symbol: "arrow.counterclockwise.circle", range: -3.14...3.14,
+        step: 0.01, value: \.lightingRotation, reset: 0,
+        describe: { String(format: "%+.2f rad", $0) })
+
     /// Within the limit a drag has.
     @MainActor static let restingTilt = DemoSlider(
         title: "Resting tilt", symbol: "arrow.up.and.down.circle", range: -0.55...0.55,
@@ -206,6 +246,7 @@ enum DemoRow: Identifiable {
 
     @MainActor static let all: [DemoRow] = [
         .open, .menu(DemoMenu.lines), .menu(DemoMenu.metal), .menu(DemoMenu.light),
+        .slider(.lightingExposure), .slider(.lightingRotation),
         .slider(.restingTilt), .slider(.restingSpin), .slider(.autoRotationSpeed),
         .menu(DemoMenu.intro), .slider(.entranceDuration), .export,
     ]
