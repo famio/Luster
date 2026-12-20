@@ -179,7 +179,8 @@ cheap enough to follow a slider:
 - **`exposure`** — how much brighter the whole studio is, in stops (EV), -5 to 5: +1 is
   twice as bright, -1 half.
 - **`rotation`** — turns the whole studio about the vertical, in radians,
-  counterclockwise seen from above.
+  counterclockwise seen from above: the same as adding it to every panel's and lamp's
+  `azimuth`, but for a lamp that follows the camera.
 
 ```swift
 var lighting = LusterLighting.showcase
@@ -200,7 +201,8 @@ On the web these are `lighting-exposure` and `lighting-rotation`, added to the
 lighting's own.
 
 For a studio of one's own, add, move or take away lights, starting from either preset or
-from nothing:
+from nothing: `LusterLighting()` (Swift, Kotlin, Dart) is a dark room with no panels or
+lamps, the showcase's surround and polished surfaces.
 
 ```swift
 var studio = LusterLighting.showcase
@@ -216,17 +218,25 @@ studio.lamps.append(LusterLamp(azimuth: -0.8, elevation: 0.4, intensity: 60, dis
   Its `intensity` is its radiance: the showcase's softbox overhead is 7.5 and its strips
   3.5 to 8.
 - **A lamp** with no `distance` shines from far away. With one, in lengths of the
-  badge's longer side, it stands that far off, and with a `cone` as well (a half-angle)
-  it is a spot aimed at the badge. Its `intensity` is its brightness at the badge's
+  badge's longer side (0.6 to 50), it stands that far off, and with a `cone` as well (a
+  half-angle, 0.02 to 1.5) it is a spot aimed at the badge; a `cone` without a
+  `distance` is passed over. Its `intensity` is its brightness at the badge's
   centre, however far it stands: `off`'s key is 110 and its fill 60. A lamp that
   `followsCamera` is placed by the camera's view rather than the studio's, and
   `rotation` leaves it where it is.
-- **Colours** of panels, lamps and the surround are linear RGB.
+- **The surround** is what the badge reflects where there is no panel: stops of a
+  colour at an elevation, graded from floor to ceiling. Left out, it is the showcase's,
+  close to black. A studio with no panels and an empty surround, as `off` is, has no
+  panorama at all and is lit by its lamps alone.
+- **Colours** of panels, lamps and the surround are linear RGB, though they are given
+  as a `LusterColor`: a metal's `LusterColor` is sRGB, so `.gold` makes a paler light
+  than the gold it plates.
 - **`surfaces`** — `polished` (glossy gold and enamel) suits panels: lamps alone leave
   polished metal dark. `matte` suits lamps: panels alone hardly light it.
-- **Limits** — at most 32 panels, 8 lamps and 8 surround stops. Anything past that, or
-  a number out of its range, is cut back to what the engine can hold. A field a studio
-  leaves out takes its default.
+- **Limits** — at most 32 panels, 8 lamps and 8 surround stops. A panel spans at most 3
+  radians each way, and an `intensity` is at most 1000. Anything past that, or a number
+  out of its range, is cut back to what the engine can hold; each field's range is in
+  its API documentation. A field a studio leaves out takes its default.
 - **Android, for now** — of the first five lamps with no `distance`, Filament draws only
   the brightest, as it always has for `off`. Points and spots are all drawn. A later
   version of Luster lifts this.
@@ -238,14 +248,15 @@ enamel as a band of sheen rather than wash it out. `showcase` is laid out that w
 is the place to start.
 
 Every platform reads and writes the same JSON: `json()` and `init(json:)` (Swift),
-`toJson()` and `fromJson()` (Kotlin, Dart), and on the web the `lighting` property takes
-the object and `Luster.lighting()` gives one. A studio built in one app looks the same in
+`toJson()` and `fromJson()` (Kotlin, Dart). On the web the `lighting` property takes the
+object, and `Luster.lighting()` takes a name, an object or JSON and resolves to the
+lighting with every field written. A studio built in one app looks the same in
 another.
 
 Changing the panels or the surround paints a new panorama. It is painted off the main
 thread, which takes from a few tens of milliseconds to a few hundred, by device; on
 Android, handing it to the GPU then holds the main thread for about a tenth of a
-second. The badge keeps the lighting it has until the new one is ready, and of several
+second (measured on an emulator). The badge keeps the lighting it has until the new one is ready, and of several
 set in a row only the last is painted. The last few panoramas shown are kept, so going
 back to one is immediate, and the showcase's always is. Changing only exposure,
 rotation, lamps or surfaces never paints.

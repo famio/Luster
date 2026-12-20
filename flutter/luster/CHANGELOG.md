@@ -4,7 +4,8 @@
   on it (far off, a point, or a spot), the surround, how its surfaces are
   finished, an `exposure` and a `rotation`. `showcase` and `off` are two such
   studios and look as they always have; `copyWith` on either starts one's own.
-  `exposure` and `rotation` paint nothing again, so they can follow a slider.
+  `exposure` and `rotation` paint no new panorama, so they can follow a
+  slider.
 * Every platform reads and writes the same JSON: `LusterLighting.fromJson`
   and `toJson`. One that is not a lighting throws a `LusterException` of kind
   `invalidLighting`.
