@@ -23,7 +23,7 @@ platform.
 | Platform | Minimum |
 | --- | --- |
 | Apple | iOS 18 or macOS 15, Swift 6 |
-| Android | Android 7 (API 24) |
+| Android | Android 7 (API 24); to build, Kotlin 2.3 and `compileSdk` 37 with an Android Gradle plugin that supports it (9.1) |
 | Flutter | Flutter 3.47.1, with Flutter GPU enabled ([see below](#flutter)) |
 | Web | A browser with WebAssembly, module workers and WebGL 2; three.js 0.186 for the view |
 
@@ -237,10 +237,6 @@ studio.lamps.append(LusterLamp(azimuth: -0.8, elevation: 0.4, intensity: 60, dis
   radians each way, and an `intensity` is at most 1000. Anything past that, or a number
   out of its range, is cut back to what the engine can hold; each field's range is in
   its API documentation. A field a studio leaves out takes its default.
-- **Android, for now** — of the first five lamps with no `distance`, Filament draws only
-  the brightest, as it always has for `off`. Points and spots are all drawn. A later
-  version of Luster lifts this.
-
 The enamel takes its colour from what the badge's face seldom points at, so a studio
 lights it best with large panels high overhead and high to either side, dim light
 straight ahead, and narrow strips at the angles a face turns through: those cross the
@@ -453,6 +449,11 @@ view.placeholderView = spinner  // over the view, in your layout
 The View's placeholder is laid out by you, over the view, as a list's empty view is; the
 view only shows it and takes it away. The composable lays its `placeholder` in the
 middle, as the Apple views do.
+
+Filament, which draws the badge, is built against Kotlin 2.4's standard library and asks
+for `compileSdk` 37, so an app with Luster needs a Kotlin compiler of 2.3 or newer and an
+Android Gradle plugin that knows API 37 (9.1 or newer). Neither changes the devices it
+runs on.
 
 The engine is built for `arm64-v8a`, and `x86_64` for the emulator. Filament and JNA
 bring libraries for 32-bit ABIs too, which an app with Luster cannot use: name the two in

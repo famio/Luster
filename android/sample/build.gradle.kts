@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "dev.famio.luster.sample"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "dev.famio.luster.sample"

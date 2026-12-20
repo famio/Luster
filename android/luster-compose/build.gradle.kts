@@ -13,7 +13,7 @@ version = "0.4.0"
 
 android {
     namespace = "dev.famio.luster.compose"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 24

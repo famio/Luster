@@ -13,7 +13,7 @@ version = "0.4.0"
 
 android {
     namespace = "dev.famio.luster"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 24
@@ -88,8 +88,10 @@ dependencies {
     // @RestrictTo: the stage is public for luster-compose, not for apps.
     implementation("androidx.annotation:annotation:1.9.1")
     // Drawing: Filament, and gltfio for the ubershaders a badge is shaded with.
-    api("com.google.android.filament:filament-android:1.70.0")
-    api("com.google.android.filament:gltfio-android:1.70.0")
+    // 1.77.1 is the last with Texture.generatePrefilterMipmap, which builds the studio's
+    // reflections; a later Filament needs them built another way first.
+    api("com.google.android.filament:filament-android:1.77.1")
+    api("com.google.android.filament:gltfio-android:1.77.1")
 
     testImplementation("junit:junit:4.13.2")
     // Android's own org.json is a stub in unit tests.

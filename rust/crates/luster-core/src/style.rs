@@ -109,7 +109,7 @@ pub const SHOWCASE_CALIBRATION: LightingPreset = LightingPreset {
 /// dielectric or it renders black.
 pub const OFF_CALIBRATION: LightingPreset = LightingPreset {
     environment: 0.0, lux: 6.2, ibl_exponent: -8.0,
-    filament_lux: 4.39, filament_environment_lux: 0.0, scene_lux: 5.75, scene_environment: 1.0,
+    filament_lux: 3.75, filament_environment_lux: 0.0, scene_lux: 5.75, scene_environment: 1.0,
     key: 110.0, fill: 60.0, back: 60.0, headlight: 90.0, ambient: 900.0,
     gold_metalness: 0.1, gold_roughness: 0.95, enamel_roughness: 0.95, art_roughness: 0.95,
     back_roughness: 1.0,
