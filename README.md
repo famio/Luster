@@ -237,6 +237,7 @@ studio.lamps.append(LusterLamp(azimuth: -0.8, elevation: 0.4, intensity: 60, dis
   radians each way, and an `intensity` is at most 1000. Anything past that, or a number
   out of its range, is cut back to what the engine can hold; each field's range is in
   its API documentation. A field a studio leaves out takes its default.
+
 The enamel takes its colour from what the badge's face seldom points at, so a studio
 lights it best with large panels high overhead and high to either side, dim light
 straight ahead, and narrow strips at the angles a face turns through: those cross the
