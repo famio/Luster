@@ -132,15 +132,16 @@ numbers that expose them on that renderer.
   its renderer's form once they are off screen; the showcase's is kept for good. A view
   keeps the lighting it has until the new one is ready, and of several asked for in a
   row only the last is made.
-- **Rotation** turns the panorama as it is sampled and the lamps as they are placed, so
-  it paints nothing. **Exposure** scales every light.
+- **Rotation** turns the panorama as it is sampled and the lamps as they are placed,
+  but for a lamp that follows the camera, so it paints nothing. **Exposure** scales
+  every light.
 - **Lamps** are directional, or with a distance points, or with a cone too spots. A
   lamp's intensity is its brightness at the badge's centre: a point or a spot is given
   the renderer as that times its distance squared, so moving it changes the shading's
   direction and fall-off across the badge, not how bright the badge is. Its colour is
   linear on every renderer.
-- **Surfaces**: `polished` is the finishes the showcase has always had; `matte` is
-  `off`'s.
+- **Surfaces**: `polished` gives the finishes the showcase has always had; `matte`
+  gives `off`'s.
 
 The presets give exactly what they gave before studios existed: the tests compare their
 presets and finishes field by field, and their stills are byte-identical to the old
@@ -165,12 +166,13 @@ build's on Apple and Android and pixel-identical on the web.
   flutter_scene's tone curves keep a colour's saturation as it brightens, where
   RealityKit's let it fade towards white, so the widget draws with no curve of its own
   and reads the result through RealityKit's, measured into a table
-  (`LusterShot --tone-table`). Under a studio with no lamps, the showcase among them,
-  the badge is drawn with its own shader (`shaders/luster_badge.frag`): flutter_scene's
-  standard image-based lighting and nothing else, without the cost of the lamps, shadows
-  and fog the standard material carries. A studio with lamps is drawn with the standard
-  material, which adds the panorama's light to theirs. The badge is drawn every frame only while it turns, and on a GPU too slow
-  for full resolution the widget starts each turn coarser.
+  (`LusterShot --tone-table`). Under a studio with no lamps, the showcase among them, the badge is
+  drawn with its own shader (`shaders/luster_badge.frag`): flutter_scene's standard
+  image-based lighting and nothing else, without the cost of the lamps, shadows and fog
+  the standard material carries. A studio with lamps is drawn with the standard
+  material, which adds the panorama's light to theirs. The badge is drawn every frame
+  only while it turns, and on a GPU too slow for full resolution the widget starts each
+  turn coarser.
 - **Web** — three.js, with the engine in module workers. Where a studio has both a
   panorama and lamps, the badge's material reflects the panorama alone and the lamps
   are drawn over it as a second pass of the same mesh, added to the first, so the
