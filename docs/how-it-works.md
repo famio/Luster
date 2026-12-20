@@ -157,8 +157,8 @@ build's on Apple and Android and pixel-identical on the web.
   studio is built as a cubemap at runtime, so no baked environment travels with the
   app. A frame is drawn only when something has changed: a badge at rest is drawn
   once, and the surface keeps it. Filament 1.70 draws one directional light, the
-  brightest; lamps past the fifth are given it as points far off along their direction,
-  as bright at the badge. A point or a spot fades to nothing at its falloff, so that is
+  brightest; lamps past the fifth are handed to Filament as points far off along their
+  direction, as bright at the badge. A point or a spot fades to nothing at its falloff, so that is
   set twenty times its distance, where the fade has hardly begun at the badge.
 - **Flutter** — flutter_scene, in Dart rather than a platform view: the engine hands
   over the meshes and the sheet of colours, and the widget builds the scene.
