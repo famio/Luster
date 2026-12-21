@@ -67,7 +67,7 @@ struct SidebarView: View, SidebarPieces {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(model.isExporting)
+                .disabled(model.isExporting || !model.hasBadge)
             }
         }
         .frame(width: Palette.sidebarWidth)
