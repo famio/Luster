@@ -20,10 +20,11 @@ struct LusterApp: App {
                 Button("Open SVG…") { model.pickFile() }
                     .keyboardShortcut("o", modifiers: .command)
                 Button("Clear") { model.reset() }
+                    .disabled(model.svgData == nil)
                 Divider()
                 Button("Export GLB…") { model.exportGLB() }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
-                    .disabled(model.isExporting)
+                    .disabled(model.isExporting || !model.hasBadge)
             }
         }
     }

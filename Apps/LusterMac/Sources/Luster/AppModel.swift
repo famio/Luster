@@ -57,8 +57,16 @@ final class AppModel: ObservableObject {
     @Published var alert: AppAlert?
 
     /// The badge on stage, as the view reports it. Not published: it changes
-    /// during a view update, and only export reads it.
-    var badge: LusterBadge?
+    /// during a view update. Whether there is one is, a moment later.
+    var badge: LusterBadge? {
+        didSet {
+            let has = badge != nil
+            guard has != hasBadge else { return }
+            Task { @MainActor in self.hasBadge = self.badge != nil }
+        }
+    }
+    /// Whether there is a badge to export: Export is grey until there is.
+    @Published private(set) var hasBadge = false
 
     /// What the engine is asked for, from the sidebar's controls.
     var options: LusterOptions {
