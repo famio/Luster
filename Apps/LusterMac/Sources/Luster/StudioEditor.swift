@@ -103,8 +103,14 @@ final class StudioEditor: ObservableObject {
     }
 
     /// A change from a control that runs on, a slider or a colour well:
-    /// kept as one step once it rests.
+    /// kept as one step once it rests. The step is registered as the run
+    /// starts, so that ⌘Z pressed before it rests undoes this run alone.
     func edited() {
+        if !running {
+            running = true
+            let before = committed
+            undoManager?.registerUndo(withTarget: self) { $0.restore(before) }
+        }
         pendingCommit?.cancel()
         pendingCommit = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
@@ -114,21 +120,28 @@ final class StudioEditor: ObservableObject {
     }
 
     private var pendingCommit: Task<Void, Never>?
+    /// A run of `edited()` changes is under way, its undo step registered.
+    private var running = false
 
     /// Keeps what has changed since the last commit as one step to undo.
     func commit() {
         pendingCommit?.cancel()
         pendingCommit = nil
         let before = committed
+        let registered = running
+        running = false
         guard before != studio else { return }
         committed = studio
         save()
-        undoManager?.registerUndo(withTarget: self) { $0.restore(before) }
+        if !registered {
+            undoManager?.registerUndo(withTarget: self) { $0.restore(before) }
+        }
     }
 
     private func restore(_ earlier: EditedStudio) {
         pendingCommit?.cancel()
         pendingCommit = nil
+        running = false
         let now = studio
         studio = earlier
         committed = earlier
@@ -226,16 +239,17 @@ final class StudioEditor: ObservableObject {
     }
 
     func delete() {
-        switch picked {
+        guard let light = picked, exists(light) else { return }
+        switch light {
         case .panel(let i): studio.panels.remove(at: i)
         case .lamp(let i): studio.lamps.remove(at: i)
-        case nil: return
         }
         picked = nil
         commit()
     }
 
     func toggleShown(_ light: PickedLight) {
+        guard exists(light) else { return }
         switch light {
         case .panel(let i): studio.panels[i].shown.toggle()
         case .lamp(let i): studio.lamps[i].shown.toggle()
@@ -252,12 +266,14 @@ final class StudioEditor: ObservableObject {
     }
 
     func removeStop(_ i: Int) {
+        guard studio.surround.indices.contains(i) else { return }
         studio.surround.remove(at: i)
         commit()
     }
 
     /// A lamp's kind, set: a distance for a point, and a cone for a spot.
     func setKind(_ kind: LampKind, of i: Int) {
+        guard studio.lamps.indices.contains(i) else { return }
         var lamp = studio.lamps[i].light
         switch kind {
         case .directional:

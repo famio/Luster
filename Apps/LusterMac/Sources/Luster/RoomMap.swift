@@ -154,7 +154,13 @@ struct RoomMap: View {
     private var map: some View {
         ZStack(alignment: .topLeading) {
             Canvas { context, size in drawPanels(&context, size) }
-            ForEach(studio.lamps.indices, id: \.self) { i in lampMarker(i) }
+            // A turn to either side as well, for one at the back that the
+            // map's edge cuts; only the middle one is read out.
+            ForEach(studio.lamps.indices, id: \.self) { i in
+                ForEach([-Self.width, 0, Self.width], id: \.self) { offset in
+                    lampMarker(i, offset: offset)
+                }
+            }
             FaceRing(
                 pose: model.pose, resting: SIMD2(model.restingTilt, model.restingSpin),
                 color: Self.faceBlue, point: Self.point)
@@ -230,12 +236,13 @@ struct RoomMap: View {
         }
     }
 
-    private func lampMarker(_ i: Int) -> some View {
+    private func lampMarker(_ i: Int, offset: CGFloat) -> some View {
         let shown = studio.lamps[i]
         let lamp = shown.light
         let kind = LampKind(distance: lamp.distance, cone: lamp.cone)
         let selected = editor.picked == .lamp(i)
-        let at = lampPoint(lamp)
+        let point = lampPoint(lamp)
+        let at = CGPoint(x: point.x + offset, y: point.y)
         let icon =
             switch kind {
             case .directional: "sun.max"
@@ -269,6 +276,7 @@ struct RoomMap: View {
         .accessibilityLabel(Text(verbatim: "Lamp \(i + 1)"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { editor.picked = .lamp(i) }
+        .accessibilityHidden(offset != 0)
     }
 
     /// A lamp that follows the camera is not turned by the studio's rotation.
@@ -285,7 +293,10 @@ struct RoomMap: View {
     private func light(at point: CGPoint) -> PickedLight? {
         for i in studio.lamps.indices.reversed() {
             let at = lampPoint(studio.lamps[i].light)
-            if hypot(at.x - point.x, at.y - point.y) <= 15 { return .lamp(i) }
+            for offset in [-Self.width, 0, Self.width]
+            where hypot(at.x + offset - point.x, at.y - point.y) <= 15 {
+                return .lamp(i)
+            }
         }
         for i in panelOrder.reversed() where outlines(i).contains(where: { $0.contains(point) }) {
             return .panel(i)
