@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Luster
 import LusterMacKit
 import LusterUI
@@ -26,7 +27,14 @@ final class AppModel: ObservableObject {
     ]
 
     @Published var metal: LusterColor = .gold
-    @Published var lighting: LusterLighting = .showcase
+    /// Showcase, Off, or the custom studio.
+    @Published var lightingChoice = LightingChoice.showcase
+    /// The custom studio and its editor.
+    let studio = StudioEditor()
+    /// The badge's pose on screen while the studio is edited, for the map's
+    /// ring.
+    let pose = LivePose()
+    private var studioChanges: AnyCancellable?
     /// The lines and the edge's top left in the metal rather than plated in
     /// the art's colours.
     @Published var metalLines = false
@@ -59,6 +67,24 @@ final class AppModel: ObservableObject {
     /// The badge on stage, as the view reports it. Not published: it changes
     /// during a view update, and only export reads it.
     var badge: LusterBadge?
+
+    init() {
+        // The stage is lit by the studio as it is edited.
+        studioChanges = studio.objectWillChange.sink { [weak self] in
+            self?.objectWillChange.send()
+        }
+    }
+
+    /// The lighting the badge is shown in: the showcase while Compare is
+    /// held.
+    var lighting: LusterLighting {
+        if studio.comparing { return .showcase }
+        switch lightingChoice {
+        case .showcase: return .showcase
+        case .off: return .off
+        case .custom: return studio.studio.lighting
+        }
+    }
 
     /// What the engine is asked for, from the sidebar's controls.
     var options: LusterOptions {

@@ -13,6 +13,10 @@ enum Palette {
     static let sidebarEdge = adaptive(
         light: .black.withAlphaComponent(0.09),
         dark: .white.withAlphaComponent(0.07))
+    /// A card set on the sidebar, and the room map's floor.
+    static let card = adaptive(
+        light: .black.withAlphaComponent(0.035),
+        dark: .white.withAlphaComponent(0.04))
     static let swatchEdge = adaptive(
         light: .black.withAlphaComponent(0.12),
         dark: .white.withAlphaComponent(0.14))

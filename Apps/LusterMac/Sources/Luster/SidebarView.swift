@@ -3,13 +3,22 @@ import LusterMacKit
 import SwiftUI
 
 /// The controls column: metal, lighting, lines, the badge's angle, motion
-/// and entrance, and export.
-struct SidebarView: View {
+/// and entrance, and export; or, while the custom studio is edited, its
+/// editor.
+struct SidebarView: View, SidebarPieces {
     @ObservedObject var model: AppModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        if model.studio.editing {
+            StudioSidebar(model: model)
+        } else {
+            settings
+        }
+    }
+
+    private var settings: some View {
         VStack(spacing: 0) {
             // The settings scroll in a short window; export stays in sight.
             ScrollView {
@@ -25,17 +34,7 @@ struct SidebarView: View {
 
                     hairline
 
-                    section {
-                        label("Lighting")
-                        // Off is for checking a badge's shape: lamps alone, no
-                        // reflections. A studio opened from a file shines unless
-                        // it is finished matte.
-                        switchRow(
-                            "Shine and reflections",
-                            isOn: Binding(
-                                get: { model.lighting.surfaces == .polished },
-                                set: { model.lighting = $0 ? .showcase : .off }))
-                    }
+                    lightingSection
 
                     hairline
 
@@ -52,6 +51,10 @@ struct SidebarView: View {
                     entranceSection
                 }
             }
+            // Where scroll bars take room of their own, one that came as the
+            // settings grew longer would push the column aside; it scrolls
+            // with the wheel or trackpad all the same.
+            .scrollIndicators(.never)
 
             hairline
 
@@ -69,6 +72,59 @@ struct SidebarView: View {
         }
         .frame(width: Palette.sidebarWidth)
         .background(Palette.sidebar)
+    }
+
+    // MARK: Lighting
+
+    /// Showcase, Off, or a studio of one's own, edited in place of the
+    /// sidebar.
+    private var lightingSection: some View {
+        section {
+            label("Lighting")
+            Picker("Lighting", selection: $model.lightingChoice) {
+                // The engine's names, in English in every language.
+                Text(verbatim: "Showcase").tag(LightingChoice.showcase)
+                Text(verbatim: "Off").tag(LightingChoice.off)
+                Text("Custom").tag(LightingChoice.custom)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .modifier(FillWidth())
+            Text(lightingNote)
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.fileText)
+                .fixedSize(horizontal: false, vertical: true)
+            if model.lightingChoice == .custom {
+                customCard
+            }
+        }
+    }
+
+    private var lightingNote: LocalizedStringKey {
+        switch model.lightingChoice {
+        case .showcase: "Shine and reflections: the studio the badge is made for."
+        case .off: "Lamps alone, nothing shines: for checking the shape."
+        case .custom: "A studio of your own, kept on this Mac."
+        }
+    }
+
+    private var customCard: some View {
+        let studio = model.studio.studio
+        return HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Custom studio")
+                    .font(.system(size: 11.5, weight: .medium))
+                Text(verbatim: StudioSidebar.summary(of: studio))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Palette.fileText)
+            }
+            Spacer()
+            Button("Edit") { model.studio.setEditing(true) }
+                .buttonStyle(.borderedProminent)
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Palette.card))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.hairline))
     }
 
     // MARK: Angle, motion, entrance
@@ -177,68 +233,6 @@ struct SidebarView: View {
 
     // MARK: Pieces
 
-    private func section<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 11) { content() }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
-    }
-
-    private func label(_ text: LocalizedStringKey) -> some View {
-        Text(text)
-            .font(.system(size: 10, weight: .semibold))
-            .kerning(1.4)
-            .foregroundStyle(Palette.sectionLabel)
-    }
-
-    /// A setting's name with its switch at the column's right edge.
-    private func switchRow(_ title: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
-        HStack {
-            Text(title)
-                .font(.system(size: 11))
-            Spacer()
-            Toggle(title, isOn: isOn)
-                .toggleStyle(.switch)
-                .tint(Palette.accent)
-                .labelsHidden()
-        }
-    }
-
-    /// A setting's name with its value at the column's right edge, the
-    /// slider below them.
-    private func sliderRow(
-        _ title: LocalizedStringKey, value: Binding<Float>, in range: ClosedRange<Float>,
-        step: Float, describe: @escaping (Float) -> String
-    ) -> some View {
-        VStack(spacing: 4) {
-            HStack {
-                Text(title)
-                    .font(.system(size: 11))
-                Spacer()
-                Text(verbatim: describe(value.wrappedValue))
-                    .font(.system(size: 10.5, design: .monospaced))
-                    .foregroundStyle(Palette.fileText)
-            }
-            // Snapped here, not by the slider's own step: a stepped slider
-            // draws a tick for each step and leaves its track unfilled.
-            Slider(
-                value: Binding(
-                    get: { value.wrappedValue },
-                    set: { raw in
-                        let snapped = min(
-                            range.upperBound, max(range.lowerBound, (raw / step).rounded() * step))
-                        if snapped != value.wrappedValue { value.wrappedValue = snapped }
-                    }),
-                in: range
-            ) { Text(title) }
-            .labelsHidden()
-            .accessibilityValue(Text(verbatim: describe(value.wrappedValue)))
-        }
-    }
-
-    private var hairline: some View {
-        Rectangle().fill(Palette.hairline).frame(height: 1)
-    }
-
     private func metalSwatch(_ name: String, _ color: LusterColor) -> some View {
         let selected = model.metal == color
         return Button {
@@ -264,17 +258,5 @@ struct SidebarView: View {
         .buttonStyle(.plain)
         .help(Text(LocalizedStringKey(name)))
         .accessibilityLabel(Text("Metal \(Text(LocalizedStringKey(name)))"))
-    }
-}
-
-/// A picker as wide as the column. The current design sizes one to its labels
-/// unless asked to stretch; the one before drew it at the column's width.
-private struct FillWidth: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
-            content.buttonSizing(.flexible)
-        } else {
-            content.frame(maxWidth: .infinity)
-        }
     }
 }

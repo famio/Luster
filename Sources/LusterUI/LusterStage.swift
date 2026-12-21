@@ -379,7 +379,16 @@ final class LusterStage {
             }
         }
         if moved { turnScene() }
+        if let onPose, shownPose != reportedPose {
+            reportedPose = shownPose
+            onPose(shownPose)
+        }
     }
+
+    /// Told the pose on screen once a frame when it has changed, for an
+    /// editor that follows the badge; not part of the API.
+    @ObservationIgnored var onPose: (@MainActor (SIMD2<Float>) -> Void)?
+    @ObservationIgnored private var reportedPose: SIMD2<Float>?
 }
 
 /// A subscription cancelled when it is let go.

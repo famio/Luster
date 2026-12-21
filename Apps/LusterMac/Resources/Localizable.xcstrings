@@ -27,6 +27,16 @@
         }
       }
     },
+    "A studio of your own, kept on this Mac.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分で作るスタジオ。この Mac に保存されます。"
+          }
+        }
+      }
+    },
     "Angle": {
       "localizations": {
         "ja": {
@@ -108,6 +118,26 @@
         }
       }
     },
+    "Custom": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタム"
+          }
+        }
+      }
+    },
+    "Custom studio": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタムスタジオ"
+          }
+        }
+      }
+    },
     "Direction": {
       "localizations": {
         "ja": {
@@ -134,6 +164,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "長さ"
+          }
+        }
+      }
+    },
+    "Edit": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集"
+          }
+        }
+      }
+    },
+    "Editing Custom studio": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタムスタジオを編集中"
           }
         }
       }
@@ -204,6 +254,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "ゴールド"
+          }
+        }
+      }
+    },
+    "Hold to compare with Showcase": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "押す間 Showcase と比較"
+          }
+        }
+      }
+    },
+    "Lamps alone, nothing shines: for checking the shape.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライトだけで、何も光らせません。形を確かめるときに。"
           }
         }
       }
@@ -348,12 +418,12 @@
         }
       }
     },
-    "Shine and reflections": {
+    "Shine and reflections: the studio the badge is made for.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "光沢と映り込み"
+            "value": "光沢と映り込み。バッジのために作ったスタジオです。"
           }
         }
       }

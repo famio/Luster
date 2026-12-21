@@ -77,6 +77,8 @@ public struct LusterView: View {
     /// What the badge view last told of its stage.
     @State private var report = LusterReport()
     #else
+    /// See `onPoseChange(_:)`.
+    var onPoseChange: (@MainActor (_ tilt: Float, _ spin: Float) -> Void)?
     @State private var stage = LusterStage()
     /// Up while the mouse or a trackpad is on the view: a gesture cancelled
     /// says so only by these going down.
@@ -261,9 +263,30 @@ public struct LusterView: View {
         .onScrollVisibilityChange(threshold: 0.01) { visible in
             stage.onScreen = visible
         }
+        .onAppear {
+            if let told = onPoseChange {
+                stage.onPose = { pose in told(pose.x, pose.y) }
+            }
+        }
     }
     #endif
 }
+
+#if !canImport(UIKit)
+extension LusterView {
+    /// Tells `action` the badge's pose on screen, tilt and spin in radians,
+    /// as it turns: dragged, coasting, turning on its own or put to a new
+    /// resting pose. For the Luster app's studio editor, which shows what
+    /// the badge's face reflects; not part of the API.
+    @_spi(Editor) public func onPoseChange(
+        _ action: @escaping @MainActor (_ tilt: Float, _ spin: Float) -> Void
+    ) -> LusterView {
+        var view = self
+        view.onPoseChange = action
+        return view
+    }
+}
+#endif
 
 #if canImport(UIKit)
 /// `LusterUIView`, given the view's arguments as they change, telling the
