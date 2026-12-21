@@ -82,8 +82,12 @@ struct StudioSidebar: View, SidebarPieces {
 
     private var fileMenu: some View {
         Menu {
-            Button("Open JSON…") { run { try editor.openJSON() } }
-            Button("Save JSON…") { run { try editor.saveJSON() } }
+            Button("Open JSON…") {
+                run(failing: String(localized: "Couldn’t Open the File")) { try editor.openJSON() }
+            }
+            Button("Save JSON…") {
+                run(failing: String(localized: "Couldn’t Save the File")) { try editor.saveJSON() }
+            }
             Button("Copy JSON") { editor.copyJSON() }
             Divider()
             Button("Start again from Showcase") { editor.startAgain(from: .showcase) }
@@ -97,13 +101,11 @@ struct StudioSidebar: View, SidebarPieces {
         .fixedSize()
     }
 
-    private func run(_ file: () throws -> Void) {
+    private func run(failing title: String, _ file: () throws -> Void) {
         do {
             try file()
         } catch {
-            model.alert = AppAlert(
-                title: String(localized: "Couldn’t Open the File"),
-                message: error.localizedDescription)
+            model.alert = AppAlert(title: title, message: error.localizedDescription)
         }
     }
 
@@ -169,7 +171,11 @@ struct StudioSidebar: View, SidebarPieces {
                         ColorPicker(
                             selection: color(
                                 get: { editor.studio.surround[safe: i]?.color },
-                                set: { editor.studio.surround[i].color = $0 }, shownBrighter: 20),
+                                set: {
+                                    if editor.studio.surround.indices.contains(i) {
+                                        editor.studio.surround[i].color = $0
+                                    }
+                                }, shownBrighter: 20),
                             supportsOpacity: false
                         ) { Text(verbatim: "stop \(i + 1) colour, shown twenty times brighter") }
                         .labelsHidden()
@@ -178,7 +184,9 @@ struct StudioSidebar: View, SidebarPieces {
                                 Binding(
                                     get: { editor.studio.surround[safe: i]?.elevation ?? 0 },
                                     set: {
-                                        editor.studio.surround[i].elevation = $0
+                                        if editor.studio.surround.indices.contains(i) {
+                                            editor.studio.surround[i].elevation = $0
+                                        }
                                         editor.edited()
                                     })), in: -90...90
                         ) { Text(verbatim: "stop \(i + 1) elevation") }
@@ -320,7 +328,9 @@ struct StudioSidebar: View, SidebarPieces {
                     selection: Binding(
                         get: { editor.studio.panels[safe: i]?.light.shape ?? .rectangle },
                         set: {
-                            editor.studio.panels[i].light.shape = $0
+                            if editor.studio.panels.indices.contains(i) {
+                                editor.studio.panels[i].light.shape = $0
+                            }
                             editor.commit()
                         })
                 ) {
@@ -337,7 +347,11 @@ struct StudioSidebar: View, SidebarPieces {
                 label("Light")
                 colorRow(
                     get: { editor.studio.panels[safe: i]?.light.color },
-                    set: { editor.studio.panels[i].light.color = $0 })
+                    set: {
+                        if editor.studio.panels.indices.contains(i) {
+                            editor.studio.panels[i].light.color = $0
+                        }
+                    })
                 intensityRow(p(\.intensity))
                 sliderRow(
                     "softness", value: p(\.softness), in: 0...1, step: 0.01,
@@ -403,7 +417,9 @@ struct StudioSidebar: View, SidebarPieces {
                         value: Binding(
                             get: { editor.studio.lamps[safe: i]?.light.distance ?? 3 },
                             set: {
-                                editor.studio.lamps[i].light.distance = $0
+                                if editor.studio.lamps.indices.contains(i) {
+                                    editor.studio.lamps[i].light.distance = $0
+                                }
                                 editor.edited()
                             }), in: 0.6...50, step: 0.1,
                         describe: { "\(String(format: "%.1f", $0)) × badge" })
@@ -415,7 +431,9 @@ struct StudioSidebar: View, SidebarPieces {
                             Binding(
                                 get: { editor.studio.lamps[safe: i]?.light.cone ?? 0.5 },
                                 set: {
-                                    editor.studio.lamps[i].light.cone = $0
+                                    if editor.studio.lamps.indices.contains(i) {
+                                        editor.studio.lamps[i].light.cone = $0
+                                    }
                                     editor.edited()
                                 })), in: 2...85, step: 1,
                         describe: { "\(Int($0.rounded()))°" })
@@ -425,7 +443,11 @@ struct StudioSidebar: View, SidebarPieces {
                 }
                 colorRow(
                     get: { editor.studio.lamps[safe: i]?.light.color },
-                    set: { editor.studio.lamps[i].light.color = $0 })
+                    set: {
+                        if editor.studio.lamps.indices.contains(i) {
+                            editor.studio.lamps[i].light.color = $0
+                        }
+                    })
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: "followsCamera").font(.system(size: 11))
@@ -437,7 +459,9 @@ struct StudioSidebar: View, SidebarPieces {
                         isOn: Binding(
                             get: { editor.studio.lamps[safe: i]?.light.followsCamera ?? false },
                             set: {
-                                editor.studio.lamps[i].light.followsCamera = $0
+                                if editor.studio.lamps.indices.contains(i) {
+                                    editor.studio.lamps[i].light.followsCamera = $0
+                                }
                                 editor.commit()
                             })
                     )
