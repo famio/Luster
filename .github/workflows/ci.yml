@@ -13,22 +13,46 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  rust:
-    runs-on: macos-latest
-    defaults:
-      run:
-        working-directory: rust
+  # What a pull request touches decides which jobs below run; a push to main
+  # runs them all. The engine, the fixtures, the scripts and CI itself reach
+  # every platform, so a change to any of them runs everything. Docs alone run
+  # nothing but this.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      engine: ${{ steps.paths.outputs.engine }}
+      swift: ${{ steps.paths.outputs.swift }}
+      apple-apps: ${{ steps.paths.outputs.apple-apps }}
+      android: ${{ steps.paths.outputs.android }}
+      flutter: ${{ steps.paths.outputs.flutter }}
+      web: ${{ steps.paths.outputs.web }}
     steps:
       - uses: actions/checkout@v4
-      # rustup reads rust/rust-toolchain.toml and installs that version and its targets.
-      - run: rustup show active-toolchain || rustup toolchain install
-      - run: cargo test --workspace
-      # The engine's maths goes through libm (luster-core/src/math.rs); this
-      # keeps the platform's own from slipping back in.
-      - run: cargo clippy --workspace --all-targets -- -A clippy::all -D clippy::disallowed_methods
+        with:
+          fetch-depth: 0
+      - id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -z "$BASE" ]; then
+            for area in engine swift apple-apps android flutter web; do echo "$area=true"; done >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE" HEAD)
+          echo "$files"
+          touched() { echo "$files" | grep -qE "$1" && echo true || echo false; }
+          engine=$(touched '^(rust/|fixtures/|Scripts/|\.github/)')
+          either() { [ "$engine" = true ] && echo true || touched "$1"; }
+          {
+            echo "engine=$engine"
+            echo "swift=$(either '^(Sources/|Tests/|Package\.swift$)')"
+            echo "apple-apps=$(either '^(Sources/|Package\.swift$|Apps/LusterMac/|Tools/|Examples/)')"
+            echo "android=$(either '^android/')"
+            echo "flutter=$(either '^flutter/')"
+            echo "web=$(either '^(web/|Apps/LusterWeb/)')"
+          } >> "$GITHUB_OUTPUT"
       # Scripts/release.sh moves them together; nothing else should move one.
       - name: The version is the same everywhere
-        working-directory: .
         run: |
           engine=$(grep -m1 '^version = ' rust/Cargo.toml | cut -d'"' -f2)
           for found in \
@@ -43,10 +67,28 @@ jobs:
             [ "$found" = "$engine" ] || { echo "a version is $found, the engine's is $engine" >&2; exit 1; }
           done
 
+  rust:
+    needs: changes
+    if: needs.changes.outputs.engine == 'true'
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      # rustup reads rust/rust-toolchain.toml and installs that version and its targets.
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo test --workspace
+      # The engine's maths goes through libm (luster-core/src/math.rs); this
+      # keeps the platform's own from slipping back in.
+      - run: cargo clippy --workspace --all-targets -- -A clippy::all -D clippy::disallowed_methods
+
   # A badge has to be the same bytes wherever it is struck. The dumps in
   # fixtures/golden carry a hash of every GLB, made on a Mac; these strike the
   # same documents on Linux, on both architectures the engine ships for.
   same-badges:
+    needs: changes
+    if: needs.changes.outputs.engine == 'true'
     strategy:
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
@@ -61,6 +103,8 @@ jobs:
   # Node; then the web's own build: the package's tests, its engine, the
   # package as npm would pack it, and the site.
   same-badges-wasm:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -90,6 +134,8 @@ jobs:
         working-directory: Apps/LusterWeb
 
   swift:
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -107,6 +153,8 @@ jobs:
           xcodebuild test -scheme Luster-Package -destination "platform=iOS Simulator,id=$device"
 
   examples:
+    needs: changes
+    if: needs.changes.outputs.apple-apps == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -128,6 +176,8 @@ jobs:
       - run: Scripts/parity.sh
 
   android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -145,6 +195,8 @@ jobs:
         working-directory: android
 
   flutter:
+    needs: changes
+    if: needs.changes.outputs.flutter == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -175,6 +227,8 @@ jobs:
   # The plugin's Android side, which nothing else here builds: its Gradle
   # file, the vendored cargokit, and the engine built for Android from source.
   flutter-android:
+    needs: changes
+    if: needs.changes.outputs.flutter == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
