@@ -1,6 +1,6 @@
 import Luster
 import LusterMacKit
-import LusterUI
+@_spi(Editor) import LusterUI
 import SwiftUI
 
 struct ContentView: View {
@@ -12,7 +12,16 @@ struct ContentView: View {
             titleBar
             Rectangle().fill(Palette.hairline).frame(height: 1)
             HStack(spacing: 0) {
-                stage
+                // The map is a sibling below the stage, so the badge's view is
+                // the same one with it or without: a RealityKit view made anew
+                // would strike the badge again.
+                VStack(spacing: 0) {
+                    stage
+                    if model.studio.editing {
+                        Rectangle().fill(Palette.sidebarEdge).frame(height: 1)
+                        RoomMap(model: model)
+                    }
+                }
                 Rectangle().fill(Palette.sidebarEdge).frame(width: 1)
                 SidebarView(model: model)
             }
@@ -21,6 +30,7 @@ struct ContentView: View {
         // Swatches and tiles draw their own selection ring; the system focus
         // ring would duplicate it.
         .focusEffectDisabled()
+        .background(UndoManagerReader { model.studio.undoManager = $0 })
         .frame(minWidth: 900, minHeight: 600)
         .alert(item: $model.alert) { alert in
             Alert(
@@ -63,6 +73,8 @@ struct ContentView: View {
                 case .idle, .minting: break
                 }
             }
+            // Only the map's ring watches it, and only while it is shown.
+            .onPoseChange { [model] tilt, spin in model.pose.update(tilt: tilt, spin: spin) }
             if model.svgData == nil {
                 Text("Open an SVG to make a 3D badge.")
                     .font(.system(size: 12))
@@ -91,6 +103,13 @@ struct ContentView: View {
             }
             .allowsHitTesting(true)
 
+            if model.studio.editing {
+                VStack {
+                    editingTag.padding(.top, 14)
+                    Spacer()
+                }
+            }
+
             if isDropTarget { dropVeil }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -98,6 +117,40 @@ struct ContentView: View {
         .onDrop(of: SVGDrop.acceptedTypes, isTargeted: $isDropTarget) { providers in
             model.receive(providers)
         }
+    }
+
+    /// Says the custom studio is being edited, with a button that shows
+    /// the showcase for as long as it is held.
+    private var editingTag: some View {
+        let comparing = model.studio.comparing
+        return HStack(spacing: 10) {
+            Circle().fill(Palette.accent).frame(width: 7, height: 7)
+            Text("Editing Custom studio")
+                .font(.system(size: 12))
+                .lineLimit(1)
+            Text("Hold to compare with Showcase")
+                .font(.system(size: 11))
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .foregroundStyle(comparing ? Color.black : Color.primary)
+                .background(Capsule().fill(comparing ? Palette.accent : Palette.card))
+                .contentShape(Capsule())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { _ in
+                            if !model.studio.comparing { model.studio.comparing = true }
+                        }
+                        .onEnded { _ in model.studio.comparing = false }
+                )
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { model.studio.comparing.toggle() }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(Palette.sidebar))
+        .overlay(Capsule().strokeBorder(Palette.hairline))
     }
 
     private var dropVeil: some View {
@@ -117,5 +170,18 @@ struct ContentView: View {
                 }
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// Hands the window's undo manager to the studio editor, so ⌘Z and the Edit
+/// menu undo its changes.
+private struct UndoManagerReader: View {
+    @Environment(\.undoManager) private var undoManager
+    let found: (UndoManager?) -> Void
+
+    var body: some View {
+        Color.clear
+            .onAppear { found(undoManager) }
+            .onChange(of: undoManager) { found(undoManager) }
     }
 }

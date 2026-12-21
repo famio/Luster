@@ -23,9 +23,15 @@ MainActor.assumeIsolated {
     // A lighting by name, or a studio's JSON from a file.
     if let asked = flagValue("--lighting") {
         do {
-            AppModel.shared.lighting =
-                try LusterLighting(named: asked)
-                ?? LusterLighting(json: Data(contentsOf: URL(fileURLWithPath: asked)))
+            let model = AppModel.shared
+            if let choice = LightingChoice(rawValue: asked), choice != .custom {
+                model.lightingChoice = choice
+            } else {
+                let lighting = try LusterLighting(
+                    json: Data(contentsOf: URL(fileURLWithPath: asked)))
+                model.studio.show(lighting)
+                model.lightingChoice = .custom
+            }
         } catch {
             FileHandle.standardError.write(Data("--lighting \(asked): \(error)\n".utf8))
         }
