@@ -133,8 +133,8 @@ struct ContentView: View {
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 3)
-                .foregroundStyle(comparing ? Color.black : Color.primary)
-                .background(Capsule().fill(comparing ? Palette.accent : Palette.card))
+                .foregroundStyle(comparing ? Color.white : Color.primary)
+                .background(Capsule().fill(comparing ? Color.accentColor : Palette.card))
                 .contentShape(Capsule())
                 .gesture(
                     DragGesture(minimumDistance: 0)
