@@ -321,7 +321,7 @@ struct RoomMap: View {
             drag = Drag(light: light, from: (from.0 * 180 / .pi, from.1 * 180 / .pi))
             if let light, editor.picked != light { editor.picked = light }
         }
-        guard let light = drag?.light, let from = drag?.from else { return }
+        guard let light = drag?.light, let from = drag?.from, editor.exists(light) else { return }
         let dx = value.translation.width / Self.k
         let dy = value.translation.height / Self.k
         guard drag?.moved == true || hypot(dx, dy) >= 1 else { return }

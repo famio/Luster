@@ -106,7 +106,9 @@ final class StudioEditor: ObservableObject {
     /// kept as one step once it rests. The step is registered as the run
     /// starts, so that ⌘Z pressed before it rests undoes this run alone.
     func edited() {
-        if !running {
+        // A control that sets the value it already holds makes no step: one
+        // would undo nothing, and take the redo away.
+        if !running, studio != committed {
             running = true
             let before = committed
             undoManager?.registerUndo(withTarget: self) { $0.restore(before) }
