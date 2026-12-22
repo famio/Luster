@@ -128,7 +128,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           # What flutter/luster/.fvmrc pins.
-          flutter-version: 3.47.5
+          flutter-version: 3.50.4
       # pub.dev is never published to from here: the last step is a person's,
       # `dart pub publish` from flutter/luster. This says what it would say.
       # A warning makes the dry run exit 65. One stays on purpose: the runtime
@@ -200,7 +200,7 @@ jobs:
           ref: ${{ inputs.version }}
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.5
+          flutter-version: 3.50.4
       # Flutter's own defaults, the NDK and minimum SDK an app builds with.
       - name: Install the NDK
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install "ndk;28.2.13676358"
@@ -231,7 +231,7 @@ jobs:
           ref: ${{ inputs.version }}
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.5
+          flutter-version: 3.50.4
       # verify-binaries goes through every target cargokit knows, Windows and
       # Linux too; the plugin's own are the ones that have to be there.
       - name: Every target is there, signed with the key

@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:luster/luster.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// `--dart-define=LUSTER_CYCLE=true` mints the sample repeatedly and prints the
 /// longest gap between frames on the UI isolate while each mint ran, then
