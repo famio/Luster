@@ -69,10 +69,12 @@ jobs:
             [ "$found" = "$engine" ] || { echo "a version is $found, the engine's is $engine" >&2; exit 1; }
           done
 
+  # GitHub often has no macOS runner free and gives up on a job after 15
+  # minutes, so only what needs a Mac asks for one: apple and flutter-macos.
   rust:
     needs: changes
     if: needs.changes.outputs.engine == 'true'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: rust
@@ -141,15 +143,21 @@ jobs:
   swift-format:
     needs: changes
     if: needs.changes.outputs.swift-format == 'true'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: Scripts/format.sh --lint swift
 
-  swift:
+  # The Swift package, and what is built on it: the Mac app, the tools and the
+  # demos. One job, for one macOS runner; a pull request that touches only the
+  # apps skips the package's own tests.
+  apple:
     needs: changes
-    if: needs.changes.outputs.swift == 'true'
+    if: needs.changes.outputs.swift == 'true' || needs.changes.outputs.apple-apps == 'true'
     runs-on: macos-latest
+    env:
+      SWIFT: ${{ needs.changes.outputs.swift }}
+      APPS: ${{ needs.changes.outputs.apple-apps }}
     steps:
       - uses: actions/checkout@v7
       - run: rustup show active-toolchain || rustup toolchain install
@@ -157,25 +165,22 @@ jobs:
       - run: Scripts/build-xcframework.sh release
       - name: Generated bindings are up to date
         run: git diff --exit-code Sources/LusterCore/Generated
-      - run: swift test
+      # What the engine makes of the fixtures must still be what the dumps say.
+      - run: Scripts/parity.sh
+      - if: env.SWIFT == 'true'
+        run: swift test
       - name: Test on the iOS simulator
+        if: env.SWIFT == 'true'
         run: |
           device=$(xcrun simctl list devices available -j \
             | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')
           xcodebuild test -scheme Luster-Package -destination "platform=iOS Simulator,id=$device"
-
-  examples:
-    needs: changes
-    if: needs.changes.outputs.apple-apps == 'true'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - run: rustup show active-toolchain || rustup toolchain install
-        working-directory: rust
-      - run: Scripts/build-xcframework.sh release
-      - run: swift test --package-path Apps/LusterMac
-      - run: swift build --package-path Tools/LusterShot
+      - if: env.APPS == 'true'
+        run: swift test --package-path Apps/LusterMac
+      - if: env.APPS == 'true'
+        run: swift build --package-path Tools/LusterShot
       - name: The demos build for the iOS simulator
+        if: env.APPS == 'true'
         working-directory: Examples/LusterDemo
         run: |
           brew install xcodegen
@@ -184,8 +189,6 @@ jobs:
             xcodebuild build -project LusterDemo.xcodeproj -scheme "$scheme" \
               -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
           done
-      # What the engine makes of the fixtures must still be what the dumps say.
-      - run: Scripts/parity.sh
 
   android:
     needs: changes
@@ -200,6 +203,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Without it every run downloads every library again, and Maven
+          # Central turns some of those runs away. Each Gradle build has a
+          # cache of its own.
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle.kts
+            android/gradle.properties
+            android/gradle/wrapper/gradle-wrapper.properties
       - run: Scripts/build-android.sh
       - name: Generated bindings are up to date
         run: git diff --exit-code android/luster/src/main/kotlin/dev/famio/luster/core
@@ -209,7 +220,7 @@ jobs:
   flutter:
     needs: changes
     if: needs.changes.outputs.flutter == 'true'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: rustup show active-toolchain || rustup toolchain install
@@ -227,14 +238,28 @@ jobs:
           # .fvmrc names.
           flutter_rust_bridge_codegen generate
           git diff --exit-code lib/src/rust ../../rust/crates/luster-dart/src/frb_generated.rs
+      - run: flutter analyze
+        working-directory: flutter/luster
+
+  # The plugin's Apple side.
+  flutter-macos:
+    needs: changes
+    if: needs.changes.outputs.flutter == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show active-toolchain || rustup toolchain install
+        working-directory: rust
+      - uses: subosito/flutter-action@v2
+        with:
+          # What flutter/luster/.fvmrc pins.
+          flutter-version: 3.50.4
       # The engine the plugin's Package.swift points at, as a checkout builds
       # it; only macOS, the one app built here.
       - run: Scripts/build-flutter-xcframework.sh debug macos
       - name: The example builds, engine and all
         working-directory: flutter/luster/example
         run: flutter build macos --debug
-      - run: flutter analyze
-        working-directory: flutter/luster
 
   # The plugin's Android side, which nothing else here builds: its Gradle
   # file, the vendored cargokit, and the engine built for Android from source.
@@ -250,6 +275,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Flutter's own Gradle plugin brings libraries too, so the SDK's
+          # version counts.
+          cache: gradle
+          cache-dependency-path: |
+            flutter/luster/.fvmrc
+            flutter/luster/android/*.gradle
+            flutter/luster/example/android/**/*.gradle.kts
+            flutter/luster/example/android/gradle.properties
+            flutter/luster/example/android/gradle/wrapper/gradle-wrapper.properties
       - uses: subosito/flutter-action@v2
         with:
           # What flutter/luster/.fvmrc pins.
