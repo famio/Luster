@@ -28,10 +28,10 @@ jobs:
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - run: rustup show active-toolchain || rustup toolchain install
@@ -39,7 +39,7 @@ jobs:
       - name: wasm-bindgen, the version luster-wasm pins
         id: bindgen
         run: echo "version=$(sed -nE 's/^wasm-bindgen = "=([0-9.]+)"/\1/p' rust/crates/luster-wasm/Cargo.toml)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: bindgen-cache
         with:
           path: ~/.cargo/bin/wasm-bindgen
