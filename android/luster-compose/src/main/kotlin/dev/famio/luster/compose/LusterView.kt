@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +32,10 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import android.content.Context
+import android.view.View
 import android.view.ViewConfiguration
 import dev.famio.luster.LusterAppearance
 import dev.famio.luster.LusterEntrance
@@ -167,6 +172,10 @@ fun LusterView(
                 surface.onDestroyed { stage.detach() }
             }
         }
+        AndroidView(
+            factory = { WindowWatcher(it).apply { onShown = stage::windowShown } },
+            modifier = Modifier.size(0.dp),
+        )
         if (placeholder != null) {
             AnimatedVisibility(
                 visible = source != null && !showing,
@@ -184,6 +193,19 @@ fun LusterView(
                 }
             }
         }
+    }
+}
+
+/**
+ * Tells when its window comes into sight. A view of no size, for only a view
+ * hears of it before API 34, and the surface's own is out of reach.
+ */
+private class WindowWatcher(context: Context) : View(context) {
+    var onShown: () -> Unit = {}
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) onShown()
     }
 }
 

@@ -379,6 +379,14 @@ class LusterStage(private val context: Context) {
         frame()
     }
 
+    /**
+     * The window is in sight again: draws a frame, whatever has changed.
+     * Android drops a TextureView's picture as its window goes out of sight,
+     * and unless the activity was stopped meanwhile it leaves the view empty
+     * until the next frame, which a badge at rest would never draw.
+     */
+    fun windowShown() = redraw()
+
     /** The surface is going: stop drawing into it, and wait until Filament has. */
     fun detach() {
         if (released) return
