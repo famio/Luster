@@ -377,6 +377,11 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
         schedule()
     }
 
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == View.VISIBLE) stage.windowShown()
+    }
+
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         choreographer.removeFrameCallback(frames)
