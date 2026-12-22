@@ -294,6 +294,13 @@ class LusterStage(private val context: Context) {
     /** The view's size, pixels. */
     private var width = 1
     private var height = 1
+    private var aspect = 1f
+    /**
+     * What the badge on stage measures across its face, wide by tall. Up here
+     * with the rest that `init` may read: a stage made once the showcase's
+     * panorama is ready lights itself, lamps and all, before it is whole.
+     */
+    private var badgeSize = 1f to 1f
     private var lastFrame = 0L
 
     /**
@@ -782,10 +789,6 @@ class LusterStage(private val context: Context) {
     }
 
     // MARK: Framing it
-
-    private var aspect = 1f
-    /** What the badge on stage measures across its face, wide by tall. */
-    private var badgeSize = 1f to 1f
 
     /**
      * Points the camera at the badge, wide enough to hold it: the engine's
