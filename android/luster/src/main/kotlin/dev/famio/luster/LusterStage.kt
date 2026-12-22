@@ -697,8 +697,8 @@ class LusterStage(private val context: Context) {
      * badge's longer side.
      */
     private fun placeLamps(studio: StudioLighting, preset: LightingPreset) {
+        scene.removeEntities(lights.toIntArray())
         lights.forEach { entity ->
-            scene.removeEntity(entity)
             engine.lightManager.destroy(entity)
             EntityManager.get().destroy(entity)
         }
@@ -772,9 +772,11 @@ class LusterStage(private val context: Context) {
             .sampler(Texture.Sampler.SAMPLER_CUBEMAP)
             .format(Texture.InternalFormat.RGB16F)
             .build(engine)
-        faces.forEachRegion { level, y, height, texels ->
-            val pixels = Texture.PixelBufferDescriptor(texels, Texture.Format.RGB, Texture.Type.HALF)
-            built.setImage(engine, level, 0, y, 0, faces.size shr level, height, 6, pixels)
+        faces.levels.forEachIndexed { level, texels ->
+            val size = faces.size shr level
+            // A view of its own: the faces are shared by every stage.
+            val pixels = Texture.PixelBufferDescriptor(texels.duplicate(), Texture.Format.RGB, Texture.Type.HALF)
+            built.setImage(engine, level, 0, 0, 0, size, size, 6, pixels)
         }
         return built
     }

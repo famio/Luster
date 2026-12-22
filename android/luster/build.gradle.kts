@@ -88,8 +88,8 @@ dependencies {
     // @RestrictTo: the stage is public for luster-compose, not for apps.
     implementation("androidx.annotation:annotation:1.9.1")
     // Drawing: Filament, and gltfio for the ubershaders a badge is shaded with.
-    api("com.google.android.filament:filament-android:1.77.1")
-    api("com.google.android.filament:gltfio-android:1.77.1")
+    api("com.google.android.filament:filament-android:1.82.0")
+    api("com.google.android.filament:gltfio-android:1.82.0")
 
     testImplementation("junit:junit:4.13.2")
     // Android's own org.json is a stub in unit tests.
