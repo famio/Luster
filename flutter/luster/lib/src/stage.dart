@@ -29,7 +29,11 @@ class _Part {
 /// lit, plated and posed. [LusterView] shows one on screen, and
 /// [LusterSnapshot] draws one into a still.
 class BadgeStage {
-  final Scene scene = Scene();
+  /// Every frame asked for is drawn. flutter_scene would show the last one
+  /// again while the GPU is behind, and the view, which draws coarser when
+  /// frames come slowly and times a few to see where to start, would take a
+  /// slow GPU for a fast one.
+  final Scene scene = Scene()..maxGpuFramesInFlight = 0;
   Node? _pivot;
   final List<TextureSource> _sheets = [];
   final List<_Part> _parts = [];
@@ -98,7 +102,7 @@ class BadgeStage {
     // None of these waits on another, the panorama least of all.
     final grit = _grit ??= forgetting(_sandblast(), () => _grit = null);
     final toneTable = _tone ??= forgetting(_realityKitTone(), () => _tone = null);
-    final shader = _badgeShader ??= _BadgeShader.load();
+    final shader = _badgeShader ??= forgetting(_BadgeShader.load(), () => _badgeShader = null);
     final studio = _paint('showcase', _showcaseKey);
     // Every one awaited, so that none fails unheard; the first failure is
     // the one thrown.
@@ -132,10 +136,7 @@ class BadgeStage {
     if (kept != null) return _panoramas[key] = kept;
     final painting = forgetting(() async {
       final painted = await rust.studioEnvironment(lighting: lighting);
-      final map = await EnvironmentMap.fromUIImages(radianceImage: await _image(painted.panorama));
-      // flutter_scene blurs the reflections over the next frames, and until
-      // then a rough surface mirrors sharply. A still would keep that.
-      await map.radianceComplete;
+      final map = await _blurred(await _image(painted.panorama));
       final panorama = _Panorama(key, painted.range, map);
       if (_panoramas.containsKey(key)) _painted[key] = panorama;
       return panorama;
@@ -146,6 +147,25 @@ class BadgeStage {
       _forget(_panoramas.keys.firstWhere((k) => k != _showcaseKey));
     }
     return painting;
+  }
+
+  /// Calls to [_blurred] under way, and what the app had set before them.
+  static int _blurring = 0;
+  static bool _blurredAtOnce = false;
+
+  /// The environment of [panorama], its reflections blurred when this
+  /// completes. Left to itself flutter_scene blurs them over the next frames:
+  /// a still would keep the sharp ones it starts from, and waiting for the
+  /// rest takes seconds where no frames are shown. The setting is
+  /// flutter_scene's own, for every environment, so the app's is put back.
+  static Future<EnvironmentMap> _blurred(ui.Image panorama) async {
+    if (_blurring++ == 0) _blurredAtOnce = EnvironmentMap.synchronousRadiancePrefilter;
+    EnvironmentMap.synchronousRadiancePrefilter = true;
+    try {
+      return await EnvironmentMap.fromUIImages(radianceImage: panorama);
+    } finally {
+      if (--_blurring == 0) EnvironmentMap.synchronousRadiancePrefilter = _blurredAtOnce;
+    }
   }
 
   /// The panorama of [key] if it is painted and kept, as the most recent.
@@ -563,22 +583,23 @@ class _BadgeShader {
   );
 
   static Future<_BadgeShader?> load() async {
+    final gpu.Shader? flat, cube;
     try {
       final library = await gpu.loadShaderLibraryAsync(
         'packages/luster/shaders/generated/luster.shaderbundle',
       );
-      final flat = library?['BadgeFragment'];
-      if (flat == null) return null;
-      final cube = library!['BadgeCubeFragment'];
-      // On Apple platforms flutter_scene reads a shader's inputs, in the
-      // background, before it draws with it, and draws nothing meanwhile.
-      // Making a material starts that; a still made at once would be empty.
-      ShaderMaterial(fragmentShader: flat, radianceCubeFragmentShader: cube, useEnvironment: true);
-      await Scene.preload(physicalMaterials: false);
-      return _BadgeShader(flat, cube);
+      flat = library?['BadgeFragment'];
+      cube = library?['BadgeCubeFragment'];
     } catch (_) {
       return null;
     }
+    if (flat == null) return null;
+    // On Apple platforms flutter_scene reads a shader's inputs, in the
+    // background, before it draws with it, and draws nothing meanwhile.
+    // Making a material starts that; a still made at once would be empty.
+    ShaderMaterial(fragmentShader: flat, radianceCubeFragmentShader: cube, useEnvironment: true);
+    await Scene.preload(physicalMaterials: false);
+    return _BadgeShader(flat, cube);
   }
 }
 
