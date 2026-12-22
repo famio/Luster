@@ -32,7 +32,7 @@ jobs:
   apple:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.version }}
       - run: rustup show active-toolchain || rustup toolchain install
@@ -88,13 +88,13 @@ jobs:
     needs: apple
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.version }}
       - run: rustup show active-toolchain || rustup toolchain install
         working-directory: rust
       - run: cargo install cargo-ndk
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -120,7 +120,7 @@ jobs:
   flutter:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.version }}
       - run: rustup show active-toolchain || rustup toolchain install
@@ -195,7 +195,7 @@ jobs:
     needs: publish
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.version }}
       - uses: subosito/flutter-action@v2
@@ -226,7 +226,7 @@ jobs:
     needs: flutter-binaries
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.version }}
       - uses: subosito/flutter-action@v2
