@@ -214,7 +214,7 @@ jobs:
       - run: Scripts/build-android.sh
       - name: Generated bindings are up to date
         run: git diff --exit-code android/luster/src/main/kotlin/dev/famio/luster/core
-      - run: ./gradlew :luster:testDebugUnitTest :luster:assembleRelease :luster-compose:assembleRelease :sample:assembleDebug lint :sample:lintViewsDebug
+      - run: ../Scripts/retry-downloads.sh ./gradlew :luster:testDebugUnitTest :luster:assembleRelease :luster-compose:assembleRelease :sample:assembleDebug lint :sample:lintViewsDebug
         working-directory: android
 
   flutter:
@@ -290,4 +290,4 @@ jobs:
           flutter-version: 3.50.4
       - name: The example builds for Android, engine and all
         working-directory: flutter/luster/example
-        run: flutter build apk --debug --target-platform android-arm64
+        run: ../../../Scripts/retry-downloads.sh flutter build apk --debug --target-platform android-arm64
