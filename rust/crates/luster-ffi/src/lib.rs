@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use luster_core::{badge, studio, style, texture};
+use luster_core::{badge, prefilter, studio, style, texture};
 
 uniffi::setup_scaffolding!();
 
@@ -453,31 +453,43 @@ pub fn studio_environment(lighting: String) -> Result<StudioEnvironment, LusterE
     })
 }
 
-/// A lighting's panorama as a renderer that reflects a cubemap takes it:
-/// the reflections' faces, `cubemap` square, and what a diffuse surface
-/// receives, `irradiance` square, each six faces stacked in one image in
-/// the order +X, -X, +Y, -Y, +Z, -Z and sRGB-encoded as the panorama is.
+/// Linear RGB in little-endian half floats, `size` square: `levels` levels one
+/// after another, each half as wide as the one before and six faces in the
+/// order +X, -X, +Y, -Y, +Z, -Z, with no padding.
 #[derive(uniffi::Record)]
-pub struct StudioFaces {
-    pub key: String,
-    pub range: f32,
-    pub cubemap: Texture,
-    pub irradiance: Texture,
+pub struct Cubemap {
+    pub size: u32,
+    pub levels: u32,
+    pub rgb16f: Vec<u8>,
 }
 
-/// Painted as `studio_environment` is, and turned into faces each call:
-/// call it off the main thread.
+impl From<prefilter::Cubemap> for Cubemap {
+    fn from(c: prefilter::Cubemap) -> Self {
+        Cubemap { size: c.size, levels: c.levels, rgb16f: c.rgb16f }
+    }
+}
+
+/// A lighting's panorama as Filament takes it: what a surface reflects, a
+/// level for each roughness, and what a diffuse one receives, one level.
+#[derive(uniffi::Record)]
+pub struct StudioCubemaps {
+    pub key: String,
+    pub range: f32,
+    pub reflections: Cubemap,
+    pub irradiance: Cubemap,
+}
+
+/// Painted as `studio_environment` is, and turned into cubemaps each call:
+/// call it off the main thread. `reflections`, their width, is a power of two.
 #[uniffi::export]
-pub fn studio_faces(lighting: String, cubemap: u32, irradiance: u32) -> Result<StudioFaces, LusterError> {
+pub fn studio_cubemaps(lighting: String, reflections: u32, irradiance: u32) -> Result<StudioCubemaps, LusterError> {
     let s = studio_of(&lighting)?;
     let painted = texture::environment(&s);
-    let cube = texture::environment_cubemap(&s, cubemap);
-    let diffuse = texture::environment_irradiance(&s, irradiance);
-    Ok(StudioFaces {
+    Ok(StudioCubemaps {
         key: format!("{:016x}", painted.key),
         range: painted.range,
-        cubemap: Texture { width: cube.width, height: cube.height, rgba: cube.rgba },
-        irradiance: Texture { width: diffuse.width, height: diffuse.height, rgba: diffuse.rgba },
+        reflections: prefilter::prefiltered(&texture::environment_cubemap(&s, reflections)).into(),
+        irradiance: prefilter::linear(&texture::environment_irradiance(&s, irradiance)).into(),
     })
 }
 
@@ -748,12 +760,12 @@ mod tests {
     }
 
     #[test]
-    fn the_showcase_s_faces_are_the_ones_it_always_had() {
-        let faces = studio_faces("showcase".into(), 32, 8).unwrap();
-        assert_eq!(faces.cubemap.rgba, texture::showcase_cubemap(32).rgba);
-        assert_eq!(faces.irradiance.rgba, texture::showcase_irradiance(8).rgba);
-        assert_eq!(faces.range, texture::SHOWCASE_RANGE);
-        assert_eq!(faces.key, studio_lighting("showcase".into(), 0.0, 0.0).unwrap().environment_key);
+    fn the_showcase_s_cubemaps_are_its_faces_blurred() {
+        let cubemaps = studio_cubemaps("showcase".into(), 32, 8).unwrap();
+        assert_eq!(cubemaps.reflections.rgb16f, prefilter::prefiltered(&texture::showcase_cubemap(32)).rgb16f);
+        assert_eq!(cubemaps.irradiance.rgb16f, prefilter::linear(&texture::showcase_irradiance(8)).rgb16f);
+        assert_eq!(cubemaps.range, texture::SHOWCASE_RANGE);
+        assert_eq!(cubemaps.key, studio_lighting("showcase".into(), 0.0, 0.0).unwrap().environment_key);
     }
 
     #[test]

@@ -156,6 +156,8 @@ build's on Apple and Android and pixel-identical on the web.
 - **Android** — Filament, straight from the engine's buffers and textures with no glTF
   in between, shaded with gltfio's ubershaders as the same badge's glTF would be. The
   studio is built as a cubemap at runtime, so no baked environment travels with the app.
+  The engine blurs it for each roughness as well, with a port of Filament's own CPU
+  prefilter (`prefilter.rs`), off the main thread; the view only uploads the levels.
   A frame is drawn only when something has changed: a badge at rest is drawn once, and
   the surface keeps it. Filament draws five directional lights at most, and the badge's
   lamps cast no shadows; lamps past the fifth are handed to Filament as points far off

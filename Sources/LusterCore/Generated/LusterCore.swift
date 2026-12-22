@@ -1053,6 +1053,69 @@ public func FfiConverterTypeCoast_lower(_ value: Coast) -> RustBuffer {
 }
 
 
+/**
+ * Linear RGB in little-endian half floats, `size` square: `levels` levels one
+ * after another, each half as wide as the one before and six faces in the
+ * order +X, -X, +Y, -Y, +Z, -Z, with no padding.
+ */
+public struct Cubemap: Equatable, Hashable {
+    public var size: UInt32
+    public var levels: UInt32
+    public var rgb16f: Data
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(size: UInt32, levels: UInt32, rgb16f: Data) {
+        self.size = size
+        self.levels = levels
+        self.rgb16f = rgb16f
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Cubemap: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCubemap: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Cubemap {
+        return
+            try Cubemap(
+                size: FfiConverterUInt32.read(from: &buf), 
+                levels: FfiConverterUInt32.read(from: &buf), 
+                rgb16f: FfiConverterData.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Cubemap, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.size, into: &buf)
+        FfiConverterUInt32.write(value.levels, into: &buf)
+        FfiConverterData.write(value.rgb16f, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCubemap_lift(_ buf: RustBuffer) throws -> Cubemap {
+    return try FfiConverterTypeCubemap.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCubemap_lower(_ value: Cubemap) -> RustBuffer {
+    return FfiConverterTypeCubemap.lower(value)
+}
+
+
 public struct Direction: Equatable, Hashable {
     public var x: Float
     public var y: Float
@@ -1819,6 +1882,72 @@ public func FfiConverterTypeRoleFinish_lower(_ value: RoleFinish) -> RustBuffer 
 
 
 /**
+ * A lighting's panorama as Filament takes it: what a surface reflects, a
+ * level for each roughness, and what a diffuse one receives, one level.
+ */
+public struct StudioCubemaps: Equatable, Hashable {
+    public var key: String
+    public var range: Float
+    public var reflections: Cubemap
+    public var irradiance: Cubemap
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(key: String, range: Float, reflections: Cubemap, irradiance: Cubemap) {
+        self.key = key
+        self.range = range
+        self.reflections = reflections
+        self.irradiance = irradiance
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension StudioCubemaps: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeStudioCubemaps: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> StudioCubemaps {
+        return
+            try StudioCubemaps(
+                key: FfiConverterString.read(from: &buf), 
+                range: FfiConverterFloat.read(from: &buf), 
+                reflections: FfiConverterTypeCubemap.read(from: &buf), 
+                irradiance: FfiConverterTypeCubemap.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: StudioCubemaps, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.key, into: &buf)
+        FfiConverterFloat.write(value.range, into: &buf)
+        FfiConverterTypeCubemap.write(value.reflections, into: &buf)
+        FfiConverterTypeCubemap.write(value.irradiance, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStudioCubemaps_lift(_ buf: RustBuffer) throws -> StudioCubemaps {
+    return try FfiConverterTypeStudioCubemaps.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStudioCubemaps_lower(_ value: StudioCubemaps) -> RustBuffer {
+    return FfiConverterTypeStudioCubemaps.lower(value)
+}
+
+
+/**
  * A lighting's panorama (equirectangular), and the radiance its brightest
  * byte stands for. Painted once while it is among the last few asked for,
  * the showcase's for good; tens of milliseconds otherwise. Call it off the
@@ -1879,74 +2008,6 @@ public func FfiConverterTypeStudioEnvironment_lift(_ buf: RustBuffer) throws -> 
 #endif
 public func FfiConverterTypeStudioEnvironment_lower(_ value: StudioEnvironment) -> RustBuffer {
     return FfiConverterTypeStudioEnvironment.lower(value)
-}
-
-
-/**
- * A lighting's panorama as a renderer that reflects a cubemap takes it:
- * the reflections' faces, `cubemap` square, and what a diffuse surface
- * receives, `irradiance` square, each six faces stacked in one image in
- * the order +X, -X, +Y, -Y, +Z, -Z and sRGB-encoded as the panorama is.
- */
-public struct StudioFaces: Equatable, Hashable {
-    public var key: String
-    public var range: Float
-    public var cubemap: Texture
-    public var irradiance: Texture
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(key: String, range: Float, cubemap: Texture, irradiance: Texture) {
-        self.key = key
-        self.range = range
-        self.cubemap = cubemap
-        self.irradiance = irradiance
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension StudioFaces: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeStudioFaces: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> StudioFaces {
-        return
-            try StudioFaces(
-                key: FfiConverterString.read(from: &buf), 
-                range: FfiConverterFloat.read(from: &buf), 
-                cubemap: FfiConverterTypeTexture.read(from: &buf), 
-                irradiance: FfiConverterTypeTexture.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: StudioFaces, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.key, into: &buf)
-        FfiConverterFloat.write(value.range, into: &buf)
-        FfiConverterTypeTexture.write(value.cubemap, into: &buf)
-        FfiConverterTypeTexture.write(value.irradiance, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeStudioFaces_lift(_ buf: RustBuffer) throws -> StudioFaces {
-    return try FfiConverterTypeStudioFaces.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeStudioFaces_lower(_ value: StudioFaces) -> RustBuffer {
-    return FfiConverterTypeStudioFaces.lower(value)
 }
 
 
@@ -3158,25 +3219,25 @@ public func studioCamera() -> Camera  {
     )
 })
 }
+/**
+ * Painted as `studio_environment` is, and turned into cubemaps each call:
+ * call it off the main thread. `reflections`, their width, is a power of two.
+ */
+public func studioCubemaps(lighting: String, reflections: UInt32, irradiance: UInt32)throws  -> StudioCubemaps  {
+    return try  FfiConverterTypeStudioCubemaps_lift(try rustCallWithError(FfiConverterTypeLusterError_lift) {
+        uniffiCallStatus in
+    uniffi_luster_ffi_fn_func_studio_cubemaps(
+        FfiConverterString.lower(lighting),
+        FfiConverterUInt32.lower(reflections),
+        FfiConverterUInt32.lower(irradiance),uniffiCallStatus
+    )
+})
+}
 public func studioEnvironment(lighting: String)throws  -> StudioEnvironment  {
     return try  FfiConverterTypeStudioEnvironment_lift(try rustCallWithError(FfiConverterTypeLusterError_lift) {
         uniffiCallStatus in
     uniffi_luster_ffi_fn_func_studio_environment(
         FfiConverterString.lower(lighting),uniffiCallStatus
-    )
-})
-}
-/**
- * Painted as `studio_environment` is, and turned into faces each call:
- * call it off the main thread.
- */
-public func studioFaces(lighting: String, cubemap: UInt32, irradiance: UInt32)throws  -> StudioFaces  {
-    return try  FfiConverterTypeStudioFaces_lift(try rustCallWithError(FfiConverterTypeLusterError_lift) {
-        uniffiCallStatus in
-    uniffi_luster_ffi_fn_func_studio_faces(
-        FfiConverterString.lower(lighting),
-        FfiConverterUInt32.lower(cubemap),
-        FfiConverterUInt32.lower(irradiance),uniffiCallStatus
     )
 })
 }
@@ -3285,10 +3346,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_luster_ffi_checksum_func_studio_camera() != 55354) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_luster_ffi_checksum_func_studio_environment() != 15876) {
+    if (uniffi_luster_ffi_checksum_func_studio_cubemaps() != 35134) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_luster_ffi_checksum_func_studio_faces() != 1546) {
+    if (uniffi_luster_ffi_checksum_func_studio_environment() != 15876) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_luster_ffi_checksum_func_studio_lighting() != 49015) {

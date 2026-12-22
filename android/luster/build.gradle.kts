@@ -88,8 +88,6 @@ dependencies {
     // @RestrictTo: the stage is public for luster-compose, not for apps.
     implementation("androidx.annotation:annotation:1.9.1")
     // Drawing: Filament, and gltfio for the ubershaders a badge is shaded with.
-    // 1.77.1 is the last with Texture.generatePrefilterMipmap, which builds the studio's
-    // reflections; a later Filament needs them built another way first.
     api("com.google.android.filament:filament-android:1.77.1")
     api("com.google.android.filament:gltfio-android:1.77.1")
 

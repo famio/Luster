@@ -2,15 +2,14 @@ package dev.famio.luster
 
 import android.os.SystemClock
 import androidx.annotation.MainThread
-import dev.famio.luster.core.studioFaces
+import dev.famio.luster.core.Cubemap
+import dev.famio.luster.core.studioCubemaps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.FloatBuffer
 
 /**
  * What every stage is lit with, made for the process off the main thread:
@@ -108,13 +107,13 @@ internal object Environments {
     }
 }
 
-/** A lighting's panorama as Filament takes it: the reflections' faces, the irradiance's, and its range. */
-internal class Panorama(val key: String, val range: Float, val cube: Faces, val irradiance: Faces) {
+/** A lighting's panorama as Filament takes it: the reflections' cubemap, the irradiance's, and its range. */
+internal class Panorama(val key: String, val range: Float, val reflections: Faces, val irradiance: Faces) {
     companion object {
-        /** Paints it, if the engine has not, and converts it. Blocks: call it off the main thread. */
+        /** Paints it, if the engine has not, and blurs it. Blocks: call it off the main thread. */
         fun of(lighting: String): Panorama {
-                val faces = studioFaces(lighting, 256u, 16u)
-            return Panorama(faces.key, faces.range, Faces.of(faces.cubemap), Faces.of(faces.irradiance))
+            val made = studioCubemaps(lighting, 256u, 16u)
+            return Panorama(made.key, made.range, Faces.of(made.reflections), Faces.of(made.irradiance))
         }
     }
 }
@@ -139,28 +138,28 @@ private class Kept<T>(private val make: () -> T) {
     }
 }
 
-/** A cubemap's six faces as linear floats, ready to upload. */
-internal class Faces(val size: Int, val floats: FloatBuffer) {
+/**
+ * A cubemap's levels, ready to upload: each half as wide as the one before,
+ * its six faces one after another in linear half floats.
+ */
+internal class Faces(val size: Int, val levels: List<ByteBuffer>) {
     companion object {
-        /** Converts the engine's stacked sRGB faces. Blocks: call it off the main thread. */
-        fun of(texture: dev.famio.luster.core.Texture): Faces {
-            val size = texture.width.toInt()
-            // Three channels, linear, floating point: what Filament's
-            // prefilter reads and, more to the point, what it writes back.
-            val floats = ByteBuffer.allocateDirect(size * size * 6 * 3 * 4)
-                .order(ByteOrder.nativeOrder())
-                .asFloatBuffer()
-            // A byte has 256 values: each is made linear once, not once a texel.
-            val linear = FloatArray(256) { (it / 255f).linear() }
-            var at = 0
-            while (at < texture.rgba.size) {
-                for (channel in 0 until 3) {
-                    floats.put(linear[texture.rgba[at + channel].toInt() and 0xFF])
-                }
-                at += 4
+        /** Copies the engine's into memory Filament can read. Blocks: call it off the main thread. */
+        fun of(cubemap: Cubemap): Faces {
+            val size = cubemap.size.toInt()
+            var from = 0
+            val levels = List(cubemap.levels.toInt()) { level ->
+                val width = size shr level
+                val bytes = width * width * 6 * BYTES_PER_TEXEL
+                val buffer = ByteBuffer.allocateDirect(bytes)
+                buffer.put(cubemap.rgb16f, from, bytes).rewind()
+                from += bytes
+                buffer
             }
-            floats.rewind()
-            return Faces(size, floats)
+            return Faces(size, levels)
         }
+
+        /** Three channels of half floats. */
+        private const val BYTES_PER_TEXEL = 3 * 2
     }
 }

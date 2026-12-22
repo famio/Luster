@@ -51,7 +51,6 @@ import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import kotlin.coroutines.resume
 import kotlin.math.cos
-import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -751,8 +750,8 @@ class LusterStage(private val context: Context) {
     private inner class Cubemaps(panorama: Panorama, val claim: Environments.Claim?) {
         val key = panorama.key
         val range = panorama.range
-        val reflections = cubemap(panorama.cube, prefilter = true)
-        val irradiance = cubemap(panorama.irradiance, prefilter = false)
+        val reflections = cubemap(panorama.reflections)
+        val irradiance = cubemap(panorama.irradiance)
 
         fun destroy() {
             engine.destroyTexture(reflections)
@@ -762,33 +761,22 @@ class LusterStage(private val context: Context) {
     }
 
     /**
-     * A cubemap from the engine's six stacked faces, uploaded as linear
-     * floats: Filament will only prefilter floating point, and the same path
-     * serves the irradiance faces. With [prefilter] the roughness mips are
-     * built as well, which is what a reflection needs.
+     * A cubemap from the engine's, which has blurred it for every roughness
+     * a reflection needs: all that is left to do here is upload the levels.
      */
-    private fun cubemap(faces: Faces, prefilter: Boolean): Texture {
-        val size = faces.size
-        // A view of its own: the faces are shared by every stage.
-        val floats = faces.floats.duplicate()
-        val offsets = IntArray(6) { it * size * size * 3 * 4 }
-        val pixels = Texture.PixelBufferDescriptor(floats, Texture.Format.RGB, Texture.Type.FLOAT)
+    private fun cubemap(faces: Faces): Texture {
         val built = Texture.Builder()
-            .width(size)
-            .height(size)
-            .levels(if (prefilter) log2(size.toFloat()).toInt() + 1 else 1)
+            .width(faces.size)
+            .height(faces.size)
+            .levels(faces.levels.size)
             .sampler(Texture.Sampler.SAMPLER_CUBEMAP)
             .format(Texture.InternalFormat.RGB16F)
             .build(engine)
-        if (prefilter) {
-            // The engine's faces are laid out as a cubemap is sampled; Filament
-            // mirrors them by default, which would put the studio's lights on
-            // the wrong side of the reflection from the irradiance and from
-            // what the Apple side and the GLB show.
-            val options = Texture.PrefilterOptions().apply { mirror = false }
-            built.generatePrefilterMipmap(engine, pixels, offsets, options)
-        } else {
-            built.setImage(engine, 0, 0, 0, 0, size, size, 6, pixels)
+        faces.levels.forEachIndexed { level, texels ->
+            val size = faces.size shr level
+            // A view of its own: the faces are shared by every stage.
+            val pixels = Texture.PixelBufferDescriptor(texels.duplicate(), Texture.Format.RGB, Texture.Type.HALF)
+            built.setImage(engine, level, 0, 0, 0, size, size, 6, pixels)
         }
         return built
     }
