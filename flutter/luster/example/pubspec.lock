@@ -257,10 +257,10 @@ packages:
     dependency: transitive
     description:
       name: flutter_scene
-      sha256: "1cc32b5ed0d05296c1f7958e63168a750c05c2373d6769ad9b9eaa973b2f97fe"
+      sha256: "12637c038aa46e10fcf4ff4b0d80f6b2f8ed98b25a74bbb6658bd646543b8609"
       url: "https://pub.dev"
     source: hosted
-    version: "0.23.0"
+    version: "0.24.6"
   flutter_test:
     dependency: "direct dev"
     description: flutter
@@ -460,10 +460,10 @@ packages:
     dependency: transitive
     description:
       name: scene
-      sha256: f14dd23ea3858041b644ec4824eca5cae817b42aca03c5ed2efcf1afa003d554
+      sha256: "0a3758a7923701054886117b4a338928cc84ce71a638b4fe1a2fc52671052d27"
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.0"
+    version: "0.4.2"
   sky_engine:
     dependency: transitive
     description: flutter

@@ -14,6 +14,8 @@
 * `LusterLighting` is a class rather than an enum: a `switch` over it needs a
   default case, or a look at `name`, and `LusterLighting.presets` takes the
   place of `values`.
+* Draws with flutter_scene 0.24, which an app that uses flutter_scene itself
+  has to be on too.
 
 ## 0.4.0
 
