@@ -139,10 +139,31 @@ private class Kept<T>(private val make: () -> T) {
 }
 
 /**
- * A cubemap's levels, ready to upload: each half as wide as the one before,
- * its six faces one after another in linear half floats.
+ * A cubemap's levels, ready to upload in linear half floats: each half as
+ * wide as the one before. The first is its six faces one after another; the
+ * rest are the first row of each face, then the second row of each, and so on.
+ *
+ * Filament's Java API takes a buffer for a level past the first to be smaller
+ * than it is (it halves the region's height once more for each level), and
+ * refuses any region of one but a single row.
  */
 internal class Faces(val size: Int, val levels: List<ByteBuffer>) {
+    /** Calls [upload] with each part to be set: its level, first row, height, and six faces' texels. */
+    inline fun forEachRegion(upload: (level: Int, y: Int, height: Int, texels: ByteBuffer) -> Unit) {
+        levels.forEachIndexed { level, texels ->
+            val width = size shr level
+            val height = if (level == 0) width else 1
+            val bytes = width * height * 6 * BYTES_PER_TEXEL
+            for (y in 0 until width step height) {
+                // A view of its own: the faces are shared by every stage.
+                val region = texels.duplicate()
+                region.position(y / height * bytes)
+                region.limit(region.position() + bytes)
+                upload(level, y, height, region.slice())
+            }
+        }
+    }
+
     companion object {
         /** Copies the engine's into memory Filament can read. Blocks: call it off the main thread. */
         fun of(cubemap: Cubemap): Faces {
@@ -150,16 +171,23 @@ internal class Faces(val size: Int, val levels: List<ByteBuffer>) {
             var from = 0
             val levels = List(cubemap.levels.toInt()) { level ->
                 val width = size shr level
-                val bytes = width * width * 6 * BYTES_PER_TEXEL
-                val buffer = ByteBuffer.allocateDirect(bytes)
-                buffer.put(cubemap.rgb16f, from, bytes).rewind()
-                from += bytes
+                val row = width * BYTES_PER_TEXEL
+                val buffer = ByteBuffer.allocateDirect(row * width * 6)
+                if (level == 0) {
+                    buffer.put(cubemap.rgb16f, 0, buffer.capacity())
+                } else {
+                    for (y in 0 until width) {
+                        for (face in 0 until 6) buffer.put(cubemap.rgb16f, from + (face * width + y) * row, row)
+                    }
+                }
+                from += buffer.capacity()
+                buffer.rewind()
                 buffer
             }
             return Faces(size, levels)
         }
 
         /** Three channels of half floats. */
-        private const val BYTES_PER_TEXEL = 3 * 2
+        const val BYTES_PER_TEXEL = 3 * 2
     }
 }

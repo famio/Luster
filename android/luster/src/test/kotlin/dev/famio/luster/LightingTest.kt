@@ -96,4 +96,24 @@ class LightingTest {
         assertTrue("test-shared" in Environments.keys)
         b.leave()
     }
+
+    /** Filament's Java API takes a level past the first a row at a time, that row of all six faces. */
+    @Test
+    fun aCubemapIsUploadedWholeThenRowByRow() {
+        // Every texel says where it is: its level, face and row.
+        val bytes = java.io.ByteArrayOutputStream()
+        for (level in 0..2) for (face in 0 until 6) for (y in 0 until (4 shr level)) {
+            repeat((4 shr level) * 6) { bytes.write(level * 64 + face * 8 + y) }
+        }
+        val faces = Faces.of(dev.famio.luster.core.Cubemap(4u, 3u, bytes.toByteArray()))
+        val regions = mutableListOf<Triple<Int, Int, Int>>()
+        faces.forEachRegion { level, y, height, texels ->
+            regions += Triple(level, y, height)
+            for (face in 0 until 6) for (row in 0 until height) repeat((4 shr level) * 6) {
+                assertEquals((level * 64 + face * 8 + y + row).toByte(), texels.get())
+            }
+            assertEquals(0, texels.remaining())
+        }
+        assertEquals(listOf(Triple(0, 0, 4), Triple(1, 0, 1), Triple(1, 1, 1), Triple(2, 0, 1)), regions)
+    }
 }
