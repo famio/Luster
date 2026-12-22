@@ -712,9 +712,9 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_luster_ffi_checksum_func_studio_camera(
     ): Int
-    external fun uniffi_luster_ffi_checksum_func_studio_environment(
+    external fun uniffi_luster_ffi_checksum_func_studio_cubemaps(
     ): Int
-    external fun uniffi_luster_ffi_checksum_func_studio_faces(
+    external fun uniffi_luster_ffi_checksum_func_studio_environment(
     ): Int
     external fun uniffi_luster_ffi_checksum_func_studio_lighting(
     ): Int
@@ -812,9 +812,9 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_luster_ffi_fn_func_studio_camera(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    external fun uniffi_luster_ffi_fn_func_studio_environment(`lighting`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_luster_ffi_fn_func_studio_cubemaps(`lighting`: RustBuffer.ByValue,`reflections`: Int,`irradiance`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    external fun uniffi_luster_ffi_fn_func_studio_faces(`lighting`: RustBuffer.ByValue,`cubemap`: Int,`irradiance`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_luster_ffi_fn_func_studio_environment(`lighting`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_luster_ffi_fn_func_studio_lighting(`lighting`: RustBuffer.ByValue,`exposure`: Float,`rotation`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -988,10 +988,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_luster_ffi_checksum_func_studio_camera() and 0xFFFF) != 55354) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_luster_ffi_checksum_func_studio_environment() and 0xFFFF) != 15876) {
+    if ((lib.uniffi_luster_ffi_checksum_func_studio_cubemaps() and 0xFFFF) != 35134) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_luster_ffi_checksum_func_studio_faces() and 0xFFFF) != 1546) {
+    if ((lib.uniffi_luster_ffi_checksum_func_studio_environment() and 0xFFFF) != 15876) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_luster_ffi_checksum_func_studio_lighting() and 0xFFFF) != 49015) {
@@ -2106,6 +2106,54 @@ internal object FfiConverterTypeCoast: FfiConverterRustBuffer<Coast> {
 
 
 
+/**
+ * Linear RGB in little-endian half floats, `size` square: `levels` levels one
+ * after another, each half as wide as the one before and six faces in the
+ * order +X, -X, +Y, -Y, +Z, -Z, with no padding.
+ */
+internal data class Cubemap (
+    var `size`: kotlin.UInt
+    , 
+    var `levels`: kotlin.UInt
+    , 
+    var `rgb16f`: kotlin.ByteArray
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+internal object FfiConverterTypeCubemap: FfiConverterRustBuffer<Cubemap> {
+    override fun read(buf: ByteBuffer): Cubemap {
+        return Cubemap(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Cubemap) = (
+            FfiConverterUInt.allocationSize(value.`size`) +
+            FfiConverterUInt.allocationSize(value.`levels`) +
+            FfiConverterByteArray.allocationSize(value.`rgb16f`)
+    )
+
+    override fun write(value: Cubemap, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`size`, buf)
+            FfiConverterUInt.write(value.`levels`, buf)
+            FfiConverterByteArray.write(value.`rgb16f`, buf)
+    }
+}
+
+
+
 internal data class Direction (
     var `x`: kotlin.Float
     , 
@@ -2675,6 +2723,58 @@ internal object FfiConverterTypeRoleFinish: FfiConverterRustBuffer<RoleFinish> {
 
 
 /**
+ * A lighting's panorama as Filament takes it: what a surface reflects, a
+ * level for each roughness, and what a diffuse one receives, one level.
+ */
+internal data class StudioCubemaps (
+    var `key`: kotlin.String
+    , 
+    var `range`: kotlin.Float
+    , 
+    var `reflections`: Cubemap
+    , 
+    var `irradiance`: Cubemap
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+internal object FfiConverterTypeStudioCubemaps: FfiConverterRustBuffer<StudioCubemaps> {
+    override fun read(buf: ByteBuffer): StudioCubemaps {
+        return StudioCubemaps(
+            FfiConverterString.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterTypeCubemap.read(buf),
+            FfiConverterTypeCubemap.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: StudioCubemaps) = (
+            FfiConverterString.allocationSize(value.`key`) +
+            FfiConverterFloat.allocationSize(value.`range`) +
+            FfiConverterTypeCubemap.allocationSize(value.`reflections`) +
+            FfiConverterTypeCubemap.allocationSize(value.`irradiance`)
+    )
+
+    override fun write(value: StudioCubemaps, buf: ByteBuffer) {
+            FfiConverterString.write(value.`key`, buf)
+            FfiConverterFloat.write(value.`range`, buf)
+            FfiConverterTypeCubemap.write(value.`reflections`, buf)
+            FfiConverterTypeCubemap.write(value.`irradiance`, buf)
+    }
+}
+
+
+
+/**
  * A lighting's panorama (equirectangular), and the radiance its brightest
  * byte stands for. Painted once while it is among the last few asked for,
  * the showcase's for good; tens of milliseconds otherwise. Call it off the
@@ -2718,60 +2818,6 @@ internal object FfiConverterTypeStudioEnvironment: FfiConverterRustBuffer<Studio
             FfiConverterString.write(value.`key`, buf)
             FfiConverterFloat.write(value.`range`, buf)
             FfiConverterTypeTexture.write(value.`panorama`, buf)
-    }
-}
-
-
-
-/**
- * A lighting's panorama as a renderer that reflects a cubemap takes it:
- * the reflections' faces, `cubemap` square, and what a diffuse surface
- * receives, `irradiance` square, each six faces stacked in one image in
- * the order +X, -X, +Y, -Y, +Z, -Z and sRGB-encoded as the panorama is.
- */
-internal data class StudioFaces (
-    var `key`: kotlin.String
-    , 
-    var `range`: kotlin.Float
-    , 
-    var `cubemap`: Texture
-    , 
-    var `irradiance`: Texture
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-internal object FfiConverterTypeStudioFaces: FfiConverterRustBuffer<StudioFaces> {
-    override fun read(buf: ByteBuffer): StudioFaces {
-        return StudioFaces(
-            FfiConverterString.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterTypeTexture.read(buf),
-            FfiConverterTypeTexture.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: StudioFaces) = (
-            FfiConverterString.allocationSize(value.`key`) +
-            FfiConverterFloat.allocationSize(value.`range`) +
-            FfiConverterTypeTexture.allocationSize(value.`cubemap`) +
-            FfiConverterTypeTexture.allocationSize(value.`irradiance`)
-    )
-
-    override fun write(value: StudioFaces, buf: ByteBuffer) {
-            FfiConverterString.write(value.`key`, buf)
-            FfiConverterFloat.write(value.`range`, buf)
-            FfiConverterTypeTexture.write(value.`cubemap`, buf)
-            FfiConverterTypeTexture.write(value.`irradiance`, buf)
     }
 }
 
@@ -3807,6 +3853,24 @@ internal object FfiConverterSequenceTypeTexture: FfiConverterRustBuffer<List<Tex
     }
     
 
+        /**
+         * Painted as `studio_environment` is, and turned into cubemaps each call:
+         * call it off the main thread. `reflections`, their width, is a power of two.
+         */
+    @Throws(LusterException::class) internal fun `studioCubemaps`(`lighting`: kotlin.String, `reflections`: kotlin.UInt, `irradiance`: kotlin.UInt): StudioCubemaps {
+            return FfiConverterTypeStudioCubemaps.lift(
+    uniffiRustCallWithError(LusterException) { _status ->
+    UniffiLib.uniffi_luster_ffi_fn_func_studio_cubemaps(
+    
+        
+        FfiConverterString.lower(`lighting`),
+        FfiConverterUInt.lower(`reflections`),
+        FfiConverterUInt.lower(`irradiance`),_status)
+}
+    )
+    }
+    
+
     @Throws(LusterException::class) internal fun `studioEnvironment`(`lighting`: kotlin.String): StudioEnvironment {
             return FfiConverterTypeStudioEnvironment.lift(
     uniffiRustCallWithError(LusterException) { _status ->
@@ -3814,24 +3878,6 @@ internal object FfiConverterSequenceTypeTexture: FfiConverterRustBuffer<List<Tex
     
         
         FfiConverterString.lower(`lighting`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Painted as `studio_environment` is, and turned into faces each call:
-         * call it off the main thread.
-         */
-    @Throws(LusterException::class) internal fun `studioFaces`(`lighting`: kotlin.String, `cubemap`: kotlin.UInt, `irradiance`: kotlin.UInt): StudioFaces {
-            return FfiConverterTypeStudioFaces.lift(
-    uniffiRustCallWithError(LusterException) { _status ->
-    UniffiLib.uniffi_luster_ffi_fn_func_studio_faces(
-    
-        
-        FfiConverterString.lower(`lighting`),
-        FfiConverterUInt.lower(`cubemap`),
-        FfiConverterUInt.lower(`irradiance`),_status)
 }
     )
     }

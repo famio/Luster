@@ -8,6 +8,7 @@ pub mod badge;
 pub mod export;
 pub mod mints;
 pub mod model;
+pub mod prefilter;
 pub mod style;
 pub mod studio;
 pub mod texture;

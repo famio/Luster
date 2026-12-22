@@ -342,7 +342,7 @@ fn irradiance(panorama: &Texture, size: u32) -> Texture {
 
 /// Which way a point on a cubemap face looks, in the usual order and
 /// orientation: +X, -X, +Y, -Y, +Z, -Z, with y up.
-fn direction(face: usize, u: f32, v: f32) -> [f32; 3] {
+pub(crate) fn direction(face: usize, u: f32, v: f32) -> [f32; 3] {
     let d = match face {
         0 => [1.0, -v, -u],
         1 => [-1.0, -v, u],
