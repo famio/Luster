@@ -132,11 +132,11 @@ class BadgeStage {
     if (kept != null) return _panoramas[key] = kept;
     final painting = forgetting(() async {
       final painted = await rust.studioEnvironment(lighting: lighting);
-      final panorama = _Panorama(
-        key,
-        painted.range,
-        await EnvironmentMap.fromUIImages(radianceImage: await _image(painted.panorama)),
-      );
+      final map = await EnvironmentMap.fromUIImages(radianceImage: await _image(painted.panorama));
+      // flutter_scene blurs the reflections over the next frames, and until
+      // then a rough surface mirrors sharply. A still would keep that.
+      await map.radianceComplete;
+      final panorama = _Panorama(key, painted.range, map);
       if (_panoramas.containsKey(key)) _painted[key] = panorama;
       return panorama;
     }(), () => _forget(key));
@@ -569,7 +569,13 @@ class _BadgeShader {
       );
       final flat = library?['BadgeFragment'];
       if (flat == null) return null;
-      return _BadgeShader(flat, library!['BadgeCubeFragment']);
+      final cube = library!['BadgeCubeFragment'];
+      // On Apple platforms flutter_scene reads a shader's inputs, in the
+      // background, before it draws with it, and draws nothing meanwhile.
+      // Making a material starts that; a still made at once would be empty.
+      ShaderMaterial(fragmentShader: flat, radianceCubeFragmentShader: cube, useEnvironment: true);
+      await Scene.preload(physicalMaterials: false);
+      return _BadgeShader(flat, cube);
     } catch (_) {
       return null;
     }

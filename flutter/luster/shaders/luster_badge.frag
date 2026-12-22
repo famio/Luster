@@ -8,6 +8,10 @@
 // keeps are the standard shader's, line for line, so a badge looks the same
 // drawn either way.
 
+// The view direction here is v_viewvector's, so flutter_scene's ViewInfo block
+// would go unread, and an unread block takes the binding of the vertex
+// stage's: Vulkan then drops the badge's draws.
+#define FLUTTER_SCENE_NO_VIEW_INFO
 #include <material_varyings.glsl>
 #include <normals.glsl>
 #include <pbr.glsl>
@@ -91,7 +95,7 @@ void main() {
   float Ems = 1.0 - (f_ab.x + f_ab.y);
   vec3 F_avg = reflectance + (1.0 - reflectance) / 21.0;
   vec3 FmsEms = Ems * FssEss * F_avg / (1.0 - F_avg * Ems);
-  vec3 k_D = albedo * (1.0 - metallic) * (1.0 - FssEss + FmsEms);
+  vec3 k_D = albedo * (1.0 - metallic) * (1.0 - FssEss - FmsEms);
 
   vec3 color = FssEss * prefiltered_color + (FmsEms + k_D) * irradiance;
   // Linear HDR, premultiplied by alpha, as the resolve pass expects.
