@@ -306,7 +306,7 @@ internal class BadgeModel(
             .receiveShadows(true)
             .build(engine, entity)
         val transforms = engine.transformManager
-        transforms.create(entity, transforms.getInstance(root), null as FloatArray?)
+        transforms.create(entity, transforms.getInstance(root))
         return entity
     }
 
