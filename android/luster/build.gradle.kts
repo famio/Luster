@@ -19,6 +19,8 @@ android {
         minSdk = 24
         // The .so files Scripts/build-android.sh leaves here.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // What R8 must leave alone in an app that shrinks its code.
+        consumerProguardFiles("consumer-rules.pro")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
