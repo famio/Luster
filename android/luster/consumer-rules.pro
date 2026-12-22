@@ -13,3 +13,9 @@
 # The order of a structure's fields is an annotation. The Android plugin's
 # default rules keep those, but an app can leave the defaults out.
 -keepattributes RuntimeVisibleAnnotations
+
+# Filament's native methods are found by name, and its own rules leave them to
+# the Android plugin's defaults.
+-keepclasseswithmembernames,includedescriptorclasses class com.google.android.filament.** {
+    native <methods>;
+}
