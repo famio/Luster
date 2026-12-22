@@ -362,14 +362,15 @@ class _DemoPageState extends State<DemoPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.of(context);
-    // The window is drawn under the system's bars: what they cover at the sides and the bottom,
-    // and at least a margin.
+    // The window is drawn under the system's bars: what they cover at the top, the sides and the
+    // bottom, with at least a margin at the last two.
     final insets = MediaQuery.paddingOf(context);
     final sides = EdgeInsets.only(left: 16 + insets.left, right: 16 + insets.right);
     final bottom = math.max(16.0, insets.bottom);
     return Scaffold(
       body: Column(
         children: [
+          SizedBox(height: insets.top),
           // A square as wide as the window; the table scrolls in what is left.
           AspectRatio(
             aspectRatio: 1,
