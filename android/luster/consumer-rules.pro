@@ -10,3 +10,6 @@
 # uniffi's bindings: JNA reads their structures, callbacks and the library
 # interface by reflection.
 -keep class dev.famio.luster.core.** { *; }
+# The order of a structure's fields is an annotation. The Android plugin's
+# default rules keep those, but an app can leave the defaults out.
+-keepattributes RuntimeVisibleAnnotations
