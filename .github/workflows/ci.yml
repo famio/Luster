@@ -217,7 +217,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           # What flutter/luster/.fvmrc pins.
-          flutter-version: 3.47.5
+          flutter-version: 3.50.4
       - run: Scripts/format.sh --lint dart
       - run: cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
       - name: Generated bindings are up to date
@@ -253,7 +253,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           # What flutter/luster/.fvmrc pins.
-          flutter-version: 3.47.5
+          flutter-version: 3.50.4
       - name: The example builds for Android, engine and all
         working-directory: flutter/luster/example
         run: flutter build apk --debug --target-platform android-arm64
