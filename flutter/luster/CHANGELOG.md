@@ -14,6 +14,14 @@
 * `LusterLighting` is a class rather than an enum: a `switch` over it needs a
   default case, or a look at `name`, and `LusterLighting.presets` takes the
   place of `values`.
+* A badge rests at a pose of the app's own (`restingTilt`, `restingSpin`),
+  keeps turning until it is touched (`autoRotationEnabled`,
+  `autoRotationSpeed`), and comes on with an `entrance`: a spin or a flip,
+  over `entranceDuration`.
+* An SVG's images are taken only from `data:` URLs, never from a file it
+  names. One over 4096 pixels a side is left out, and a document nested too
+  deep, or that multiplies itself through references, throws a
+  `LusterException` of kind `inputTooComplex`.
 * Draws with flutter_scene 0.24, which an app that uses flutter_scene itself
   has to be on too.
 
