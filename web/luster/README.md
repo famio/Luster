@@ -5,7 +5,7 @@ worker, off the thread that draws, and `<luster-view>` to show one. The badges a
 same bytes the engine makes on every other platform.
 
 ```sh
-npm install @famio/luster three   # three only for the view and stills
+npm install @famio/luster three@0.186   # three only for the view and stills
 ```
 
 Without a bundler, from a CDN that serves the package's files as published:

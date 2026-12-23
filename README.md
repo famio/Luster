@@ -54,7 +54,7 @@ dependencies:
 **Web** — on npm:
 
 ```sh
-npm install @famio/luster three
+npm install @famio/luster three@0.186
 ```
 
 ## Quick start
@@ -93,23 +93,11 @@ LusterView(source: LusterSource.url(Uri.parse('https://example.com/badge.svg')))
 <luster-view src="badge.svg"></luster-view>
 ```
 
-Drag to turn the badge; a flick keeps it turning, unless the system asks for reduced
-motion or `momentumEnabled` is false. Pinch to bring it up to five times closer and
-slide two fingers to look about it; a double tap puts it back, and `zoomEnabled` set to
-false leaves it at its size. The badge opens slightly off-axis; `restingTilt` and
-`restingSpin` give it another pose, in radians (`resting-tilt` and `resting-spin` on
-the web), and `autoRotationEnabled` (`auto-rotate`
-on the web) keeps it turning on its own at `autoRotationSpeed` radians a second
-(`auto-rotate-speed`; above zero counterclockwise seen from above, below zero the other
-way) until it is touched, unless the system asks for reduced motion. `entrance`
-brings each new badge on turning in (`.spinLeft` or `.spinRight`) or turning over from
-its back (`.flipUp` or `.flipDown`), in `entranceDuration`, a second unless given
-(`entranceDurationMillis` on Android, in milliseconds, as its animations take them; the defaults are on `LusterView`, as
-`LusterView.restingTilt` and so on); each
-is named for the way the face moves, as a drag that way would move it, so with a negative
-`autoRotationSpeed`, `.spinLeft` carries on into the turning (`entrance="spin-left"` and
-so on on the web). Minting
-runs off the UI thread, and the previous badge stays on screen while a new one is
+Drag to turn the badge; a flick keeps it turning for a while. Pinch to bring it up to
+five times closer and slide two fingers to look about it; a double tap puts it back. How
+it rests, turns on its own and comes on screen can be set: [see below](#pose-and-motion).
+
+Minting runs off the UI thread, and the previous badge stays on screen while a new one is
 struck.
 
 To show another badge, give the same view a new `source` rather than making the view
@@ -164,6 +152,26 @@ LusterView(source: .url(url),
 
 A different source or options mints again; a different appearance only re-lights and
 re-plates.
+
+### Pose and motion
+
+| Setting | What it does | Unless given |
+| --- | --- | --- |
+| `restingTilt`, `restingSpin` | The pose the badge rests at, in radians: how far it leans back, and how far it is turned | Slightly off-axis |
+| `autoRotationEnabled` | Keeps the badge turning on its own until it is touched, and again once it is turned off and on | Off |
+| `autoRotationSpeed` | How fast it does, in radians a second. Above zero its face moves right, below zero left | Once in about twelve seconds |
+| `entrance` | How a new badge comes on: `spinLeft` and `spinRight` turn it in, `flipUp` and `flipDown` turn it over from its back. Each is named for the way the face moves | None |
+| `entranceDuration` | How long that takes, in seconds; a `Duration` in Dart, and `entranceDurationMillis`, in milliseconds, on Android | One second |
+| `momentumEnabled` | Whether a flick keeps the badge turning | On |
+| `zoomEnabled` | Whether a pinch brings it closer | On |
+
+```swift
+LusterView(source: .url(url), autoRotationEnabled: true, entrance: .flipUp)
+```
+
+Kotlin writes the entrances `LusterEntrance.FLIP_UP` and so on, Dart
+`LusterEntrance.flipUp`. While the system asks for reduced motion, a badge neither turns
+on its own nor plays an entrance, and a flick does not keep it turning.
 
 ### Lighting
 
@@ -257,6 +265,19 @@ Android, handing it to the GPU then holds the main thread for about a tenth of a
 ready, and of several set in a row only the last is painted. The last few panoramas
 shown are kept, so going back to one is immediate, and the showcase's always is.
 Changing only exposure, rotation, lamps or surfaces never paints.
+
+## What an SVG can hold
+
+Luster builds a badge from an SVG's shapes: its fills, strokes, gradients, masks and
+clips.
+
+- **Text** is left out. Convert it to outlines before exporting the SVG.
+- **Bitmap images** are not drawn. One used as a mask gives the badge its shape, if it is
+  a PNG, JPEG or GIF embedded as a `data:` URL, at most 4096 pixels a side. Links to
+  other files are ignored.
+- **Limits** — a document over 20 MB is refused as `tooLarge`, and one with more than
+  5,000 painted shapes, or nested more than 32 levels deep (a `use` or a reference counts
+  as a level), as `inputTooComplex`.
 
 ## Without a view
 
@@ -459,7 +480,8 @@ runs on.
 The engine is built for `arm64-v8a`, and `x86_64` for the emulator. Filament and JNA
 bring libraries for 32-bit ABIs too, which an app with Luster cannot use: name the two in
 the app's `abiFilters`, so that an APK leaves the rest out and Google Play does not
-offer the app to a device with no engine to run.
+offer the app to a device with no engine to run. The library brings the keep rules it
+needs, so an app that shrinks with R8 has none to add.
 
 ```kotlin
 android {
@@ -480,9 +502,10 @@ See [the package's README](flutter/luster/README.md) for the setup.
 
 The engine runs in module workers and `<luster-view>` draws with three.js, which the
 page provides. Its settings are attributes: `src`, `metal`, `lighting`,
-`lighting-exposure` (EV) and `lighting-rotation` (radians), `metal-lines`,
-`without-hidden-faces`, `resting-tilt` and `resting-spin` (radians), `auto-rotate`,
-which is off unless there, `auto-rotate-speed` (radians a second), and `momentum` and `zoomable`, which are on unless set to
+`lighting-exposure` (EV), `lighting-rotation` (radians), `metal-lines` and
+`without-hidden-faces`; `resting-tilt`, `resting-spin`, `auto-rotate` and
+`auto-rotate-speed`; `entrance` (`spin-left`, `spin-right`, `flip-up` or `flip-down`) and
+`entrance-duration` (seconds); and `momentum` and `zoomable`, which are on unless set to
 `"false"`. See [the package's README](web/luster/README.md) for bundlers, CDNs and the
 rest.
 
@@ -493,7 +516,7 @@ rest.
 | `Examples/LusterDemo` | The iOS demos: open an SVG, pick the lines, the metal, the light and its exposure and rotation, how it turns on its own, the pose it opens on and how it comes on, save a GLB. Two apps, the same demo in each framework: `LusterDemo-SwiftUI` (`LusterView`) and `LusterDemo-UIKit` (`LusterUIView`). `xcodegen generate` first |
 | `android/sample` | The Android demos, the same two ways: Luster Compose and Luster View, the second with Views alone. `cd android && ./gradlew :sample:installComposeDebug` or `:sample:installViewsDebug` |
 | `flutter/luster/example` | The Flutter demo. `cd flutter/luster/example && fvm flutter run`, after `Scripts/build-flutter-xcframework.sh` for iOS and macOS |
-| `Apps/LusterMac` | A macOS app: drop an SVG, pick the metal, the lighting and the lines, export a GLB. A notarized build is on each [release](https://github.com/famio/Luster/releases); `Apps/LusterMac/make-app.sh` builds one |
+| `Apps/LusterMac` | A macOS app: drop an SVG, pick the metal and the lines, light it or edit a lighting of your own, set how it rests, turns and comes on, export a GLB. A notarized build is on each [release](https://github.com/famio/Luster/releases); `Apps/LusterMac/make-app.sh` builds one |
 | `Apps/LusterWeb` | The same app as a page, at [luster.famio.dev](https://luster.famio.dev): the badge is made in the browser, and the SVG never leaves it |
 
 [How it works](docs/how-it-works.md) describes how a badge is built and lit.
