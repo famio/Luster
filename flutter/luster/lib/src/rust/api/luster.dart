@@ -41,40 +41,26 @@ StudioLighting studioLighting({
 
 /// How much of its panorama a lighting (its JSON) takes, the panorama
 /// stored at `range`.
-LightingPreset lightingPreset({
-  required String lighting,
-  required double range,
-}) => RustLib.instance.api.crateApiLusterLightingPreset(
-  lighting: lighting,
-  range: range,
-);
+LightingPreset lightingPreset({required String lighting, required double range}) =>
+    RustLib.instance.api.crateApiLusterLightingPreset(lighting: lighting, range: range);
 
 Future<StudioEnvironment> studioEnvironment({required String lighting}) =>
     RustLib.instance.api.crateApiLusterStudioEnvironment(lighting: lighting);
 
-SceneCalibration sceneCalibration() =>
-    RustLib.instance.api.crateApiLusterSceneCalibration();
+SceneCalibration sceneCalibration() => RustLib.instance.api.crateApiLusterSceneCalibration();
 
 /// RealityKit's tone mapping as a `.cube` table, for flutter_scene to draw
 /// through with no tone curve of its own: a scene exposed by
 /// `SceneCalibration.exposure`, clamped and read through it, shows what
 /// RealityKit would.
-Future<String> realitykitToneCube() =>
-    RustLib.instance.api.crateApiLusterRealitykitToneCube();
+Future<String> realitykitToneCube() => RustLib.instance.api.crateApiLusterRealitykitToneCube();
 
 Camera studioCamera() => RustLib.instance.api.crateApiLusterStudioCamera();
 
 /// The camera's vertical field of view, degrees, for a badge `width` by
 /// `height` across in a view `aspect` wide over tall.
-double fieldOfView({
-  required double width,
-  required double height,
-  required double aspect,
-}) => RustLib.instance.api.crateApiLusterFieldOfView(
-  width: width,
-  height: height,
-  aspect: aspect,
-);
+double fieldOfView({required double width, required double height, required double aspect}) =>
+    RustLib.instance.api.crateApiLusterFieldOfView(width: width, height: height, aspect: aspect);
 
 Handling handling() => RustLib.instance.api.crateApiLusterHandling();
 
@@ -114,10 +100,7 @@ abstract class MintRequest implements RustOpaqueInterface {
   void cancel();
 
   factory MintRequest({required List<int> svg, required MintOptions options}) =>
-      RustLib.instance.api.crateApiLusterMintRequestNew(
-        svg: svg,
-        options: options,
-      );
+      RustLib.instance.api.crateApiLusterMintRequestNew(svg: svg, options: options);
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Struck>>
@@ -188,11 +171,7 @@ class Finish {
   });
 
   @override
-  int get hashCode =>
-      metallic.hashCode ^
-      roughness.hashCode ^
-      specular.hashCode ^
-      plated.hashCode;
+  int get hashCode => metallic.hashCode ^ roughness.hashCode ^ specular.hashCode ^ plated.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -440,10 +419,7 @@ class MintOptions {
   final bool withoutHiddenFaces;
   final bool metalLines;
 
-  const MintOptions({
-    required this.withoutHiddenFaces,
-    required this.metalLines,
-  });
+  const MintOptions({required this.withoutHiddenFaces, required this.metalLines});
 
   @override
   int get hashCode => withoutHiddenFaces.hashCode ^ metalLines.hashCode;
@@ -464,12 +440,7 @@ class Rgba {
   final double b;
   final double a;
 
-  const Rgba({
-    required this.r,
-    required this.g,
-    required this.b,
-    required this.a,
-  });
+  const Rgba({required this.r, required this.g, required this.b, required this.a});
 
   @override
   int get hashCode => r.hashCode ^ g.hashCode ^ b.hashCode ^ a.hashCode;
@@ -533,11 +504,7 @@ class Sheet {
   final int height;
   final List<Uint8List> levels;
 
-  const Sheet({
-    required this.width,
-    required this.height,
-    required this.levels,
-  });
+  const Sheet({required this.width, required this.height, required this.levels});
 
   @override
   int get hashCode => width.hashCode ^ height.hashCode ^ levels.hashCode;
@@ -560,11 +527,7 @@ class StudioEnvironment {
   final double range;
   final Texture panorama;
 
-  const StudioEnvironment({
-    required this.key,
-    required this.range,
-    required this.panorama,
-  });
+  const StudioEnvironment({required this.key, required this.range, required this.panorama});
 
   @override
   int get hashCode => key.hashCode ^ range.hashCode ^ panorama.hashCode;
@@ -732,11 +695,7 @@ class Texture {
   final int height;
   final Uint8List rgba;
 
-  const Texture({
-    required this.width,
-    required this.height,
-    required this.rgba,
-  });
+  const Texture({required this.width, required this.height, required this.rgba});
 
   @override
   int get hashCode => width.hashCode ^ height.hashCode ^ rgba.hashCode;
@@ -765,8 +724,5 @@ class Turn {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is Turn &&
-          runtimeType == other.runtimeType &&
-          flip == other.flip &&
-          spin == other.spin;
+      other is Turn && runtimeType == other.runtimeType && flip == other.flip && spin == other.spin;
 }

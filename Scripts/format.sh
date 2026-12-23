@@ -8,9 +8,11 @@
 #   Scripts/format.sh --lint         # only report, as CI does
 #   Scripts/format.sh --lint swift   # one language: swift or dart
 #
-# What a generator writes is left as it writes it: the engine's bindings
-# (Scripts/build-xcframework.sh, flutter_rust_bridge_codegen) and the Flutter
-# example's plugin registrant. cargokit is someone else's.
+# The Swift a generator writes is left as it writes it: the engine's bindings
+# (Scripts/build-xcframework.sh) and the Flutter example's plugin registrant.
+# flutter_rust_bridge_codegen writes its Dart to the same width
+# (flutter_rust_bridge.yaml), as pub.dev's score wants all of the package's
+# formatted. cargokit is someone else's.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -45,7 +47,7 @@ for language in $LANGUAGES; do
         dart)
             FILES=()
             while IFS= read -r file; do FILES+=("$file"); done < <(tracked 'flutter/*.dart' \
-                -e '/cargokit/' -e '^flutter/luster/lib/src/rust/')
+                -e '/cargokit/')
             # The SDK .fvmrc pins, where fvm is; CI puts that one on the path.
             DART=(dart)
             FLUTTER=(flutter)

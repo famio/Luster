@@ -9,8 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'frb_generated.dart';
-import 'frb_generated.io.dart'
-    if (dart.library.js_interop) 'frb_generated.web.dart';
+import 'frb_generated.io.dart' if (dart.library.js_interop) 'frb_generated.web.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
@@ -49,12 +48,10 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   static void dispose() => instance.disposeImpl();
 
   @override
-  ApiImplConstructor<RustLibApiImpl, RustLibWire> get apiImplConstructor =>
-      RustLibApiImpl.new;
+  ApiImplConstructor<RustLibApiImpl, RustLibWire> get apiImplConstructor => RustLibApiImpl.new;
 
   @override
-  WireConstructor<RustLibWire> get wireConstructor =>
-      RustLibWire.fromExternalLibrary;
+  WireConstructor<RustLibWire> get wireConstructor => RustLibWire.fromExternalLibrary;
 
   @override
   Future<void> executeRustInitializers() async {}
@@ -69,26 +66,20 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   @override
   int get rustContentHash => 1735787301;
 
-  static const kDefaultExternalLibraryLoaderConfig =
-      ExternalLibraryLoaderConfig(
-        stem: 'luster_dart',
-        ioDirectory: '../../rust/crates/luster-dart/target/release/',
-        webPrefix: 'pkg/',
-        wasmBindgenName: 'wasm_bindgen',
-      );
+  static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
+    stem: 'luster_dart',
+    ioDirectory: '../../rust/crates/luster-dart/target/release/',
+    webPrefix: 'pkg/',
+    wasmBindgenName: 'wasm_bindgen',
+  );
 }
 
 abstract class RustLibApi extends BaseApi {
-  Future<LusterBadge> crateApiLusterMintRequestBadge({
-    required MintRequest that,
-  });
+  Future<LusterBadge> crateApiLusterMintRequestBadge({required MintRequest that});
 
   void crateApiLusterMintRequestCancel({required MintRequest that});
 
-  MintRequest crateApiLusterMintRequestNew({
-    required List<int> svg,
-    required MintOptions options,
-  });
+  MintRequest crateApiLusterMintRequestNew({required List<int> svg, required MintOptions options});
 
   Future<Uint8List> crateApiLusterStruckGlb({
     required Struck that,
@@ -102,10 +93,7 @@ abstract class RustLibApi extends BaseApi {
 
   Rgba crateApiLusterDefaultGold();
 
-  Turn crateApiLusterEntrance({
-    required Entrance kind,
-    required double progress,
-  });
+  Turn crateApiLusterEntrance({required Entrance kind, required double progress});
 
   double crateApiLusterFieldOfView({
     required double width,
@@ -117,10 +105,7 @@ abstract class RustLibApi extends BaseApi {
 
   String crateApiLusterLightingJson({required String lighting});
 
-  LightingPreset crateApiLusterLightingPreset({
-    required String lighting,
-    required double range,
-  });
+  LightingPreset crateApiLusterLightingPreset({required String lighting, required double range});
 
   Look crateApiLusterLook({
     required double zoom,
@@ -140,9 +125,7 @@ abstract class RustLibApi extends BaseApi {
 
   Camera crateApiLusterStudioCamera();
 
-  Future<StudioEnvironment> crateApiLusterStudioEnvironment({
-    required String lighting,
-  });
+  Future<StudioEnvironment> crateApiLusterStudioEnvironment({required String lighting});
 
   StudioLighting crateApiLusterStudioLighting({
     required String lighting,
@@ -152,11 +135,9 @@ abstract class RustLibApi extends BaseApi {
 
   String crateApiLusterVersion();
 
-  RustArcIncrementStrongCountFnType
-  get rust_arc_increment_strong_count_MintRequest;
+  RustArcIncrementStrongCountFnType get rust_arc_increment_strong_count_MintRequest;
 
-  RustArcDecrementStrongCountFnType
-  get rust_arc_decrement_strong_count_MintRequest;
+  RustArcDecrementStrongCountFnType get rust_arc_decrement_strong_count_MintRequest;
 
   CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_MintRequestPtr;
 
@@ -176,9 +157,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   });
 
   @override
-  Future<LusterBadge> crateApiLusterMintRequestBadge({
-    required MintRequest that,
-  }) {
+  Future<LusterBadge> crateApiLusterMintRequestBadge({required MintRequest that}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -187,12 +166,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 1,
-            port: port_,
-          );
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 1, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_luster_badge,
@@ -220,10 +194,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2)!;
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_unit,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_unit, decodeErrorData: null),
         constMeta: kCrateApiLusterMintRequestCancelConstMeta,
         argValues: [that],
         apiImpl: this,
@@ -235,10 +206,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "MintRequest_cancel", argNames: ["that"]);
 
   @override
-  MintRequest crateApiLusterMintRequestNew({
-    required List<int> svg,
-    required MintOptions options,
-  }) {
+  MintRequest crateApiLusterMintRequestNew({required List<int> svg, required MintOptions options}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
@@ -260,10 +228,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiLusterMintRequestNewConstMeta =>
-      const TaskConstMeta(
-        debugName: "MintRequest_new",
-        argNames: ["svg", "options"],
-      );
+      const TaskConstMeta(debugName: "MintRequest_new", argNames: ["svg", "options"]);
 
   @override
   Future<Uint8List> crateApiLusterStruckGlb({
@@ -281,17 +246,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_f_32(scale, serializer);
           sse_encode_box_autoadd_rgba(metal, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 4,
-            port: port_,
-          );
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4, port: port_);
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_list_prim_u_8_strict,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_list_prim_u_8_strict, decodeErrorData: null),
         constMeta: kCrateApiLusterStruckGlbConstMeta,
         argValues: [that, scale, metal],
         apiImpl: this,
@@ -299,10 +256,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
   }
 
-  TaskConstMeta get kCrateApiLusterStruckGlbConstMeta => const TaskConstMeta(
-    debugName: "Struck_glb",
-    argNames: ["that", "scale", "metal"],
-  );
+  TaskConstMeta get kCrateApiLusterStruckGlbConstMeta =>
+      const TaskConstMeta(debugName: "Struck_glb", argNames: ["that", "scale", "metal"]);
 
   @override
   Coast crateApiLusterCoast({required double velocity, required double dt}) {
@@ -314,10 +269,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_32(dt, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_coast,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_coast, decodeErrorData: null),
         constMeta: kCrateApiLusterCoastConstMeta,
         argValues: [velocity, dt],
         apiImpl: this,
@@ -336,10 +288,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_rgba,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_rgba, decodeErrorData: null),
         constMeta: kCrateApiLusterCopperConstMeta,
         argValues: [],
         apiImpl: this,
@@ -358,10 +307,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_rgba,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_rgba, decodeErrorData: null),
         constMeta: kCrateApiLusterDefaultGoldConstMeta,
         argValues: [],
         apiImpl: this,
@@ -373,10 +319,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "default_gold", argNames: []);
 
   @override
-  Turn crateApiLusterEntrance({
-    required Entrance kind,
-    required double progress,
-  }) {
+  Turn crateApiLusterEntrance({required Entrance kind, required double progress}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
@@ -385,10 +328,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_32(progress, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_turn,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_turn, decodeErrorData: null),
         constMeta: kCrateApiLusterEntranceConstMeta,
         argValues: [kind, progress],
         apiImpl: this,
@@ -396,10 +336,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
   }
 
-  TaskConstMeta get kCrateApiLusterEntranceConstMeta => const TaskConstMeta(
-    debugName: "entrance",
-    argNames: ["kind", "progress"],
-  );
+  TaskConstMeta get kCrateApiLusterEntranceConstMeta =>
+      const TaskConstMeta(debugName: "entrance", argNames: ["kind", "progress"]);
 
   @override
   double crateApiLusterFieldOfView({
@@ -416,10 +354,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_32(aspect, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_f_32,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_f_32, decodeErrorData: null),
         constMeta: kCrateApiLusterFieldOfViewConstMeta,
         argValues: [width, height, aspect],
         apiImpl: this,
@@ -427,10 +362,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
   }
 
-  TaskConstMeta get kCrateApiLusterFieldOfViewConstMeta => const TaskConstMeta(
-    debugName: "field_of_view",
-    argNames: ["width", "height", "aspect"],
-  );
+  TaskConstMeta get kCrateApiLusterFieldOfViewConstMeta =>
+      const TaskConstMeta(debugName: "field_of_view", argNames: ["width", "height", "aspect"]);
 
   @override
   Handling crateApiLusterHandling() {
@@ -440,10 +373,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_handling,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_handling, decodeErrorData: null),
         constMeta: kCrateApiLusterHandlingConstMeta,
         argValues: [],
         apiImpl: this,
@@ -478,10 +408,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "lighting_json", argNames: ["lighting"]);
 
   @override
-  LightingPreset crateApiLusterLightingPreset({
-    required String lighting,
-    required double range,
-  }) {
+  LightingPreset crateApiLusterLightingPreset({required String lighting, required double range}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
@@ -502,10 +429,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiLusterLightingPresetConstMeta =>
-      const TaskConstMeta(
-        debugName: "lighting_preset",
-        argNames: ["lighting", "range"],
-      );
+      const TaskConstMeta(debugName: "lighting_preset", argNames: ["lighting", "range"]);
 
   @override
   Look crateApiLusterLook({
@@ -526,10 +450,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_32(atY, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_look,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_look, decodeErrorData: null),
         constMeta: kCrateApiLusterLookConstMeta,
         argValues: [zoom, pointX, pointY, atX, atY],
         apiImpl: this,
@@ -537,10 +458,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
   }
 
-  TaskConstMeta get kCrateApiLusterLookConstMeta => const TaskConstMeta(
-    debugName: "look",
-    argNames: ["zoom", "pointX", "pointY", "atX", "atY"],
-  );
+  TaskConstMeta get kCrateApiLusterLookConstMeta =>
+      const TaskConstMeta(debugName: "look", argNames: ["zoom", "pointX", "pointY", "atX", "atY"]);
 
   @override
   Future<String> crateApiLusterRealitykitToneCube() {
@@ -548,17 +467,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 14,
-            port: port_,
-          );
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14, port: port_);
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_String,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_String, decodeErrorData: null),
         constMeta: kCrateApiLusterRealitykitToneCubeConstMeta,
         argValues: [],
         apiImpl: this,
@@ -575,17 +486,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 15,
-            port: port_,
-          );
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15, port: port_);
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_texture,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_texture, decodeErrorData: null),
         constMeta: kCrateApiLusterSandblastConstMeta,
         argValues: [],
         apiImpl: this,
@@ -604,10 +507,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_scene_calibration,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_scene_calibration, decodeErrorData: null),
         constMeta: kCrateApiLusterSceneCalibrationConstMeta,
         argValues: [],
         apiImpl: this,
@@ -626,10 +526,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_rgba,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_rgba, decodeErrorData: null),
         constMeta: kCrateApiLusterSilverConstMeta,
         argValues: [],
         apiImpl: this,
@@ -648,10 +545,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_camera,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_camera, decodeErrorData: null),
         constMeta: kCrateApiLusterStudioCameraConstMeta,
         argValues: [],
         apiImpl: this,
@@ -663,20 +557,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "studio_camera", argNames: []);
 
   @override
-  Future<StudioEnvironment> crateApiLusterStudioEnvironment({
-    required String lighting,
-  }) {
+  Future<StudioEnvironment> crateApiLusterStudioEnvironment({required String lighting}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(lighting, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 19,
-            port: port_,
-          );
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_studio_environment,
@@ -690,10 +577,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiLusterStudioEnvironmentConstMeta =>
-      const TaskConstMeta(
-        debugName: "studio_environment",
-        argNames: ["lighting"],
-      );
+      const TaskConstMeta(debugName: "studio_environment", argNames: ["lighting"]);
 
   @override
   StudioLighting crateApiLusterStudioLighting({
@@ -721,11 +605,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
   }
 
-  TaskConstMeta get kCrateApiLusterStudioLightingConstMeta =>
-      const TaskConstMeta(
-        debugName: "studio_lighting",
-        argNames: ["lighting", "exposure", "rotation"],
-      );
+  TaskConstMeta get kCrateApiLusterStudioLightingConstMeta => const TaskConstMeta(
+    debugName: "studio_lighting",
+    argNames: ["lighting", "exposure", "rotation"],
+  );
 
   @override
   String crateApiLusterVersion() {
@@ -735,10 +618,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
         },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_String,
-          decodeErrorData: null,
-        ),
+        codec: SseCodec(decodeSuccessData: sse_decode_String, decodeErrorData: null),
         constMeta: kCrateApiLusterVersionConstMeta,
         argValues: [],
         apiImpl: this,
@@ -749,20 +629,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiLusterVersionConstMeta =>
       const TaskConstMeta(debugName: "version", argNames: []);
 
-  RustArcIncrementStrongCountFnType
-  get rust_arc_increment_strong_count_MintRequest => wire
+  RustArcIncrementStrongCountFnType get rust_arc_increment_strong_count_MintRequest => wire
       .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest;
 
-  RustArcDecrementStrongCountFnType
-  get rust_arc_decrement_strong_count_MintRequest => wire
+  RustArcDecrementStrongCountFnType get rust_arc_decrement_strong_count_MintRequest => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest;
 
-  RustArcIncrementStrongCountFnType
-  get rust_arc_increment_strong_count_Struck => wire
+  RustArcIncrementStrongCountFnType get rust_arc_increment_strong_count_Struck => wire
       .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck;
 
-  RustArcDecrementStrongCountFnType
-  get rust_arc_decrement_strong_count_Struck => wire
+  RustArcDecrementStrongCountFnType get rust_arc_decrement_strong_count_Struck => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck;
 
   @protected
@@ -771,9 +647,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
-      raw,
-    );
+    return dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(raw);
   }
 
   @protected
@@ -786,8 +660,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  Struck
-  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  Struck dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -804,8 +677,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  Struck
-  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  Struck dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -813,8 +685,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  MintRequest
-  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
+  MintRequest dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -822,8 +693,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  Struck
-  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  Struck dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -864,24 +734,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Camera dco_decode_camera(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
-    return Camera(
-      fov: dco_decode_f_32(arr[0]),
-      distance: dco_decode_f_32(arr[1]),
-    );
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return Camera(fov: dco_decode_f_32(arr[0]), distance: dco_decode_f_32(arr[1]));
   }
 
   @protected
   Coast dco_decode_coast(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
-    return Coast(
-      turn: dco_decode_f_32(arr[0]),
-      velocity: dco_decode_f_32(arr[1]),
-    );
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return Coast(turn: dco_decode_f_32(arr[0]), velocity: dco_decode_f_32(arr[1]));
   }
 
   @protected
@@ -900,8 +762,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Finish dco_decode_finish(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return Finish(
       metallic: dco_decode_f_32(arr[0]),
       roughness: dco_decode_f_32(arr[1]),
@@ -914,8 +775,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Handling dco_decode_handling(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 8) throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return Handling(
       spinPerPoint: dco_decode_f_32(arr[0]),
       tiltPerPoint: dco_decode_f_32(arr[1]),
@@ -944,12 +804,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LightingPreset dco_decode_lighting_preset(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
-    return LightingPreset(
-      environment: dco_decode_f_32(arr[0]),
-      sceneLux: dco_decode_f_32(arr[1]),
-    );
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return LightingPreset(environment: dco_decode_f_32(arr[0]), sceneLux: dco_decode_f_32(arr[1]));
   }
 
   @protected
@@ -1016,8 +872,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Look dco_decode_look(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return Look(
       zoom: dco_decode_f_32(arr[0]),
       x: dco_decode_f_32(arr[1]),
@@ -1029,8 +884,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LusterBadge dco_decode_luster_badge(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return LusterBadge(
       designKey: dco_decode_String(arr[0]),
       submeshes: dco_decode_list_submesh(arr[1]),
@@ -1047,8 +901,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LusterError dco_decode_luster_error(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
     return LusterError(
       kind: dco_decode_luster_error_kind(arr[0]),
       reason: dco_decode_String(arr[1]),
@@ -1065,8 +918,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Material dco_decode_material(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return Material(
       name: dco_decode_String(arr[0]),
       role: dco_decode_material_role(arr[1]),
@@ -1087,8 +939,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MintOptions dco_decode_mint_options(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
     return MintOptions(
       withoutHiddenFaces: dco_decode_bool(arr[0]),
       metalLines: dco_decode_bool(arr[1]),
@@ -1105,8 +956,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Rgba dco_decode_rgba(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return Rgba(
       r: dco_decode_f_32(arr[0]),
       g: dco_decode_f_32(arr[1]),
@@ -1119,32 +969,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RoleFinish dco_decode_role_finish(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
-    return RoleFinish(
-      role: dco_decode_material_role(arr[0]),
-      finish: dco_decode_finish(arr[1]),
-    );
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return RoleFinish(role: dco_decode_material_role(arr[0]), finish: dco_decode_finish(arr[1]));
   }
 
   @protected
   SceneCalibration dco_decode_scene_calibration(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
-    return SceneCalibration(
-      exposure: dco_decode_f_32(arr[0]),
-      lampUnit: dco_decode_f_32(arr[1]),
-    );
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return SceneCalibration(exposure: dco_decode_f_32(arr[0]), lampUnit: dco_decode_f_32(arr[1]));
   }
 
   @protected
   Sheet dco_decode_sheet(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return Sheet(
       width: dco_decode_u_32(arr[0]),
       height: dco_decode_u_32(arr[1]),
@@ -1156,8 +997,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   StudioEnvironment dco_decode_studio_environment(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return StudioEnvironment(
       key: dco_decode_String(arr[0]),
       range: dco_decode_f_32(arr[1]),
@@ -1169,8 +1009,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   StudioLamp dco_decode_studio_lamp(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return StudioLamp(
       kind: dco_decode_lamp_kind(arr[0]),
       color: dco_decode_list_prim_f_32_strict(arr[1]),
@@ -1186,8 +1025,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   StudioLighting dco_decode_studio_lighting(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return StudioLighting(
       json: dco_decode_String(arr[0]),
       environmentKey: dco_decode_String(arr[1]),
@@ -1202,8 +1040,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Submesh dco_decode_submesh(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return Submesh(
       name: dco_decode_String(arr[0]),
       material: dco_decode_u_32(arr[1]),
@@ -1219,8 +1056,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Texture dco_decode_texture(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return Texture(
       width: dco_decode_u_32(arr[0]),
       height: dco_decode_u_32(arr[1]),
@@ -1232,8 +1068,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Turn dco_decode_turn(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
     return Turn(flip: dco_decode_f_32(arr[0]), spin: dco_decode_f_32(arr[1]));
   }
 
@@ -1267,10 +1102,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner =
-        sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
-          deserializer,
-        );
+    var inner = sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+      deserializer,
+    );
     return inner;
   }
 
@@ -1287,8 +1121,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  Struck
-  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  Struck sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -1311,8 +1144,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  Struck
-  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  Struck sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -1323,8 +1155,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  MintRequest
-  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
+  MintRequest sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -1335,8 +1166,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  Struck
-  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  Struck sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -1360,9 +1190,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  MintOptions sse_decode_box_autoadd_mint_options(
-    SseDeserializer deserializer,
-  ) {
+  MintOptions sse_decode_box_autoadd_mint_options(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_mint_options(deserializer));
   }
@@ -1468,9 +1296,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  List<Uint8List> sse_decode_list_list_prim_u_8_strict(
-    SseDeserializer deserializer,
-  ) {
+  List<Uint8List> sse_decode_list_list_prim_u_8_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     var len_ = sse_decode_i_32(deserializer);
@@ -1644,10 +1470,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_withoutHiddenFaces = sse_decode_bool(deserializer);
     var var_metalLines = sse_decode_bool(deserializer);
-    return MintOptions(
-      withoutHiddenFaces: var_withoutHiddenFaces,
-      metalLines: var_metalLines,
-    );
+    return MintOptions(withoutHiddenFaces: var_withoutHiddenFaces, metalLines: var_metalLines);
   }
 
   @protected
@@ -1697,18 +1520,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  StudioEnvironment sse_decode_studio_environment(
-    SseDeserializer deserializer,
-  ) {
+  StudioEnvironment sse_decode_studio_environment(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_key = sse_decode_String(deserializer);
     var var_range = sse_decode_f_32(deserializer);
     var var_panorama = sse_decode_texture(deserializer);
-    return StudioEnvironment(
-      key: var_key,
-      range: var_range,
-      panorama: var_panorama,
-    );
+    return StudioEnvironment(key: var_key, range: var_range, panorama: var_panorama);
   }
 
   @protected
@@ -1813,8 +1630,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void
-  sse_encode_AutoExplicit_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  void sse_encode_AutoExplicit_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     Struck self,
     SseSerializer serializer,
   ) {
@@ -1832,23 +1648,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_usize(
-      (self as MintRequestImpl).frbInternalSseEncode(move: true),
-      serializer,
-    );
+    sse_encode_usize((self as MintRequestImpl).frbInternalSseEncode(move: true), serializer);
   }
 
   @protected
-  void
-  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  void sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     Struck self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_usize(
-      (self as StruckImpl).frbInternalSseEncode(move: true),
-      serializer,
-    );
+    sse_encode_usize((self as StruckImpl).frbInternalSseEncode(move: true), serializer);
   }
 
   @protected
@@ -1858,49 +1667,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_usize(
-      (self as MintRequestImpl).frbInternalSseEncode(move: false),
-      serializer,
-    );
+    sse_encode_usize((self as MintRequestImpl).frbInternalSseEncode(move: false), serializer);
   }
 
   @protected
-  void
-  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  void sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     Struck self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_usize(
-      (self as StruckImpl).frbInternalSseEncode(move: false),
-      serializer,
-    );
+    sse_encode_usize((self as StruckImpl).frbInternalSseEncode(move: false), serializer);
   }
 
   @protected
-  void
-  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
+  void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
     MintRequest self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_usize(
-      (self as MintRequestImpl).frbInternalSseEncode(move: null),
-      serializer,
-    );
+    sse_encode_usize((self as MintRequestImpl).frbInternalSseEncode(move: null), serializer);
   }
 
   @protected
-  void
-  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     Struck self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_usize(
-      (self as StruckImpl).frbInternalSseEncode(move: null),
-      serializer,
-    );
+    sse_encode_usize((self as StruckImpl).frbInternalSseEncode(move: null), serializer);
   }
 
   @protected
@@ -1916,10 +1710,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_box_autoadd_mint_options(
-    MintOptions self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_box_autoadd_mint_options(MintOptions self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_mint_options(self, serializer);
   }
@@ -1997,20 +1788,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_lighting_preset(
-    LightingPreset self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_lighting_preset(LightingPreset self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_f_32(self.environment, serializer);
     sse_encode_f_32(self.sceneLux, serializer);
   }
 
   @protected
-  void sse_encode_list_list_prim_u_8_strict(
-    List<Uint8List> self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_list_list_prim_u_8_strict(List<Uint8List> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2028,52 +1813,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_list_prim_f_32_strict(
-    Float32List self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_list_prim_f_32_strict(Float32List self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     serializer.buffer.putFloat32List(self);
   }
 
   @protected
-  void sse_encode_list_prim_u_32_strict(
-    Uint32List self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_list_prim_u_32_strict(Uint32List self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     serializer.buffer.putUint32List(self);
   }
 
   @protected
-  void sse_encode_list_prim_u_8_loose(
-    List<int> self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
-    serializer.buffer.putUint8List(
-      self is Uint8List ? self : Uint8List.fromList(self),
-    );
+    serializer.buffer.putUint8List(self is Uint8List ? self : Uint8List.fromList(self));
   }
 
   @protected
-  void sse_encode_list_prim_u_8_strict(
-    Uint8List self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     serializer.buffer.putUint8List(self);
   }
 
   @protected
-  void sse_encode_list_role_finish(
-    List<RoleFinish> self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_list_role_finish(List<RoleFinish> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2091,10 +1859,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_list_studio_lamp(
-    List<StudioLamp> self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_list_studio_lamp(List<StudioLamp> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2140,10 +1905,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_luster_error_kind(
-    LusterErrorKind self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_luster_error_kind(LusterErrorKind self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
   }
@@ -2199,10 +1961,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_scene_calibration(
-    SceneCalibration self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_scene_calibration(SceneCalibration self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_f_32(self.exposure, serializer);
     sse_encode_f_32(self.lampUnit, serializer);
@@ -2217,10 +1976,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_studio_environment(
-    StudioEnvironment self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_studio_environment(StudioEnvironment self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.key, serializer);
     sse_encode_f_32(self.range, serializer);
@@ -2240,10 +1996,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_studio_lighting(
-    StudioLighting self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_studio_lighting(StudioLighting self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.json, serializer);
     sse_encode_String(self.environmentKey, serializer);
@@ -2315,22 +2068,18 @@ class MintRequestImpl extends RustOpaque implements MintRequest {
     : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
 
   static final _kStaticData = RustArcStaticData(
-    rustArcIncrementStrongCount:
-        RustLib.instance.api.rust_arc_increment_strong_count_MintRequest,
-    rustArcDecrementStrongCount:
-        RustLib.instance.api.rust_arc_decrement_strong_count_MintRequest,
+    rustArcIncrementStrongCount: RustLib.instance.api.rust_arc_increment_strong_count_MintRequest,
+    rustArcDecrementStrongCount: RustLib.instance.api.rust_arc_decrement_strong_count_MintRequest,
     rustArcDecrementStrongCountPtr:
         RustLib.instance.api.rust_arc_decrement_strong_count_MintRequestPtr,
   );
 
   /// The badge, once it is struck; a `cancelled` error once given up.
-  Future<LusterBadge> badge() =>
-      RustLib.instance.api.crateApiLusterMintRequestBadge(that: this);
+  Future<LusterBadge> badge() => RustLib.instance.api.crateApiLusterMintRequestBadge(that: this);
 
   /// Gives the badge up: `badge` ends `cancelled`, and the engine stops if
   /// nobody else wants it. Nothing once it has come.
-  void cancel() =>
-      RustLib.instance.api.crateApiLusterMintRequestCancel(that: this);
+  void cancel() => RustLib.instance.api.crateApiLusterMintRequestCancel(that: this);
 }
 
 @sealed
@@ -2344,17 +2093,12 @@ class StruckImpl extends RustOpaque implements Struck {
     : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
 
   static final _kStaticData = RustArcStaticData(
-    rustArcIncrementStrongCount:
-        RustLib.instance.api.rust_arc_increment_strong_count_Struck,
-    rustArcDecrementStrongCount:
-        RustLib.instance.api.rust_arc_decrement_strong_count_Struck,
-    rustArcDecrementStrongCountPtr:
-        RustLib.instance.api.rust_arc_decrement_strong_count_StruckPtr,
+    rustArcIncrementStrongCount: RustLib.instance.api.rust_arc_increment_strong_count_Struck,
+    rustArcDecrementStrongCount: RustLib.instance.api.rust_arc_decrement_strong_count_Struck,
+    rustArcDecrementStrongCountPtr: RustLib.instance.api.rust_arc_decrement_strong_count_StruckPtr,
   );
 
   /// The badge as a glTF binary: see `LusterBadge.glb` in Dart.
-  Future<Uint8List> glb({required double scale, required Rgba metal}) => RustLib
-      .instance
-      .api
-      .crateApiLusterStruckGlb(that: this, scale: scale, metal: metal);
+  Future<Uint8List> glb({required double scale, required Rgba metal}) =>
+      RustLib.instance.api.crateApiLusterStruckGlb(that: this, scale: scale, metal: metal);
 }

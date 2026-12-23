@@ -21,12 +21,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     required super.portManager,
   });
 
-  CrossPlatformFinalizerArg
-  get rust_arc_decrement_strong_count_MintRequestPtr => wire
+  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_MintRequestPtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequestPtr;
 
-  CrossPlatformFinalizerArg
-  get rust_arc_decrement_strong_count_StruckPtr => wire
+  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_StruckPtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruckPtr;
 
   @protected
@@ -42,8 +40,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  Struck
-  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  Struck dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     dynamic raw,
   );
 
@@ -54,20 +51,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  Struck
-  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  Struck dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     dynamic raw,
   );
 
   @protected
-  MintRequest
-  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
+  MintRequest dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
     dynamic raw,
   );
 
   @protected
-  Struck
-  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  Struck dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     dynamic raw,
   );
 
@@ -222,8 +216,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  Struck
-  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  Struck sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     SseDeserializer deserializer,
   );
 
@@ -234,20 +227,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  Struck
-  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  Struck sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     SseDeserializer deserializer,
   );
 
   @protected
-  MintRequest
-  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
+  MintRequest sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
     SseDeserializer deserializer,
   );
 
   @protected
-  Struck
-  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  Struck sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     SseDeserializer deserializer,
   );
 
@@ -294,9 +284,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LightingPreset sse_decode_lighting_preset(SseDeserializer deserializer);
 
   @protected
-  List<Uint8List> sse_decode_list_list_prim_u_8_strict(
-    SseDeserializer deserializer,
-  );
+  List<Uint8List> sse_decode_list_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
   List<Material> sse_decode_list_material(SseDeserializer deserializer);
@@ -392,8 +380,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt sse_decode_usize(SseDeserializer deserializer);
 
   @protected
-  void
-  sse_encode_AutoExplicit_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  void sse_encode_AutoExplicit_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     Struck self,
     SseSerializer serializer,
   );
@@ -406,8 +393,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void
-  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  void sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     Struck self,
     SseSerializer serializer,
   );
@@ -420,22 +406,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void
-  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  void sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     Struck self,
     SseSerializer serializer,
   );
 
   @protected
-  void
-  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
+  void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
     MintRequest self,
     SseSerializer serializer,
   );
 
   @protected
-  void
-  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
+  void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerStruck(
     Struck self,
     SseSerializer serializer,
   );
@@ -447,10 +430,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_mint_options(
-    MintOptions self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_mint_options(MintOptions self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_rgba(Rgba self, SseSerializer serializer);
@@ -483,55 +463,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_lamp_kind(LampKind self, SseSerializer serializer);
 
   @protected
-  void sse_encode_lighting_preset(
-    LightingPreset self,
-    SseSerializer serializer,
-  );
+  void sse_encode_lighting_preset(LightingPreset self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_list_prim_u_8_strict(
-    List<Uint8List> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_list_prim_u_8_strict(List<Uint8List> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_material(List<Material> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_prim_f_32_strict(
-    Float32List self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_prim_f_32_strict(Float32List self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_prim_u_32_strict(
-    Uint32List self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_prim_u_32_strict(Uint32List self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_prim_u_8_strict(
-    Uint8List self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_role_finish(
-    List<RoleFinish> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_role_finish(List<RoleFinish> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_sheet(List<Sheet> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_studio_lamp(
-    List<StudioLamp> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_studio_lamp(List<StudioLamp> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_submesh(List<Submesh> self, SseSerializer serializer);
@@ -546,10 +505,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_luster_error(LusterError self, SseSerializer serializer);
 
   @protected
-  void sse_encode_luster_error_kind(
-    LusterErrorKind self,
-    SseSerializer serializer,
-  );
+  void sse_encode_luster_error_kind(LusterErrorKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_material(Material self, SseSerializer serializer);
@@ -570,28 +526,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_role_finish(RoleFinish self, SseSerializer serializer);
 
   @protected
-  void sse_encode_scene_calibration(
-    SceneCalibration self,
-    SseSerializer serializer,
-  );
+  void sse_encode_scene_calibration(SceneCalibration self, SseSerializer serializer);
 
   @protected
   void sse_encode_sheet(Sheet self, SseSerializer serializer);
 
   @protected
-  void sse_encode_studio_environment(
-    StudioEnvironment self,
-    SseSerializer serializer,
-  );
+  void sse_encode_studio_environment(StudioEnvironment self, SseSerializer serializer);
 
   @protected
   void sse_encode_studio_lamp(StudioLamp self, SseSerializer serializer);
 
   @protected
-  void sse_encode_studio_lighting(
-    StudioLighting self,
-    SseSerializer serializer,
-  );
+  void sse_encode_studio_lighting(StudioLighting self, SseSerializer serializer);
 
   @protected
   void sse_encode_submesh(Submesh self, SseSerializer serializer);
@@ -622,12 +569,10 @@ class RustLibWire implements BaseWire {
       RustLibWire(lib.ffiDynamicLibrary);
 
   /// Holds the symbol lookup function.
-  final ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName)
-  _lookup;
+  final ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName) _lookup;
 
   /// The symbols are looked up in [dynamicLibrary].
-  RustLibWire(ffi.DynamicLibrary dynamicLibrary)
-    : _lookup = dynamicLibrary.lookup;
+  RustLibWire(ffi.DynamicLibrary dynamicLibrary) : _lookup = dynamicLibrary.lookup;
 
   void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMintRequest(
