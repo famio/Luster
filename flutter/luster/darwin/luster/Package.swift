@@ -8,7 +8,8 @@ import PackageDescription
 // (Scripts/release.sh rewrites this target).
 let engine: Target = .binaryTarget(
     name: "luster_dart",
-    path: "luster_dart.xcframework"
+    url: "https://github.com/famio/Luster/releases/download/0.5.0/luster_dart.xcframework.zip",
+    checksum: "be615779acdd1d75ab90ffd272580105b9ebf8568fb52ae6394c367ea981ae44"
 )
 
 let package = Package(

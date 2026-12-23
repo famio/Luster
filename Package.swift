@@ -7,7 +7,8 @@ import PackageDescription
 // GitHub release instead (Scripts/release.sh rewrites this target).
 let ffi: Target = .binaryTarget(
     name: "LusterFFI",
-    path: "rust/target/apple/LusterFFI.xcframework"
+    url: "https://github.com/famio/Luster/releases/download/0.5.0/LusterFFI.xcframework.zip",
+    checksum: "5a91a6f7a84029d7bded42b3b2a45986480aed640a0102c23ff79d836b8d32df"
 )
 
 let package = Package(
