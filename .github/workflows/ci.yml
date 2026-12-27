@@ -240,6 +240,8 @@ jobs:
           git diff --exit-code lib/src/rust ../../rust/crates/luster-dart/src/frb_generated.rs
       - run: flutter analyze
         working-directory: flutter/luster
+      - run: flutter test
+        working-directory: flutter/luster
 
   # The plugin's Apple side.
   flutter-macos:

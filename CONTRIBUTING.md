@@ -38,6 +38,7 @@ Scripts/parity.sh                            # what the engine makes of the fixt
 Scripts/parity.sh wasm                       # the same, built for WebAssembly (Node 24)
 (cd web/luster && npm test)                  # how the web package schedules its mints
 Scripts/format.sh --lint                     # the Swift's and the Dart's formatting
+(cd flutter/luster && fvm flutter test)      # which touches the Flutter widget takes
 (cd android && ./gradlew lint)               # Android Lint, over the Kotlin and the resources
 ```
 
