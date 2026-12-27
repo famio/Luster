@@ -772,16 +772,7 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     final view = RawGestureDetector(
       gestures: {
         if (widget.rotationEnabled || widget.zoomEnabled) ...{
-          BadgeGestureRecognizer: GestureRecognizerFactoryWithHandlers<BadgeGestureRecognizer>(
-            () => BadgeGestureRecognizer(debugOwner: this),
-            (recognizer) => recognizer
-              ..oneFinger = widget.rotationEnabled
-              ..onStart = _scaleStarted
-              ..onUpdate = _scaled
-              ..onEnd = _scaleEnded
-              ..dragStartBehavior = DragStartBehavior.start
-              ..gestureSettings = settings,
-          ),
+          // First, as GestureDetector has them: a tap counts before a pinch does.
           DoubleTapGestureRecognizer:
               GestureRecognizerFactoryWithHandlers<DoubleTapGestureRecognizer>(
                 () => DoubleTapGestureRecognizer(debugOwner: this),
@@ -789,6 +780,17 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
                   ..onDoubleTap = (() => _see(atRest))
                   ..gestureSettings = settings,
               ),
+          BadgeGestureRecognizer: GestureRecognizerFactoryWithHandlers<BadgeGestureRecognizer>(
+            () => BadgeGestureRecognizer(debugOwner: this),
+            (recognizer) => recognizer
+              ..oneFinger = widget.rotationEnabled
+              ..twoFingers = widget.zoomEnabled
+              ..onStart = _scaleStarted
+              ..onUpdate = _scaled
+              ..onEnd = _scaleEnded
+              ..dragStartBehavior = DragStartBehavior.start
+              ..gestureSettings = settings,
+          ),
         },
       },
       child: LayoutBuilder(
