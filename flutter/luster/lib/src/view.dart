@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
 
+import 'gestures.dart';
 import 'luster.dart';
 import 'rust/api/luster.dart' as rust;
 import 'stage.dart';
@@ -764,14 +766,31 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     // pinch and slide it. A finger added or lifted ends the gesture, and a
     // finger moving after starts another.
     //
-    // With neither, the gestures are not listened for, and a touch is left to
-    // what is round the view.
-    final touchable = widget.rotationEnabled || widget.zoomEnabled;
-    final view = GestureDetector(
-      onScaleStart: touchable ? _scaleStarted : null,
-      onScaleUpdate: touchable ? _scaled : null,
-      onScaleEnd: touchable ? _scaleEnded : null,
-      onDoubleTap: touchable ? () => _see(atRest) : null,
+    // Where one finger does not turn it, one is left to what is round the
+    // view; where two do nothing either, no gesture is listened for.
+    final settings = MediaQuery.maybeGestureSettingsOf(context);
+    final view = RawGestureDetector(
+      gestures: {
+        if (widget.rotationEnabled || widget.zoomEnabled) ...{
+          BadgeGestureRecognizer: GestureRecognizerFactoryWithHandlers<BadgeGestureRecognizer>(
+            () => BadgeGestureRecognizer(debugOwner: this),
+            (recognizer) => recognizer
+              ..oneFinger = widget.rotationEnabled
+              ..onStart = _scaleStarted
+              ..onUpdate = _scaled
+              ..onEnd = _scaleEnded
+              ..dragStartBehavior = DragStartBehavior.start
+              ..gestureSettings = settings,
+          ),
+          DoubleTapGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<DoubleTapGestureRecognizer>(
+                () => DoubleTapGestureRecognizer(debugOwner: this),
+                (recognizer) => recognizer
+                  ..onDoubleTap = (() => _see(atRest))
+                  ..gestureSettings = settings,
+              ),
+        },
+      },
       child: LayoutBuilder(
         builder: (context, box) {
           final camera = stage.camera(box.maxWidth / math.max(box.maxHeight, 1), look);

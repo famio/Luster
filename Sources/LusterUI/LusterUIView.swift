@@ -37,7 +37,10 @@ public final class LusterUIView: UIView {
     /// Whether a pinch brings the badge closer. Turned off, the badge is put
     /// back at its size.
     public var zoomEnabled = true {
-        didSet { stage.zoomEnabled = zoomEnabled }
+        didSet {
+            stage.zoomEnabled = zoomEnabled
+            turning.isEnabled = rotationEnabled || zoomEnabled
+        }
     }
     /// Whether a drag turns the badge. Turned off, the badge stops where it is
     /// and a drag is left to what is round the view, such as a scroll view. A
@@ -47,8 +50,10 @@ public final class LusterUIView: UIView {
         didSet {
             guard rotationEnabled != oldValue else { return }
             stage.rotationEnabled = rotationEnabled
-            // Off, it holds up no scroll view round the badge.
-            turning.isEnabled = rotationEnabled
+            // A drag under way is cancelled.
+            turning.isEnabled = false
+            turning.oneFinger = rotationEnabled
+            turning.isEnabled = rotationEnabled || zoomEnabled
         }
     }
     /// How far the badge leans back about the horizontal axis at rest,
@@ -399,6 +404,10 @@ struct LusterReport {
 /// so that the page still scrolls under a finger on the badge; the scroll
 /// view waits for it to decide. There a tap stops a turning badge, through
 /// `onTap`, and a finger that scrolls the page leaves it turning.
+///
+/// Where one finger does not turn the badge, it begins only as a second lands,
+/// which keeps a scroll view from taking the pinch, and leaves any drag of
+/// one to others.
 private final class DragGestureRecognizer: UIGestureRecognizer {
     private(set) var translation = CGSize.zero
     private(set) var velocity = CGSize.zero
@@ -418,10 +427,13 @@ private final class DragGestureRecognizer: UIGestureRecognizer {
     /// Told of a tap on the badge within a scroll view, which is no drag but
     /// is a touch: it stops the badge as a drag would.
     var onTap: (() -> Void)?
+    /// Whether one finger turns the badge.
+    var oneFinger = true
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         guard state == .possible, tracked == nil, let touch = touches.first else {
             for touch in touches where touch !== tracked { ignore(touch, for: event) }
+            if state == .possible, !oneFinger { state = .began }
             return
         }
         for other in touches where other !== touch { ignore(other, for: event) }
@@ -430,6 +442,10 @@ private final class DragGestureRecognizer: UIGestureRecognizer {
         translation = .zero
         velocity = .zero
         samples = [(touch.timestamp, start)]
+        guard oneFinger else {
+            if touches.count > 1 { state = .began }
+            return
+        }
         scrollers = enclosingScrollers()
         if scrollers.isEmpty { state = .began }
     }
@@ -437,11 +453,15 @@ private final class DragGestureRecognizer: UIGestureRecognizer {
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let touch = tracked, touches.contains(touch) else { return }
         record(touch)
-        guard !scrollers.isEmpty else {
+        guard state == .possible else {
             state = .changed
             return
         }
         guard max(abs(translation.width), abs(translation.height)) >= Self.slop else { return }
+        guard oneFinger else {
+            state = .failed
+            return
+        }
         let vertical = abs(translation.height) > abs(translation.width)
         let scrolls = scrollers.contains {
             vertical ? $0.scrollsVertically : $0.scrollsHorizontally
@@ -453,8 +473,8 @@ private final class DragGestureRecognizer: UIGestureRecognizer {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let touch = tracked, touches.contains(touch) else { return }
         // A tap within a scroll view is not a drag, but it stops the badge.
-        guard scrollers.isEmpty else {
-            onTap?()
+        guard state != .possible else {
+            if oneFinger { onTap?() }
             state = .failed
             return
         }
@@ -474,7 +494,7 @@ private final class DragGestureRecognizer: UIGestureRecognizer {
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
         velocity = .zero
-        state = scrollers.isEmpty ? .cancelled : .failed
+        state = state == .possible ? .failed : .cancelled
     }
 
     override func reset() {
