@@ -90,6 +90,23 @@ import Testing
     #expect(stage.pose == flicked)
 }
 
+/// Turned off with a finger left from a pinch, the next drag turns the badge
+/// once it is on again.
+@MainActor
+@Test func turningOffRotationAfterAPinchLeavesTheNextDrag() async throws {
+    let stage = LusterStage()
+    await stage.load(.data(try sampleBadge()), options: .init(), appearance: .init())
+    stage.dragChanged(.zero)
+    stage.pinchBegan(at: .zero)
+    stage.pinchEnded()
+    stage.rotationEnabled = false
+    stage.dragEnded(velocity: .zero)
+    stage.rotationEnabled = true
+    let start = stage.pose
+    stage.dragChanged(CGSize(width: 40, height: 0))
+    #expect(stage.pose.y > start.y)
+}
+
 /// A pinch still brings the badge closer with rotation off.
 @MainActor
 @Test func aPinchStillWorksWithRotationOff() async throws {
