@@ -205,7 +205,6 @@ export class LusterView extends HTMLElement {
     this.addEventListener('pointerup', (e) => this.#up(e));
     this.addEventListener('pointercancel', (e) => this.#up(e, true));
     this.addEventListener('lostpointercapture', (e) => this.#up(e, true));
-    // A trackpad's pinch: a wheel with Control held, and in Safari a gesture.
     // Not rotatable, the page scrolls under one finger; two are the badge's,
     // and the page is kept from scrolling with them.
     for (const type of ['touchstart', 'touchmove']) {
@@ -217,6 +216,7 @@ export class LusterView extends HTMLElement {
         { passive: false },
       );
     }
+    // A trackpad's pinch: a wheel with Control held, and in Safari a gesture.
     this.addEventListener('wheel', (e) => this.#wheel(e), { passive: false });
     this.addEventListener('gesturestart', (e) => this.#gestureStart(e));
     this.addEventListener('gesturechange', (e) => this.#gestureChange(e));

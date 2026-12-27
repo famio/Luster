@@ -42,6 +42,8 @@ final class LusterStage {
             dragging = false
             touching = false
             velocity = 0
+            // No drag is left to end a pinch that is over.
+            if pinch == nil { pinched = false }
         }
     }
     /// Whether the badge keeps turning on its own, at `autoRotationSpeed`,

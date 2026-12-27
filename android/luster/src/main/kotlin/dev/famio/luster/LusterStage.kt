@@ -252,6 +252,8 @@ class LusterStage(private val context: Context) {
             if (!value) {
                 dragging = false
                 velocity = 0f
+                // No frame may come now to stop the clock.
+                if (!wantsFrames) lastFrame = 0L
                 // It may turn on its own again.
                 wake()
             }

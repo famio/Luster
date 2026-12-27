@@ -310,6 +310,11 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
       dragging = false;
       velocity = 0;
     }
+    if (!widget.rotationEnabled && !widget.zoomEnabled) {
+      // The gestures go with both, and tell of no end.
+      pinch = null;
+      pinched = false;
+    }
     if (old.appearance != widget.appearance && started) {
       // A lighting whose panorama is kept is lit before this returns; one
       // still to be painted draws when it has come.
