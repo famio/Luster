@@ -26,7 +26,7 @@ export interface LusterStateChange {
  * `auto-rotate`, which is off unless there, `auto-rotate-speed` (radians a
  * second), `entrance` (`none`,
  * `spin-left`, `spin-right`, `flip-up` or `flip-down`) and `entrance-duration`
- * (seconds), and `momentum` and `zoomable`, which are on unless set to
+ * (seconds), and `momentum`, `zoomable` and `rotatable`, which are on unless set to
  * `"false"`. Fires `statechange` each time it reports a state.
  */
 export class LusterView extends HTMLElement {
@@ -61,6 +61,11 @@ export class LusterView extends HTMLElement {
   /** Whether a pinch brings the badge closer. Off, the badge is put back at
    *  its size and a pinch is the page's. */
   zoomable: boolean;
+  /** Whether a drag turns the badge. Off, the badge stops where it is and a
+   *  drag is the page's, so that it scrolls under a finger on the badge. A
+   *  pinch still brings it closer, and it still turns on its own and plays
+   *  its entrance, which only a pinch then interrupts. */
+  rotatable: boolean;
   /** The tilt the badge opens on, about x, radians: slightly off-axis
    *  unless given. A new one turns the badge to it; it is kept within the
    *  limit a drag has. */

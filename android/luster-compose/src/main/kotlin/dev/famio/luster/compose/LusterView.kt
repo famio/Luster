@@ -55,7 +55,8 @@ import kotlinx.coroutines.CancellationException
  *
  * It is clear round the badge and drawn over whatever is behind it, so a
  * background is the layout's. The drag is the badge's, inside a scrolling
- * list or a pager too. The engine is freed when it leaves the composition.
+ * list or a pager too, unless [rotationEnabled] is off. The engine is freed
+ * when it leaves the composition.
  *
  * Minting runs off the main thread and the previous badge stays on screen
  * while a new one is struck. A different [source] or [options] mints again,
@@ -80,6 +81,13 @@ fun LusterView(
     momentumEnabled: Boolean = true,
     /** Whether a pinch brings the badge closer. Turned off, the badge is put back at its size. */
     zoomEnabled: Boolean = true,
+    /**
+     * Whether a drag turns the badge. Turned off, the badge stops where it is
+     * and a drag is left to what is round the view, such as a scrolling list.
+     * A pinch still brings it closer, and it still turns on its own and plays
+     * its entrance, which only a pinch then interrupts.
+     */
+    rotationEnabled: Boolean = true,
     /**
      * How far the badge leans back at rest, about the horizontal axis,
      * radians; kept within the limit a drag has. A different one turns the
@@ -137,6 +145,7 @@ fun LusterView(
         }
         stage.momentumEnabled = momentumEnabled
         stage.zoomEnabled = zoomEnabled
+        stage.rotationEnabled = rotationEnabled
         stage.restingPose = floatArrayOf(restingTilt, restingSpin)
         stage.autoRotationEnabled = autoRotationEnabled
         stage.autoRotationSpeed = autoRotationSpeed
@@ -215,7 +224,7 @@ private class WindowWatcher(context: Context) : View(context) {
  * it lifts at. A second finger makes it a pinch, which brings the badge
  * closer and carries it about; the finger left behind does not turn it. A
  * double tap puts it back. Every change is consumed, so a parent does not
- * scroll with it.
+ * scroll with it; where a drag does not turn the badge, only a pinch's are.
  */
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.turn(
     stage: LusterStage,
@@ -225,7 +234,8 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.turn(
     var lastTap: Pair<Offset, Long>? = null
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
-        down.consume()
+        val turns = stage.rotationEnabled
+        if (turns) down.consume()
         stage.dragStarted()
         val tracker = VelocityTracker()
         tracker.addPosition(down.uptimeMillis, down.position)
@@ -270,7 +280,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.turn(
                 // The lift may come with the last of the movement: it counts too.
                 val delta = change.position - last
                 last = change.position
-                change.consume()
+                if (turns) change.consume()
                 // Points, as the Apple side measures a drag.
                 if (delta != Offset.Zero) stage.dragged(delta.x / density, delta.y / density)
                 if (change.changedToUpIgnoreConsumed()) {

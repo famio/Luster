@@ -69,8 +69,10 @@ import map). Drag to turn the badge; a flick keeps it spinning briefly, unless t
 system asks for reduced motion or `momentum` is false. Pinch, on a trackpad or with
 two fingers, to bring it up to five times closer, and slide two fingers to look about
 it; a double click or tap puts it back, and `zoomable` set to false leaves it at its
-size. Both are on unless their attribute says otherwise: `momentum="false"`,
-`zoomable="false"`, as `draggable="false"` does. The badge opens slightly off-axis:
+size. With `rotatable` set to false a drag does not turn the badge and the page scrolls
+under a finger on it; a pinch still works, and the badge still turns on its own and plays
+its entrance. All three are on unless their attribute says otherwise: `momentum="false"`,
+`zoomable="false"`, `rotatable="false"`, as `draggable="false"` does. The badge opens slightly off-axis:
 `resting-tilt` (about x) and `resting-spin` (about y), in radians, give it another pose,
 and a new one turns it there. `auto-rotate` keeps it turning on its own while it is on
 screen, until it is touched, and again once the attribute is set again; never while the system asks for

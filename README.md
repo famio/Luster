@@ -162,6 +162,7 @@ re-plates.
 | `autoRotationSpeed` | How fast it does, in radians a second. Above zero its face moves right, below zero left | Once in about twelve seconds |
 | `entrance` | How a new badge comes on: `spinLeft` and `spinRight` turn it in, `flipUp` and `flipDown` turn it over from its back. Each is named for the way the face moves | None |
 | `entranceDuration` | How long that takes, in seconds; a `Duration` in Dart, and `entranceDurationMillis`, in milliseconds, on Android | One second |
+| `rotationEnabled` | Whether a drag turns the badge. Off, a drag is left to what is round the view, such as a scrolling list; a pinch still works, and the badge still turns on its own and plays its entrance | On |
 | `momentumEnabled` | Whether a flick keeps the badge turning | On |
 | `zoomEnabled` | Whether a pinch brings it closer | On |
 
@@ -505,8 +506,8 @@ page provides. Its settings are attributes: `src`, `metal`, `lighting`,
 `lighting-exposure` (EV), `lighting-rotation` (radians), `metal-lines` and
 `without-hidden-faces`; `resting-tilt`, `resting-spin`, `auto-rotate` and
 `auto-rotate-speed`; `entrance` (`spin-left`, `spin-right`, `flip-up` or `flip-down`) and
-`entrance-duration` (seconds); and `momentum` and `zoomable`, which are on unless set to
-`"false"`. See [the package's README](web/luster/README.md) for bundlers, CDNs and the
+`entrance-duration` (seconds); and `momentum`, `zoomable` and `rotatable` (the apps'
+`rotationEnabled`), which are on unless set to `"false"`. See [the package's README](web/luster/README.md) for bundlers, CDNs and the
 rest.
 
 ## Examples

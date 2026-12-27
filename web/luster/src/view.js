@@ -20,6 +20,9 @@ const TEMPLATE = `
   }
   /* Not zoomable, a pinch is the page's; a drag still turns the badge. */
   :host([zoomable="false"]) { touch-action: pinch-zoom; }
+  /* Not rotatable, a drag is the page's; a pinch is still the badge's. */
+  :host([rotatable="false"]) { touch-action: pan-x pan-y; }
+  :host([rotatable="false"][zoomable="false"]) { touch-action: auto; }
   :host([hidden]) { display: none; }
   canvas { display: block; width: 100%; height: 100%; }
   .placeholder {
@@ -95,6 +98,7 @@ export class LusterView extends HTMLElement {
     'metal-lines',
     'without-hidden-faces',
     'zoomable',
+    'rotatable',
     'resting-tilt',
     'resting-spin',
     'auto-rotate',
@@ -163,6 +167,8 @@ export class LusterView extends HTMLElement {
   };
   #pointer = null;
   #samples = [];
+  /** The press under way, for a tap: where it began, and when. */
+  #press = null;
   #frame = 0;
   #lastFrame = 0;
   #turningScale = 1;
@@ -200,6 +206,17 @@ export class LusterView extends HTMLElement {
     this.addEventListener('pointercancel', (e) => this.#up(e, true));
     this.addEventListener('lostpointercapture', (e) => this.#up(e, true));
     // A trackpad's pinch: a wheel with Control held, and in Safari a gesture.
+    // Not rotatable, the page scrolls under one finger; two are the badge's,
+    // and the page is kept from scrolling with them.
+    for (const type of ['touchstart', 'touchmove']) {
+      this.addEventListener(
+        type,
+        (e) => {
+          if (this.#pinch && !this.rotatable && e.cancelable) e.preventDefault();
+        },
+        { passive: false },
+      );
+    }
     this.addEventListener('wheel', (e) => this.#wheel(e), { passive: false });
     this.addEventListener('gesturestart', (e) => this.#gestureStart(e));
     this.addEventListener('gesturechange', (e) => this.#gestureChange(e));
@@ -338,6 +355,18 @@ export class LusterView extends HTMLElement {
     this.setAttribute('zoomable', String(Boolean(value)));
   }
 
+  /** Whether a drag turns the badge. Off, the badge stops where it is and a
+   *  drag is the page's, so that it scrolls under a finger on the badge. A
+   *  pinch still brings it closer, and it still turns on its own and plays
+   *  its entrance, which only a pinch then interrupts. */
+  get rotatable() {
+    return this.getAttribute('rotatable') !== 'false';
+  }
+
+  set rotatable(value) {
+    this.setAttribute('rotatable', String(Boolean(value)));
+  }
+
   /** The tilt the badge opens on, about x, radians: the engine's, slightly
    *  off-axis, unless given. A new one turns the badge to it. */
   get restingTilt() {
@@ -466,6 +495,13 @@ export class LusterView extends HTMLElement {
         this.#gesture = null;
         this.#see(1, { x: 0, y: 0 }, { x: 0, y: 0 });
       }
+    } else if (name === 'rotatable') {
+      if (!this.rotatable) {
+        this.#pointer = null;
+        this.#velocity = 0;
+        // It may turn on its own again.
+        this.#turnOn();
+      }
     } else if (name === 'resting-tilt' || name === 'resting-spin') {
       this.#rest();
     } else if (name === 'auto-rotate') {
@@ -505,6 +541,7 @@ export class LusterView extends HTMLElement {
       'withoutHiddenFaces',
       'momentum',
       'zoomable',
+      'rotatable',
       'restingTilt',
       'restingSpin',
       'autoRotate',
@@ -568,6 +605,7 @@ export class LusterView extends HTMLElement {
     this.#zoomFrame = 0;
     this.#pointer = null;
     this.#touches.clear();
+    this.#press = null;
     this.#pinch = null;
     this.#gesture = null;
     this.#velocity = 0;
@@ -888,12 +926,16 @@ export class LusterView extends HTMLElement {
   #down(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!this.#badge) return;
-    this.#halted = true;
-    this.#settleEntrance();
     if (e.pointerType === 'touch') this.#touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (this.#touches.size === 2 && this.zoomable) {
+    const pinches = this.#touches.size === 2 && this.zoomable;
+    if (pinches || this.rotatable) {
+      this.#halted = true;
+      this.#settleEntrance();
+    }
+    if (pinches) {
       // A second finger: the drag gives way to a pinch, without a flick.
       this.#pointer = null;
+      this.#press = null;
       this.#velocity = 0;
       this.#lastTap = null;
       const at = this.#between();
@@ -901,7 +943,9 @@ export class LusterView extends HTMLElement {
       return;
     }
     if (this.#pointer !== null || this.#pinch || !e.isPrimary) return;
-    this.#pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, from: { t: e.timeStamp, x: e.clientX, y: e.clientY } };
+    this.#press = { id: e.pointerId, t: e.timeStamp, x: e.clientX, y: e.clientY };
+    if (!this.rotatable) return;
+    this.#pointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
     try {
       this.setPointerCapture(e.pointerId);
     } catch {
@@ -947,10 +991,14 @@ export class LusterView extends HTMLElement {
       if (!this.#pinch) this.#turnOn();
       return;
     }
+    const press = this.#press;
+    if (press?.id === e.pointerId) {
+      this.#press = null;
+      if (!cancelled) this.#tapped(press, e);
+    }
     const pointer = this.#pointer;
     if (!pointer || e.pointerId !== pointer.id) return;
     this.#pointer = null;
-    if (!cancelled) this.#tapped(pointer.from, e);
     const still = reducedMotion?.matches || !this.momentum;
     this.#velocity = cancelled || still ? 0 : this.#flick(e.timeStamp) * this.#studio.handling.spinPerPoint;
     if (this.#velocity !== 0) this.#direction = Math.sign(this.#velocity);

@@ -241,6 +241,22 @@ class LusterStage(private val context: Context) {
             }
         }
 
+    /**
+     * Whether a drag turns the badge; turned off, one under way ends and a
+     * flick stops.
+     */
+    var rotationEnabled = true
+        set(value) {
+            if (value == field) return
+            field = value
+            if (!value) {
+                dragging = false
+                velocity = 0f
+                // It may turn on its own again.
+                wake()
+            }
+        }
+
     /** Set by [release]: the engine is gone, and the setters do nothing. */
     var released = false
         private set
@@ -457,8 +473,9 @@ class LusterStage(private val context: Context) {
 
     // MARK: The hand
 
-    /** A finger is down: a turning badge stops under it. */
+    /** A finger is down: a turning badge stops under it, unless a drag does not turn it. */
     fun dragStarted() {
+        if (!rotationEnabled) return
         settleEntrance()
         dragging = true
         // A touch before a badge is on screen leaves the one to come turning.
@@ -468,6 +485,7 @@ class LusterStage(private val context: Context) {
 
     /** The finger moved by [dx], [dy] points. */
     fun dragged(dx: Float, dy: Float) {
+        if (!dragging) return
         pose[1] += dx * handling.spinPerPoint
         // Screen y grows downward: dragging down tips the top toward the
         // viewer.
@@ -480,6 +498,7 @@ class LusterStage(private val context: Context) {
      * drag was taken away when it is null: then the badge stays put.
      */
     fun dragEnded(velocity: Float?) {
+        if (!dragging) return
         dragging = false
         if (velocity != null && momentumEnabled && !reducedMotion()) {
             this.velocity = velocity * handling.spinPerPoint

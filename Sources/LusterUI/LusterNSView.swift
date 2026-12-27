@@ -15,6 +15,11 @@ public final class LusterNSView: NSView {
     /// Whether a pinch brings the badge closer. Turned off, the badge is put
     /// back at its size.
     public var zoomEnabled = true { didSet { refresh() } }
+    /// Whether a drag turns the badge. Turned off, the badge stops where it is
+    /// and a drag is left to what is round the view, such as a scroll view. A
+    /// pinch still brings it closer, and it still turns on its own and plays
+    /// its entrance, which only a pinch then interrupts.
+    public var rotationEnabled = true { didSet { refresh() } }
     /// How far the badge leans back about the horizontal axis at rest,
     /// radians. A new one turns the badge to it.
     public var restingTilt = LusterView.restingTilt { didSet { refresh() } }
@@ -85,7 +90,8 @@ public final class LusterNSView: NSView {
         var view = LusterView(
             source: source, options: options,
             appearance: badgeAppearance, momentumEnabled: momentumEnabled,
-            zoomEnabled: zoomEnabled, restingTilt: restingTilt, restingSpin: restingSpin,
+            zoomEnabled: zoomEnabled, rotationEnabled: rotationEnabled,
+            restingTilt: restingTilt, restingSpin: restingSpin,
             autoRotationEnabled: autoRotationEnabled, autoRotationSpeed: autoRotationSpeed,
             entrance: entrance, entranceDuration: entranceDuration,
             onStateChange: onStateChange)
