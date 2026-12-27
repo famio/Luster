@@ -42,6 +42,11 @@ public struct LusterView: View {
     /// Whether a pinch brings the badge closer. Turned off, the badge is put
     /// back at its size.
     public var zoomEnabled: Bool
+    /// Whether a drag turns the badge. Turned off, the badge stops where it is
+    /// and a drag is left to what is round the view, such as a scroll view. A
+    /// pinch still brings it closer, and it still turns on its own and plays
+    /// its entrance, which only a pinch then interrupts.
+    public var rotationEnabled: Bool
     /// How far the badge leans back about the horizontal axis at rest,
     /// radians: `LusterView.restingTilt` unless given. A new one turns the
     /// badge to it. It is kept within the limit a drag has.
@@ -92,6 +97,7 @@ public struct LusterView: View {
         appearance: LusterAppearance = .init(),
         momentumEnabled: Bool = true,
         zoomEnabled: Bool = true,
+        rotationEnabled: Bool = true,
         restingTilt: Float = LusterView.restingTilt,
         restingSpin: Float = LusterView.restingSpin,
         autoRotationEnabled: Bool = false,
@@ -105,6 +111,7 @@ public struct LusterView: View {
         self.appearance = appearance
         self.momentumEnabled = momentumEnabled
         self.zoomEnabled = zoomEnabled
+        self.rotationEnabled = rotationEnabled
         self.restingTilt = restingTilt
         self.restingSpin = restingSpin
         self.autoRotationEnabled = autoRotationEnabled
@@ -124,6 +131,7 @@ public struct LusterView: View {
         appearance: LusterAppearance = .init(),
         momentumEnabled: Bool = true,
         zoomEnabled: Bool = true,
+        rotationEnabled: Bool = true,
         restingTilt: Float = LusterView.restingTilt,
         restingSpin: Float = LusterView.restingSpin,
         autoRotationEnabled: Bool = false,
@@ -138,6 +146,7 @@ public struct LusterView: View {
         self.appearance = appearance
         self.momentumEnabled = momentumEnabled
         self.zoomEnabled = zoomEnabled
+        self.rotationEnabled = rotationEnabled
         self.restingTilt = restingTilt
         self.restingSpin = restingSpin
         self.autoRotationEnabled = autoRotationEnabled
@@ -223,7 +232,8 @@ public struct LusterView: View {
             DragGesture(minimumDistance: 0)
                 .updating($dragging) { _, state, _ in state = true }
                 .onChanged { stage.dragChanged($0.translation) }
-                .onEnded { stage.dragEnded(velocity: $0.velocity) }
+                .onEnded { stage.dragEnded(velocity: $0.velocity) },
+            isEnabled: rotationEnabled
         )
         .pinchable(stage, pinching: $pinching)
         .onChange(of: dragging || pinching) { _, down in
@@ -241,6 +251,9 @@ public struct LusterView: View {
         }
         .onChange(of: zoomEnabled, initial: true) { _, zoom in
             stage.zoomEnabled = zoom
+        }
+        .onChange(of: rotationEnabled, initial: true) { _, rotation in
+            stage.rotationEnabled = rotation
         }
         .onChange(of: SIMD2(restingTilt, restingSpin), initial: true) { _, pose in
             stage.rest(at: pose)
@@ -307,6 +320,7 @@ private struct BadgeView: UIViewRepresentable {
         badge.badgeAppearance = view.appearance
         badge.momentumEnabled = view.momentumEnabled
         badge.zoomEnabled = view.zoomEnabled
+        badge.rotationEnabled = view.rotationEnabled
         badge.restingTilt = view.restingTilt
         badge.restingSpin = view.restingSpin
         badge.autoRotationEnabled = view.autoRotationEnabled

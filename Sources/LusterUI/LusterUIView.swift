@@ -39,6 +39,18 @@ public final class LusterUIView: UIView {
     public var zoomEnabled = true {
         didSet { stage.zoomEnabled = zoomEnabled }
     }
+    /// Whether a drag turns the badge. Turned off, the badge stops where it is
+    /// and a drag is left to what is round the view, such as a scroll view. A
+    /// pinch still brings it closer, and it still turns on its own and plays
+    /// its entrance, which only a pinch then interrupts.
+    public var rotationEnabled = true {
+        didSet {
+            guard rotationEnabled != oldValue else { return }
+            stage.rotationEnabled = rotationEnabled
+            // Off, it holds up no scroll view round the badge.
+            turning.isEnabled = rotationEnabled
+        }
+    }
     /// How far the badge leans back about the horizontal axis at rest,
     /// radians: `LusterView.restingTilt` unless given. A new one turns the
     /// badge to it. It is kept within the limit a drag has.
@@ -124,6 +136,7 @@ public final class LusterUIView: UIView {
     /// touch on the placeholder to it.
     private lazy var alongside = Alongside(within: self)
     private let follower = PinchFollower()
+    private let turning = DragGestureRecognizer()
     private var loading: Task<Void, Never>?
     private var applying: Task<Void, Never>?
 
@@ -169,13 +182,13 @@ public final class LusterUIView: UIView {
             }
         }
 
-        let drag = DragGestureRecognizer(target: self, action: #selector(drag))
-        drag.onTap = { [weak self] in
+        turning.addTarget(self, action: #selector(drag))
+        turning.onTap = { [weak self] in
             guard let self, !self.placeholderUp else { return }
             self.stage.dragChanged(.zero)
             self.stage.dragEnded(velocity: .zero)
         }
-        addGestureRecognizer(drag)
+        addGestureRecognizer(turning)
         let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch))
         pinch.delegate = alongside
         addGestureRecognizer(pinch)

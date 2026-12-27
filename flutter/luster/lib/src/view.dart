@@ -39,6 +39,7 @@ class LusterView extends StatefulWidget {
     this.appearance = const LusterAppearance(),
     this.momentumEnabled = true,
     this.zoomEnabled = true,
+    this.rotationEnabled = true,
     this.restingTilt,
     this.restingSpin,
     this.autoRotationEnabled = false,
@@ -60,6 +61,12 @@ class LusterView extends StatefulWidget {
   /// Whether a pinch brings the badge closer. Turned off, the badge is put
   /// back at its size.
   final bool zoomEnabled;
+
+  /// Whether a drag turns the badge. Turned off, the badge stops where it is
+  /// and a drag is left to what is round the widget, such as a scrolling
+  /// list. A pinch still brings it closer, and it still turns on its own and
+  /// plays its entrance, which only a pinch then interrupts.
+  final bool rotationEnabled;
 
   /// The tilt the badge opens on, about x, radians: the engine's, slightly
   /// off-axis, unless given. A different one turns the badge to it; it is
@@ -297,6 +304,10 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
       pinch = null;
       look = atRest;
     }
+    if (old.rotationEnabled && !widget.rotationEnabled) {
+      dragging = false;
+      velocity = 0;
+    }
     if (old.appearance != widget.appearance && started) {
       // A lighting whose panorama is kept is lit before this returns; one
       // still to be painted draws when it has come.
@@ -496,6 +507,50 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     setState(() => this.look = look);
   }
 
+  void _scaleStarted(ScaleStartDetails d) {
+    final pinches = widget.zoomEnabled && d.pointerCount >= 2;
+    if (!pinches && !widget.rotationEnabled) return;
+    // A trackpad's pinch puts no pointer down. A touch before a badge
+    // is on screen leaves the one to come turning.
+    if (stage.showing) halted = true;
+    _settleEntrance();
+    if (pinches) {
+      _pinchStarted(d.localFocalPoint);
+      return;
+    }
+    if (pinched) return;
+    setState(() {
+      dragging = true;
+      velocity = 0;
+    });
+    _turnOn();
+  }
+
+  void _scaled(ScaleUpdateDetails d) {
+    if (pinch != null) {
+      if (d.pointerCount >= 2) _pinched(d.scale, d.localFocalPoint);
+      return;
+    }
+    if (!dragging) return;
+    spin += d.focalPointDelta.dx * handling.spinPerPoint;
+    tilt = (tilt + d.focalPointDelta.dy * handling.tiltPerPoint).clamp(
+      -handling.tiltLimit,
+      handling.tiltLimit,
+    );
+    _pose();
+  }
+
+  void _scaleEnded(ScaleEndDetails d) => setState(() {
+    pinch = null;
+    // Fingers still down: one was added or lifted, and there is no
+    // flick.
+    if (d.pointerCount == 0) pinched = false;
+    final flick = dragging && d.pointerCount == 0 && !still && widget.momentumEnabled;
+    dragging = false;
+    velocity = flick ? d.velocity.pixelsPerSecond.dx * handling.spinPerPoint : 0;
+    if (velocity != 0) direction = velocity.sign;
+  });
+
   /// Draws the badge every frame while it turns. One ticker, started and
   /// stopped: SceneView's `autoTick` makes a new one each time it is turned
   /// on, which its single-ticker state does not allow, and a debug build
@@ -683,7 +738,7 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
       stage.showing &&
       !dragging &&
       pinch == null &&
-      _down == 0;
+      (_down == 0 || !widget.rotationEnabled);
 
   @override
   Widget build(BuildContext context) {
@@ -708,47 +763,15 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     // One finger turns the badge; two, or a trackpad, which counts as two,
     // pinch and slide it. A finger added or lifted ends the gesture, and a
     // finger moving after starts another.
+    //
+    // With neither, the gestures are not listened for, and a touch is left to
+    // what is round the view.
+    final touchable = widget.rotationEnabled || widget.zoomEnabled;
     final view = GestureDetector(
-      onScaleStart: (d) {
-        // A trackpad's pinch puts no pointer down. A touch before a badge
-        // is on screen leaves the one to come turning.
-        if (stage.showing) halted = true;
-        _settleEntrance();
-        if (widget.zoomEnabled && d.pointerCount >= 2) {
-          _pinchStarted(d.localFocalPoint);
-          return;
-        }
-        if (pinched) return;
-        setState(() {
-          dragging = true;
-          velocity = 0;
-        });
-        _turnOn();
-      },
-      onScaleUpdate: (d) {
-        if (pinch != null) {
-          if (d.pointerCount >= 2) _pinched(d.scale, d.localFocalPoint);
-          return;
-        }
-        if (!dragging) return;
-        spin += d.focalPointDelta.dx * handling.spinPerPoint;
-        tilt = (tilt + d.focalPointDelta.dy * handling.tiltPerPoint).clamp(
-          -handling.tiltLimit,
-          handling.tiltLimit,
-        );
-        _pose();
-      },
-      onScaleEnd: (d) => setState(() {
-        pinch = null;
-        // Fingers still down: one was added or lifted, and there is no
-        // flick.
-        if (d.pointerCount == 0) pinched = false;
-        final flick = dragging && d.pointerCount == 0 && !still && widget.momentumEnabled;
-        dragging = false;
-        velocity = flick ? d.velocity.pixelsPerSecond.dx * handling.spinPerPoint : 0;
-        if (velocity != 0) direction = velocity.sign;
-      }),
-      onDoubleTap: () => _see(atRest),
+      onScaleStart: touchable ? _scaleStarted : null,
+      onScaleUpdate: touchable ? _scaled : null,
+      onScaleEnd: touchable ? _scaleEnded : null,
+      onDoubleTap: touchable ? () => _see(atRest) : null,
       child: LayoutBuilder(
         builder: (context, box) {
           final camera = stage.camera(box.maxWidth / math.max(box.maxHeight, 1), look);
@@ -773,7 +796,7 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     final counted = Listener(
       onPointerDown: (_) {
         _down++;
-        if (stage.showing) halted = true;
+        if (stage.showing && widget.rotationEnabled) halted = true;
       },
       onPointerUp: (_) => _lifted(),
       onPointerCancel: (_) => _lifted(),

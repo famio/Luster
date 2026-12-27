@@ -69,7 +69,9 @@ LusterView(
 Drag to turn the badge; it keeps going with momentum, unless the system asks for
 reduced motion or `momentumEnabled` is false. Pinch to bring it up to five times
 closer and slide two fingers, or a trackpad's, to look about it; a double tap puts
-it back, and `zoomEnabled` set to false leaves it at its size. The badge opens slightly
+it back, and `zoomEnabled` set to false leaves it at its size. With `rotationEnabled`
+false a drag does not turn it and is left to what is round the widget, such as a scrolling
+list; a pinch still works, and the badge still turns on its own and plays its entrance. The badge opens slightly
 off-axis: `restingTilt` (about x) and `restingSpin` (about y), in radians, give it another
 pose. `autoRotationEnabled` keeps it turning on its own, at `autoRotationSpeed` radians a
 second (above zero counterclockwise seen from above, below zero the other way), until it

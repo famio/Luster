@@ -34,6 +34,16 @@ final class LusterStage {
     @ObservationIgnored private var dragging = false
     @ObservationIgnored private var lastTranslation = CGSize.zero
     @ObservationIgnored var momentumEnabled = true
+    /// Whether a drag turns the badge; turned off, one under way ends and a
+    /// flick stops.
+    @ObservationIgnored var rotationEnabled = true {
+        didSet {
+            guard !rotationEnabled else { return }
+            dragging = false
+            touching = false
+            velocity = 0
+        }
+    }
     /// Whether the badge keeps turning on its own, at `autoRotationSpeed`,
     /// until a touch stops it.
     @ObservationIgnored var autoRotationEnabled = false {
@@ -247,6 +257,7 @@ final class LusterStage {
     // MARK: Interaction
 
     func dragChanged(_ translation: CGSize) {
+        guard rotationEnabled else { return }
         touching = true
         guard !pinched else { return }
         if !dragging {
@@ -269,6 +280,7 @@ final class LusterStage {
     }
 
     func dragEnded(velocity: CGSize) {
+        guard rotationEnabled else { return }
         dragging = false
         self.velocity = momentumEnabled && !pinched ? Float(velocity.width) * Self.spinPerPoint : 0
         if self.velocity != 0 { autoRotationDirection = self.velocity < 0 ? -1 : 1 }

@@ -48,6 +48,60 @@ import Testing
     #expect(stage.pose == rested)
 }
 
+/// With rotation off a drag neither turns the badge nor stops it turning on
+/// its own.
+@MainActor
+@Test func turningOffRotationLeavesADragToOthers() async throws {
+    let stage = LusterStage()
+    await stage.load(.data(try sampleBadge()), options: .init(), appearance: .init())
+    stage.rotationEnabled = false
+    let start = stage.pose
+    stage.dragChanged(CGSize(width: 40, height: 20))
+    stage.dragEnded(velocity: CGSize(width: 900, height: 0))
+    stage.step(1.0 / 60)
+    #expect(stage.pose == start)
+
+    stage.autoRotationEnabled = true
+    stage.dragChanged(CGSize(width: 40, height: 20))
+    stage.step(1.0 / 60)
+    #expect(!stage.autoRotationHalted)
+    #expect(stage.pose.x == start.x)
+    #expect(stage.pose.y > start.y)
+}
+
+/// Turned off under a finger or in a flick, the badge stops where it is.
+@MainActor
+@Test func turningOffRotationStopsTheBadgeWhereItIs() {
+    let stage = LusterStage()
+    stage.dragChanged(CGSize(width: 40, height: 0))
+    stage.rotationEnabled = false
+    let held = stage.pose
+    stage.dragChanged(CGSize(width: 80, height: 0))
+    stage.dragEnded(velocity: CGSize(width: 900, height: 0))
+    stage.step(1.0 / 60)
+    #expect(stage.pose == held)
+
+    stage.rotationEnabled = true
+    stage.dragChanged(CGSize(width: 40, height: 0))
+    stage.dragEnded(velocity: CGSize(width: 900, height: 0))
+    stage.rotationEnabled = false
+    let flicked = stage.pose
+    stage.step(1.0 / 60)
+    #expect(stage.pose == flicked)
+}
+
+/// A pinch still brings the badge closer with rotation off.
+@MainActor
+@Test func aPinchStillWorksWithRotationOff() async throws {
+    let stage = LusterStage()
+    await stage.load(.data(try sampleBadge()), options: .init(), appearance: .init())
+    stage.rotationEnabled = false
+    stage.pinchBegan(at: .zero)
+    stage.pinchChanged(scale: 2, at: .zero)
+    stage.pinchEnded()
+    #expect(stage.look.zoom == 2)
+}
+
 @MainActor
 @Test func aBadgeTurnsOnItsOwnOnlyWhenAskedTo() {
     let stage = LusterStage()

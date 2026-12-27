@@ -105,6 +105,16 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
         set(value) { stage.zoomEnabled = value }
 
     /**
+     * Whether a drag turns the badge. Turned off, the badge stops where it is
+     * and a drag is left to what is round the view, such as a scrolling list.
+     * A pinch still brings it closer, and it still turns on its own and plays
+     * its entrance, which only a pinch then interrupts.
+     */
+    var rotationEnabled: Boolean
+        get() = stage.rotationEnabled
+        set(value) { stage.rotationEnabled = value }
+
+    /**
      * How far the badge leans back at rest, about the horizontal axis, radians:
      * [LusterView.restingTilt] unless given. It is kept within the limit a drag
      * has. A different one turns the badge to it.
@@ -233,8 +243,10 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // Nothing here takes a touch: it is what is behind's.
+                if (!rotationEnabled && !zoomEnabled) return false
                 // The drag is the badge's, in a scrolling list or a pager too.
-                parent?.requestDisallowInterceptTouchEvent(true)
+                if (rotationEnabled) parent?.requestDisallowInterceptTouchEvent(true)
                 stage.dragStarted()
                 lastTouch = event.x to event.y
                 touchDown = Triple(event.x, event.y, event.eventTime)
@@ -247,6 +259,8 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
                     // The drag gives way to the pinch, without a flick.
                     if (!pinched) stage.dragEnded(null)
                     pinched = true
+                    // The pinch is the badge's even where a drag is not.
+                    parent?.requestDisallowInterceptTouchEvent(true)
                     pinchWith(event, (0 until event.pointerCount).map(event::getPointerId))
                 }
             }
