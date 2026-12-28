@@ -428,6 +428,12 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
     }
 }
 
+/** The colour as Android packs one, opaque, each channel its nearest byte. */
+internal fun LusterColor.argb(): Int {
+    fun byte(value: Float) = (value.coerceIn(0f, 1f) * 255 + 0.5f).toInt()
+    return (255 shl 24) or (byte(red) shl 16) or (byte(green) shl 8) or byte(blue)
+}
+
 /** sRGB to linear, for the colours Filament takes. */
 internal fun Float.linear(): Float =
     if (this <= 0.04045f) this / 12.92f else ((this + 0.055f) / 1.055f).pow(2.4f)
