@@ -26,7 +26,7 @@ abstract final class LusterSnapshot {
     await stage.setUp(appearance);
     stage.show(badge.engine, appearance);
     stage.pose(tilt ?? BadgeStage.handling.restingTilt, spin ?? BadgeStage.handling.restingSpin);
-    return stage.still(pixelSize, background);
+    return stage.still(pixelSize, background, appearance.grayscale);
   }
 
   /// The same, for the badge [source] strikes with [options].

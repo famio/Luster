@@ -10,6 +10,7 @@ import 'package:flutter_scene/gpu.dart' as gpu;
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
+import 'grayscale.dart';
 import 'luster.dart';
 import 'rust/api/luster.dart' as rust;
 
@@ -532,8 +533,9 @@ class BadgeStage {
   }
 
   /// The badge drawn into a square [pixelSize] across, as a view draws it,
-  /// over [background] or over nothing.
-  Future<ui.Image> still(int pixelSize, LusterColor? background) async {
+  /// over [background] or over nothing, [grayscale] of the badge's colour
+  /// taken out.
+  Future<ui.Image> still(int pixelSize, LusterColor? background, double grayscale) async {
     final size = ui.Size.square(pixelSize.toDouble());
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
@@ -549,7 +551,12 @@ class BadgeStage {
           ),
       );
     }
+    final filter = grayscaleFilter(grayscale);
+    if (filter != null) {
+      canvas.saveLayer(ui.Offset.zero & size, ui.Paint()..colorFilter = filter);
+    }
     scene.render(camera(1), canvas, viewport: ui.Offset.zero & size);
+    if (filter != null) canvas.restore();
     final picture = recorder.endRecording();
     try {
       return await picture.toImage(pixelSize, pixelSize);

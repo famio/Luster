@@ -363,18 +363,27 @@ final class LusterOptions {
 /// How the badge is lit and plated. Changing it re-lights and re-plates; it
 /// never rebuilds.
 final class LusterAppearance {
-  const LusterAppearance({this.metal, this.lighting = LusterLighting.showcase});
+  const LusterAppearance({this.metal, this.lighting = LusterLighting.showcase, this.grayscale = 0});
 
   /// The metal's colour; null takes the engine's pale gold.
   final LusterColor? metal;
   final LusterLighting lighting;
 
-  @override
-  bool operator ==(Object other) =>
-      other is LusterAppearance && other.metal == metal && other.lighting == lighting;
+  /// How much of the badge's colour is taken out, 0 to 1, its gloss left as
+  /// it is: 1 for a badge not earned yet, brought back to 0 as it is.
+  /// Changing it alone lights and plates nothing again, so it can change
+  /// every frame.
+  final double grayscale;
 
   @override
-  int get hashCode => Object.hash(metal, lighting);
+  bool operator ==(Object other) =>
+      other is LusterAppearance &&
+      other.metal == metal &&
+      other.lighting == lighting &&
+      other.grayscale == grayscale;
+
+  @override
+  int get hashCode => Object.hash(metal, lighting, grayscale);
 }
 
 /// A struck badge: what a view shows, and the bytes to send one somewhere
