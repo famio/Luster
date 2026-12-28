@@ -135,7 +135,7 @@ LusterView(source: .url(url),
 | --- | --- | --- | --- |
 | The document | `LusterSource.url(_:)` (a file or the web), `.data(_:)`, `.svg(_:)` | `LusterSource.url(…)`, `.bytes(…)`, `.svg(…)` | `LusterSource.url(…)`, `.bytes(…)`, `.svg(…)` |
 | What to strike | `LusterOptions(metalLines:withoutHiddenFaces:)` | `LusterOptions(metalLines, withoutHiddenFaces)` | `LusterOptions(metalLines:, withoutHiddenFaces:)` |
-| How to light it | `LusterAppearance(metal:lighting:)` | `LusterAppearance(metal, lighting)` | `LusterAppearance(metal:, lighting:)` |
+| How to light it | `LusterAppearance(metal:lighting:grayscale:)` | `LusterAppearance(metal, lighting, grayscale)` | `LusterAppearance(metal:, lighting:, grayscale:)` |
 | The metal | `.gold`, `.silver`, `.copper`, any `LusterColor` | `LusterColor.Gold`, `Silver`, `Copper`, … | `LusterColor.gold`, `silver`, `copper`, … |
 | The lighting | `.showcase`, `.off`, any `LusterLighting` | `LusterLighting.SHOWCASE`, `OFF`, … | `LusterLighting.showcase`, `off`, … |
 | What it is doing | `LusterState` `.idle / .minting / .ready / .failed` | `LusterState.Idle / Minting / Ready / Failed` | `LusterIdle / LusterMinting / LusterReady / LusterFailed` |
@@ -149,6 +149,8 @@ LusterView(source: .url(url),
 - **`showcase`** lights the badge as a product photograph would; **`off`** shows its
   shape under plain lamps, with nothing that shines. An app can also bring either up or
   down, turn it, or light the badge in a studio of its own: [see below](#lighting).
+- **`grayscale`** — How much of the badge's colour is taken out, from 0 (none) to 1, for
+  a badge [not earned yet](#badges-not-earned-yet).
 
 A different source or options mints again; a different appearance only re-lights and
 re-plates.
@@ -173,6 +175,33 @@ LusterView(source: .url(url), autoRotationEnabled: true, entrance: .flipUp)
 Kotlin writes the entrances `LusterEntrance.FLIP_UP` and so on, Dart
 `LusterEntrance.flipUp`. While the system asks for reduced motion, a badge neither turns
 on its own nor plays an entrance, and a flick does not keep it turning.
+
+### Badges not earned yet
+
+`grayscale` takes the colour out of the badge and leaves its gloss and reflections as
+they are. It works on the finished picture, so every platform shows the same, and what
+is behind the badge keeps its colour. Changing it alone lights and plates nothing again,
+so an app can bring it from 1 to 0 frame by frame as the badge is earned.
+
+```swift
+LusterView(source: .url(url), appearance: LusterAppearance(grayscale: earned ? 0 : 1))
+```
+
+```kotlin
+LusterView(source, appearance = LusterAppearance(grayscale = if (earned) 0f else 1f))
+```
+
+```dart
+LusterView(source: source, appearance: LusterAppearance(grayscale: earned ? 0 : 1))
+```
+
+```html
+<luster-view src="badge.svg" grayscale="1"></luster-view>
+```
+
+Stills take it too, which suits a page of mostly unearned badges. A badge that is silver
+or grey to begin with looks nearly the same without its colour: show that it is not
+earned some other way as well, such as a lock or a word beside it.
 
 ### Lighting
 
