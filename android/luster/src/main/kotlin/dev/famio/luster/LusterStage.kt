@@ -99,8 +99,6 @@ class LusterStage(private val context: Context) {
         private const val DIRECTIONAL_LAMPS = 5
         /** How far off that point stands, in lengths of the badge's longer side. */
         private const val FAR = 50f
-        /** How large a still of a background alone is drawn to read its colour, pixels. */
-        private const val BACKGROUND_SAMPLE = 16
     }
 
     /** The document to strike. A different one mints a new badge; the same one does nothing. */
@@ -907,39 +905,24 @@ class LusterStage(private val context: Context) {
         show(parts, grit)
         this.pose = pose.copyOf()
         turn()
-        val gray = grayscaleMatrix(appearance.grayscale) ?: return picture(size, background)
-        val drawn = picture(size, null)
-        // The background as Filament draws it, which tone maps it, so that it
-        // is the one behind a badge in colour.
-        val behind = background?.let { color ->
-            val entities = model?.entities ?: intArrayOf()
-            scene.removeEntities(entities)
-            try {
-                val sample = picture(BACKGROUND_SAMPLE, color)
-                sample.getPixel(BACKGROUND_SAMPLE / 2, BACKGROUND_SAMPLE / 2).also { sample.recycle() }
-            } finally {
-                scene.addEntities(entities)
-            }
-        }
+        val gray = grayscaleMatrix(appearance.grayscale)
+        val drawn = picture(size)
+        if (gray == null && background == null) return drawn
+        // The background is laid under the badge here, not cleared to by
+        // Filament, which writes a clear colour out as light, unencoded.
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        behind?.let(canvas::drawColor)
-        canvas.drawBitmap(drawn, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(gray) })
+        background?.let { canvas.drawColor(it.argb()) }
+        canvas.drawBitmap(drawn, 0f, 0f, Paint().apply { colorFilter = gray?.let(::ColorMatrixColorFilter) })
         drawn.recycle()
         return out
     }
 
-    /** The scene as it stands, square, [size] pixels across, over [background] or over nothing. */
-    private suspend fun picture(size: Int, background: LusterColor?): Bitmap {
+    /** The scene as it stands, square, [size] pixels across, over nothing. */
+    private suspend fun picture(size: Int): Bitmap {
         view.viewport = Viewport(0, 0, size, size)
         aspect = 1f
         frame()
-        renderer.clearOptions = Renderer.ClearOptions().apply {
-            clear = true
-            clearColor = background?.let {
-                doubleArrayOf(it.red.linear().toDouble(), it.green.linear().toDouble(), it.blue.linear().toDouble(), 1.0)
-            } ?: doubleArrayOf(0.0, 0.0, 0.0, 0.0)
-        }
         val chain = engine.createSwapChain(size, size,
             SwapChainFlags.CONFIG_TRANSPARENT or SwapChainFlags.CONFIG_READABLE)
         try {
