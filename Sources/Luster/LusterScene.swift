@@ -332,21 +332,24 @@ public final class LusterScene {
     /// Re-plates and re-lights the badge; the mesh stays. A lighting whose
     /// panorama is still to be painted waits for it, the badge staying lit
     /// as it was; asked for several meanwhile, only the last is painted.
-    /// Returns once the scene shows the appearance last asked for.
+    /// Returns once the scene shows the appearance last asked for. A new
+    /// `grayscale` changes nothing in the scene: it is only kept, for whoever
+    /// draws it.
     public func apply(_ appearance: LusterAppearance) async {
-        guard appearance != self.appearance else { return }
+        let dressed = appearance.inColor == self.appearance.inColor
         self.appearance = appearance
         if let dressing {
             await dressing.value
             return
         }
+        guard !dressed else { return }
         let task = Task {
             while true {
                 let wanted = self.appearance
                 await dress(wanted)
                 // Caught up, it lets go in the same turn it looked: a call
                 // after this starts afresh.
-                if wanted == self.appearance {
+                if wanted.inColor == self.appearance.inColor {
                     dressing = nil
                     return
                 }

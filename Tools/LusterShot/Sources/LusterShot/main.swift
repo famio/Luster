@@ -3,7 +3,7 @@ import Foundation
 import Luster
 
 /// `LusterShot out.png art.svg [--metal-lines] [--off | --lighting showcase|off|studio.json]
-///            [--background 0b0b0c] [--size 768] [--spin -20] [--tilt 7]`
+///            [--grayscale 0] [--background 0b0b0c] [--size 768] [--spin -20] [--tilt 7]`
 ///
 /// Renders one badge with the Rust engine and writes a PNG, so that what it
 /// builds can be looked at, and compared, without opening a window. The
@@ -57,7 +57,8 @@ func run() async {
             exit(64)
         }
     }
-    let appearance = LusterAppearance(lighting: lighting)
+    let appearance = LusterAppearance(
+        lighting: lighting, grayscale: Float(value("--grayscale", 0)))
     let background: LusterColor?
     switch string("--background") ?? "0b0b0c" {
     case "clear": background = nil

@@ -43,6 +43,42 @@ import Testing
     #expect(plated > 0)
 }
 
+/// A badge is in colour unless told otherwise.
+@Test func anAppearanceIsInColourByDefault() {
+    #expect(LusterAppearance().grayscale == 0)
+    #expect(LusterAppearance() == LusterAppearance(grayscale: 0))
+    #expect(LusterAppearance() != LusterAppearance(grayscale: 0.5))
+    #expect(LusterAppearance(grayscale: 0.5) == LusterAppearance(grayscale: 0.5))
+}
+
+/// The grey is a filter on the picture: a new one leaves the scene's
+/// materials alone, and is kept at once while a lighting is being painted,
+/// which then still ends up shown.
+@MainActor
+@Test func aNewGreyLeavesTheSceneAlone() async throws {
+    let badge = try await LusterEngine.mint(.url(fixture("sample-badge.svg")))
+    let scene = try await LusterScene.make(badge, appearance: .init())
+    let made = scene.model.model?.materials
+    scene.model.model?.materials = []
+    await scene.apply(.init(grayscale: 0.5))
+    #expect(scene.appearance.grayscale == 0.5)
+    #expect(scene.model.model?.materials.isEmpty == true)
+    scene.model.model?.materials = made ?? []
+
+    var lighting = LusterLighting.showcase
+    lighting.panels[0].intensity = 7.25
+    let before = scene.shownEnvironment
+    let painting = Task { await scene.apply(.init(lighting: lighting, grayscale: 0.5)) }
+    while scene.appearance.lighting != lighting { await Task.yield() }
+    let greying = Task { await scene.apply(.init(lighting: lighting, grayscale: 1)) }
+    while scene.appearance.grayscale != 1 { await Task.yield() }
+    #expect(scene.shownEnvironment == before, "the lighting was painted before the grey was set")
+    await painting.value
+    await greying.value
+    #expect(scene.shownEnvironment != before)
+    #expect(scene.appearance == .init(lighting: lighting, grayscale: 1))
+}
+
 /// What is kept is made once for everyone who asks while it is being made,
 /// and a failure is tried again by the next to ask.
 @MainActor
