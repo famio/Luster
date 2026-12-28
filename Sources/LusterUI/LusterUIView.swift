@@ -27,7 +27,10 @@ public final class LusterUIView: UIView {
     }
     /// Named apart from AppKit's `NSView.appearance`, as the macOS view is.
     public var badgeAppearance: LusterAppearance {
-        didSet { if badgeAppearance != oldValue { reapply() } }
+        didSet {
+            if badgeAppearance.inColor != oldValue.inColor { reapply() }
+            if badgeAppearance.shownGrayscale != oldValue.shownGrayscale { gray() }
+        }
     }
     /// Whether a flick keeps the badge turning. A flick never does while the
     /// system asks for reduced motion, whatever this says.
@@ -209,6 +212,7 @@ public final class LusterUIView: UIView {
             name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
         reduceMotionChanged()
         watchState()
+        gray()
         reload()
     }
 
@@ -242,7 +246,7 @@ public final class LusterUIView: UIView {
     private func reload() {
         guard !settingBoth else { return }
         loading?.cancel()
-        let (source, options, appearance) = (source, options, badgeAppearance)
+        let (source, options, appearance) = (source, options, badgeAppearance.inColor)
         loading = Task { [stage] in
             await stage.load(source, options: options, appearance: appearance)
         }
@@ -250,8 +254,24 @@ public final class LusterUIView: UIView {
 
     private func reapply() {
         applying?.cancel()
-        let appearance = badgeAppearance
+        let appearance = badgeAppearance.inColor
         applying = Task { [stage] in await stage.apply(appearance) }
+    }
+
+    /// Draws the badge as grey as its appearance says. In colour nothing is
+    /// put between RealityKit and the screen.
+    private func gray() {
+        let amount = badgeAppearance.shownGrayscale
+        guard amount > 0, let filter = GrayscaleFilter.shared else {
+            arView.renderCallbacks.postProcess = nil
+            return
+        }
+        // Called on RealityKit's own thread.
+        arView.renderCallbacks.postProcess = { @Sendable context in
+            filter.draw(
+                context.sourceColorTexture, into: context.targetColorTexture, amount: amount,
+                with: context.commandBuffer)
+        }
     }
 
     /// Reports each state the stage takes, as `LusterView` does.

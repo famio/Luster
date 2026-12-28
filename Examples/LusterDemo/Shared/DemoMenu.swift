@@ -21,9 +21,11 @@ struct DemoSettings: Equatable {
     /// The lines and the edge's top left in the metal rather than plated in
     /// the art's colours. `-metal-lines` opens on it, for screenshots.
     var metalLines = CommandLine.arguments.contains("-metal-lines")
-    /// The metal and the light. `-lighting off` opens on the lamps' light,
-    /// for screenshots.
-    var appearance = LusterAppearance(lighting: DemoSettings.startingLighting)
+    /// The metal, the light and the grey. `-lighting off` opens on the lamps'
+    /// light and `-grayscale 1` on a grey badge, for screenshots.
+    var appearance = LusterAppearance(
+        lighting: DemoSettings.startingLighting,
+        grayscale: UserDefaults.standard.float(forKey: "grayscale"))
 
     /// The lighting picked from the menu, before the two sliders below
     /// bring it up or turn it: those keep their values when another is
@@ -196,6 +198,12 @@ struct DemoSlider: Identifiable {
         step: 0.01, value: \.lightingRotation, reset: 0,
         describe: { String(format: "%+.2f rad", $0) })
 
+    /// 1 takes all the colour out, for a badge not earned yet.
+    @MainActor static let grayscale = DemoSlider(
+        title: "Grayscale", symbol: "circle.lefthalf.filled", range: 0...1, step: 0.01,
+        value: \.appearance.grayscale, reset: 0,
+        describe: { String(format: "%.2f", $0) })
+
     /// Within the limit a drag has.
     @MainActor static let restingTilt = DemoSlider(
         title: "Resting tilt", symbol: "arrow.up.and.down.circle", range: -0.55...0.55,
@@ -246,7 +254,7 @@ enum DemoRow: Identifiable {
 
     @MainActor static let all: [DemoRow] = [
         .open, .menu(DemoMenu.lines), .menu(DemoMenu.metal), .menu(DemoMenu.light),
-        .slider(.lightingExposure), .slider(.lightingRotation),
+        .slider(.lightingExposure), .slider(.lightingRotation), .slider(.grayscale),
         .slider(.restingTilt), .slider(.restingSpin), .slider(.autoRotationSpeed),
         .menu(DemoMenu.intro), .slider(.entranceDuration), .export,
     ]

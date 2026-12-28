@@ -206,7 +206,7 @@ public struct LusterView: View {
     /// screen slows the whole app on a device for about a second, every other
     /// time, and an `ARView` does not.
     private var badge: some View {
-        BadgeView(view: self, report: $report)
+        GreyingBadge(view: self, report: $report, grayscale: appearance.shownGrayscale)
     }
     #else
     private var badge: some View {
@@ -223,6 +223,9 @@ public struct LusterView: View {
                     MainActor.assumeIsolated { stage?.step(event.deltaTime) }
                 })
         }
+        // Weighs the finished picture as LusterSnapshot does a still. There at
+        // 0 too: put on and taken off, it would make the view anew.
+        .grayscale(Double(appearance.shownGrayscale))
         .onGeometryChange(for: CGSize.self) { geometry in
             geometry.size
         } action: { size in
@@ -241,10 +244,10 @@ public struct LusterView: View {
         }
         .simultaneousGesture(TapGesture(count: 2).onEnded { stage.putBack() })
         .task(id: Pair(source, options)) {
-            await stage.load(source, options: options, appearance: appearance)
+            await stage.load(source, options: options, appearance: appearance.inColor)
         }
-        .task(id: appearance) {
-            await stage.apply(appearance)
+        .task(id: appearance.inColor) {
+            await stage.apply(appearance.inColor)
         }
         .onChange(of: !reduceMotion && momentumEnabled, initial: true) { _, momentum in
             stage.momentumEnabled = momentum
@@ -302,6 +305,26 @@ extension LusterView {
 #endif
 
 #if canImport(UIKit)
+/// The badge with its grey following an animation of SwiftUI's frame by
+/// frame, as a modifier's does. A view round `BadgeView`: a representable is
+/// not animated itself.
+private struct GreyingBadge: View, Animatable {
+    let view: LusterView
+    @Binding var report: LusterReport
+    var grayscale: Float
+
+    nonisolated var animatableData: Float {
+        get { grayscale }
+        set { grayscale = newValue }
+    }
+
+    var body: some View {
+        var view = view
+        view.appearance.grayscale = grayscale
+        return BadgeView(view: view, report: $report)
+    }
+}
+
 /// `LusterUIView`, given the view's arguments as they change, telling the
 /// view of its stage. It sees for itself how large it is, whether it is on
 /// the screen and whether the system asks for reduced motion. SwiftUI may

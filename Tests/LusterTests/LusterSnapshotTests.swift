@@ -86,6 +86,64 @@ import Testing
     }
 }
 
+/// A still at 1 has no colour left, at 0.5 half of it, by the same weighing
+/// of the finished pixels, and the badge's coverage is as it was.
+@MainActor
+@Test func aStillIsGreyedByItsAppearance() async throws {
+    let badge = try await sampleBadge()
+    let size = 160
+    func still(_ grayscale: Float) async throws -> [UInt8] {
+        try #require(
+            pixels(
+                try await LusterSnapshot.image(
+                    badge, appearance: .init(grayscale: grayscale), pixelSize: size)))
+    }
+    let colored = try #require(pixels(try await LusterSnapshot.image(badge, pixelSize: size)))
+    #expect(try await still(0) == colored)
+    #expect(try await still(-1) == colored)
+    #expect(try await still(.nan) == colored)
+    let whole = try await still(1)
+    #expect(try await still(7) == whole)
+
+    for (amount, grey) in [(0.5, try await still(0.5)), (1, whole)] {
+        var off = 0.0
+        var apart = 0
+        for i in stride(from: 0, to: colored.count, by: 4) {
+            let color = colored[i..<(i + 3)].map(Double.init)
+            let luma = 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2]
+            for c in 0..<3 {
+                let wanted = color[c] * (1 - amount) + luma * amount
+                off = max(off, abs(Double(grey[i + c]) - wanted))
+            }
+            apart = max(apart, Int(grey[i..<(i + 3)].max()!) - Int(grey[i..<(i + 3)].min()!))
+            #expect(grey[i + 3] == colored[i + 3])
+        }
+        #expect(off <= 0.51, "at \(amount) a pixel is \(off) levels from the formula")
+        if amount == 1 { #expect(apart == 0) }
+    }
+}
+
+/// The background keeps its colour behind a grey badge, and shows through the
+/// badge's edge as it does behind one in colour.
+@MainActor
+@Test func aGreyStillKeepsItsBackground() async throws {
+    let scene = try await LusterScene.make(try await sampleBadge(), appearance: .init())
+    let background = LusterColor(red: 0.9, green: 0.2, blue: 0.1)
+    func still(_ grayscale: Float) async throws -> [UInt8] {
+        await scene.apply(.init(grayscale: grayscale))
+        return try #require(
+            pixels(
+                try await LusterSnapshot.image(scene, pixelSize: 160, background: background)))
+    }
+    let colored = try await still(0)
+    let grey = try await still(1)
+    #expect(Array(grey[0..<4]) == Array(colored[0..<4]))
+    // Hardly grey at all, it is the one in colour, edge and all.
+    let nearly = try await still(1e-6)
+    let off = zip(nearly, colored).map { abs(Int($0) - Int($1)) }.max()!
+    #expect(off <= 1, "greyed by nothing, a still is \(off) levels off")
+}
+
 /// The dark grey the other stills are taken over.
 private let backdrop = LusterColor(red: 0.043, green: 0.043, blue: 0.047)
 

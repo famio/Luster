@@ -72,9 +72,28 @@ public struct LusterOptions: Sendable, Hashable {
 public struct LusterAppearance: Sendable, Hashable {
     public var metal: LusterColor
     public var lighting: LusterLighting
+    /// How much of the badge's colour is taken out, for one not earned yet
+    /// say: 0 leaves it as it is, 1 takes all of it and leaves the gloss and
+    /// the reflections. Kept within 0...1. Cheap enough to change every frame,
+    /// so it can be animated as the badge is earned.
+    public var grayscale: Float
 
-    public init(metal: LusterColor = .gold, lighting: LusterLighting = .showcase) {
+    public init(
+        metal: LusterColor = .gold, lighting: LusterLighting = .showcase, grayscale: Float = 0
+    ) {
         self.metal = metal
         self.lighting = lighting
+        self.grayscale = grayscale
+    }
+
+    /// `grayscale` as it is used: within 0...1, and 0 for what is no number.
+    package var shownGrayscale: Float {
+        grayscale.isNaN ? 0 : min(max(grayscale, 0), 1)
+    }
+
+    /// The same in colour: what the scene is dressed by. The grey is a filter
+    /// on the finished picture, and the scene has no part in it.
+    package var inColor: LusterAppearance {
+        LusterAppearance(metal: metal, lighting: lighting)
     }
 }
