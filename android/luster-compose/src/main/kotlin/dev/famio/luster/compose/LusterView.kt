@@ -22,7 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -43,6 +49,7 @@ import dev.famio.luster.LusterOptions
 import dev.famio.luster.LusterSource
 import dev.famio.luster.LusterStage
 import dev.famio.luster.LusterState
+import dev.famio.luster.grayscaleMatrix
 import com.google.android.filament.SwapChainFlags
 import kotlinx.coroutines.CancellationException
 
@@ -168,7 +175,7 @@ fun LusterView(
     // An entrance moves on only while some of the view is on the screen.
     Box(modifier.onGloballyPositioned { stage.onScreen = !it.boundsInWindow().isEmpty }) {
         AndroidEmbeddedExternalSurface(
-            modifier = Modifier.fillMaxSize().pointerInput(stage) {
+            modifier = Modifier.fillMaxSize().grayscale(appearance.grayscale).pointerInput(stage) {
                 turn(stage, ViewConfiguration.get(context).scaledDoubleTapSlop.toFloat())
             },
             // Transparent, so the badge lies over what is behind it.
@@ -200,6 +207,24 @@ fun LusterView(
                     val mine = failed?.takeIf { stage.source == source && stage.options == options }
                     placeholder(mine ?: LusterState.Minting)
                 }
+            }
+        }
+    }
+}
+
+/** Takes [amount] of the colour out of what is drawn, 0 to 1. */
+private fun Modifier.grayscale(amount: Float) = drawWithCache {
+    val paint = grayscaleMatrix(amount)?.let {
+        Paint().apply { colorFilter = ColorFilter.colorMatrix(ColorMatrix(it)) }
+    }
+    onDrawWithContent {
+        if (paint == null) {
+            drawContent()
+        } else {
+            drawIntoCanvas { canvas ->
+                canvas.saveLayer(size.toRect(), paint)
+                drawContent()
+                canvas.restore()
             }
         }
     }

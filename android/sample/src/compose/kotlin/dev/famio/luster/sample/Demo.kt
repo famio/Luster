@@ -175,7 +175,7 @@ fun Demo(state: DemoState, dark: Boolean, showStatus: Boolean, modifier: Modifie
                     RowDivider(dark)
                     MenuRow(menu, state, foreground)
                 }
-                for (slider in listOf(DemoSlider.lightingExposure, DemoSlider.lightingRotation,
+                for (slider in listOf(DemoSlider.lightingExposure, DemoSlider.lightingRotation, DemoSlider.grayscale,
                                       DemoSlider.restingTilt, DemoSlider.restingSpin,
                                       DemoSlider.autoRotationSpeed)) {
                     RowDivider(dark)

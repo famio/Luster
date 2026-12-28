@@ -21,6 +21,8 @@ data class DemoSettings(
     val lighting: LusterLighting = LusterLighting.SHOWCASE,
     /** Stops brighter, or darker below zero, than [lighting] is. */
     val lightingExposure: Float = 0f,
+    /** How much of the badge's colour is taken out: 1 for one not earned yet. */
+    val grayscale: Float = 0f,
     /** How far [lighting] is turned about the vertical, radians. */
     val lightingRotation: Float = 0f,
     /** How far the badge leans back at rest, radians. */
@@ -46,7 +48,7 @@ data class DemoSettings(
     val options get() = LusterOptions(metalLines = metalLines)
 
     val appearance get() = LusterAppearance(
-        metal, lighting.copy(exposure = lightingExposure, rotation = lightingRotation))
+        metal, lighting.copy(exposure = lightingExposure, rotation = lightingRotation), grayscale)
 }
 
 /**
@@ -181,6 +183,13 @@ class DemoSlider(
             { it.lightingRotation }, { copy(lightingRotation = it) }, { radians(it) },
         )
 
+        /** 1 leaves no colour, as a badge not earned yet is shown. */
+        val grayscale = DemoSlider(
+            "Grayscale", "grayscale", R.drawable.ic_metal, 0f..1f, 20, 0f,
+            { it.grayscale }, { copy(grayscale = it) },
+            { String.format(Locale.ROOT, "%.2f", it) },
+        )
+
         /** Within the limit a drag has. */
         val restingTilt = DemoSlider(
             "Resting tilt", "restingTilt", R.drawable.ic_pose, -0.55f..0.55f, 100, LusterView.restingTilt,
@@ -206,7 +215,7 @@ class DemoSlider(
             { String.format(Locale.ROOT, "%.1f s", it) },
         )
 
-        val all = listOf(lightingExposure, lightingRotation, restingTilt, restingSpin, autoRotationSpeed,
+        val all = listOf(lightingExposure, lightingRotation, grayscale, restingTilt, restingSpin, autoRotationSpeed,
                          entranceDuration)
 
         private fun radians(value: Float) = String.format(Locale.ROOT, "%+.2f rad", value)
@@ -227,7 +236,7 @@ class DemoSlider(
  * argument the menu sets, its value the choice's name as it shows. Each
  * slider is set the same way with a number, on its nearest stop:
  * `--ef autoRotationSpeed 0.5` turns the badge on its own at that speed,
- * radians a second, and `lightingExposure`, `lightingRotation`, `restingTilt`,
+ * radians a second, and `lightingExposure`, `lightingRotation`, `grayscale`, `restingTilt`,
  * `restingSpin` and `entranceDuration` are set alike. `--ez status true` shows the status line under the table.
  */
 data class Launch(
