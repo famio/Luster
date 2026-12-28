@@ -3,7 +3,6 @@ package dev.famio.luster
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.os.Handler
@@ -100,6 +99,8 @@ class LusterStage(private val context: Context) {
         private const val DIRECTIONAL_LAMPS = 5
         /** How far off that point stands, in lengths of the badge's longer side. */
         private const val FAR = 50f
+        /** How large a still of a background alone is drawn to read its colour, pixels. */
+        private const val BACKGROUND_SAMPLE = 16
     }
 
     /** The document to strike. A different one mints a new badge; the same one does nothing. */
@@ -900,21 +901,42 @@ class LusterStage(private val context: Context) {
     internal suspend fun still(badge: LusterBadge, pose: FloatArray, size: Int,
                                background: LusterColor?): Bitmap {
         minting?.cancel()
-        val gray = grayscaleMatrix(appearance.grayscale)
-        // Laid behind the badge once its colour is out.
-        val behind = background.takeIf { gray == null }
         val parts = withContext(Dispatchers.Default) { BadgeParts.of(badge.core) }
         val grit = grit()
         lit()
         show(parts, grit)
         this.pose = pose.copyOf()
         turn()
+        val gray = grayscaleMatrix(appearance.grayscale) ?: return picture(size, background)
+        val drawn = picture(size, null)
+        // The background as Filament draws it, which tone maps it, so that it
+        // is the one behind a badge in colour.
+        val behind = background?.let { color ->
+            val entities = model?.entities ?: intArrayOf()
+            scene.removeEntities(entities)
+            try {
+                val sample = picture(BACKGROUND_SAMPLE, color)
+                sample.getPixel(BACKGROUND_SAMPLE / 2, BACKGROUND_SAMPLE / 2).also { sample.recycle() }
+            } finally {
+                scene.addEntities(entities)
+            }
+        }
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        behind?.let(canvas::drawColor)
+        canvas.drawBitmap(drawn, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(gray) })
+        drawn.recycle()
+        return out
+    }
+
+    /** The scene as it stands, square, [size] pixels across, over [background] or over nothing. */
+    private suspend fun picture(size: Int, background: LusterColor?): Bitmap {
         view.viewport = Viewport(0, 0, size, size)
         aspect = 1f
         frame()
         renderer.clearOptions = Renderer.ClearOptions().apply {
             clear = true
-            clearColor = behind?.let {
+            clearColor = background?.let {
                 doubleArrayOf(it.red.linear().toDouble(), it.green.linear().toDouble(), it.blue.linear().toDouble(), 1.0)
             } ?: doubleArrayOf(0.0, 0.0, 0.0, 0.0)
         }
@@ -940,27 +962,14 @@ class LusterStage(private val context: Context) {
             // headless swap chain right way up itself.
             pixels.rewind()
             // Premultiplied, as Filament blends and as a bitmap keeps it.
-            val drawn = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
+            return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
                 copyPixelsFromBuffer(pixels)
             }
-            return if (gray == null) drawn else grayed(drawn, gray, background)
         } finally {
             engine.destroySwapChain(chain)
             engine.flushAndWait()
         }
     }
-
-    /** [drawn] with its colour taken out by [matrix], over [background] or over nothing. */
-    private fun grayed(drawn: Bitmap, matrix: FloatArray, background: LusterColor?): Bitmap {
-        val out = Bitmap.createBitmap(drawn.width, drawn.height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        background?.let { canvas.drawColor(Color.rgb(it.red.byte(), it.green.byte(), it.blue.byte())) }
-        canvas.drawBitmap(drawn, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(matrix) })
-        drawn.recycle()
-        return out
-    }
-
-    private fun Float.byte() = Math.round(coerceIn(0f, 1f) * 255)
 
     /** Frees the engine. The stage does nothing after. */
     fun release() {

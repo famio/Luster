@@ -31,11 +31,16 @@ final class GrayscaleFilter: Sendable {
         encoder.setTexture(source, index: 0)
         encoder.setTexture(target, index: 1)
         encoder.setBytes(&amount, length: MemoryLayout<Float>.size, index: 0)
+        // Whole groups, the last ones past the picture's edge: a grid cut to
+        // the picture takes a GPU of the A11's family or later, and iOS 18
+        // runs on an A10.
         let width = pipeline.threadExecutionWidth
-        encoder.dispatchThreads(
-            MTLSize(width: target.width, height: target.height, depth: 1),
-            threadsPerThreadgroup: MTLSize(
-                width: width, height: pipeline.maxTotalThreadsPerThreadgroup / width, depth: 1))
+        let height = pipeline.maxTotalThreadsPerThreadgroup / width
+        encoder.dispatchThreadgroups(
+            MTLSize(
+                width: (target.width + width - 1) / width,
+                height: (target.height + height - 1) / height, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: width, height: height, depth: 1))
         encoder.endEncoding()
     }
 
@@ -59,6 +64,7 @@ final class GrayscaleFilter: Sendable {
             constant float &amount [[buffer(0)]],
             uint2 at [[thread_position_in_grid]])
         {
+            if (at.x >= target.get_width() || at.y >= target.get_height()) return;
             float4 pixel = source.read(at);
             float3 color = encoded(saturate(pixel.rgb));
             float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
