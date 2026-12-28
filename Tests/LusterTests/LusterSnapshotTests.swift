@@ -27,19 +27,23 @@ import Testing
     #expect(mean < 1.0, "a still's bytes are \(mean) levels from the encoded light")
 }
 
-/// A still is the background it is given round the badge, in that colour.
+/// A still is the background it is given round the badge, in exactly that
+/// colour, however vivid it is and however grey the badge.
 @MainActor
 @Test func aStillShowsTheBackgroundItIsGiven() async throws {
-    let badge = try await sampleBadge()
-    for background in [backdrop, LusterColor(red: 0.95, green: 0.94, blue: 0.93)] {
-        let still = try await LusterSnapshot.image(badge, pixelSize: 64, background: background)
-        let bytes = try #require(pixels(still))
-        let corner = [bytes[0], bytes[1], bytes[2], bytes[3]].map(Int.init)
-        let wanted = [background.red, background.green, background.blue, 1].map {
-            Int(($0 * 255).rounded())
-        }
-        for (got, want) in zip(corner, wanted) {
-            #expect(abs(got - want) <= 1, "\(corner) against \(wanted)")
+    let scene = try await LusterScene.make(try await sampleBadge(), appearance: .init())
+    let backgrounds: [[UInt8]] = [
+        [230, 51, 26], [10, 132, 255], [128, 128, 128], [28, 28, 30], [255, 255, 255],
+    ]
+    for grayscale: Float in [0, 1] {
+        await scene.apply(.init(grayscale: grayscale))
+        for wanted in backgrounds {
+            let channels = wanted.map { Float($0) / 255 }
+            let still = try await LusterSnapshot.image(
+                scene, pixelSize: 64,
+                background: .init(red: channels[0], green: channels[1], blue: channels[2]))
+            let bytes = try #require(pixels(still))
+            #expect(Array(bytes[0..<4]) == wanted + [255], "at \(grayscale)")
         }
     }
 }
