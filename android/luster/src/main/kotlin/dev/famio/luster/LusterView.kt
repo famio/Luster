@@ -2,6 +2,8 @@ package dev.famio.luster
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
 import android.util.AttributeSet
 import android.view.Choreographer
 import android.view.MotionEvent
@@ -85,7 +87,11 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
     /** Lighting and metal. Changing it re-lights and re-plates; it never rebuilds. */
     var appearance: LusterAppearance
         get() = stage.appearance
-        set(value) { stage.appearance = value }
+        set(value) {
+            val gray = stage.appearance.grayscale
+            stage.appearance = value
+            if (value.grayscale != gray) takeColorOut(value.grayscale)
+        }
 
     var onStateChange: ((LusterState) -> Unit)?
         get() = stage.onStateChange
@@ -212,6 +218,13 @@ class LusterView @JvmOverloads constructor(context: Context, attrs: AttributeSet
         isClickable = true
         stage.onShowingChange = { updatePlaceholder(fade = true) }
         stage.onFrameWanted = { schedule() }
+    }
+
+    /** Out of the view's own picture, as it is laid over what is behind it. */
+    private fun takeColorOut(amount: Float) {
+        setLayerPaint(grayscaleMatrix(amount)?.let {
+            Paint().apply { colorFilter = ColorMatrixColorFilter(it) }
+        })
     }
 
     private fun updatePlaceholder(fade: Boolean) {

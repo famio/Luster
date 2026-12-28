@@ -2,6 +2,10 @@ package dev.famio.luster
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -115,7 +119,9 @@ class LusterStage(private val context: Context) {
 
     var appearance: LusterAppearance = LusterAppearance()
         set(value) {
-            val same = value == field
+            // The view takes the colour out of the finished picture: nothing
+            // is lit or plated again for it.
+            val same = value.copy(grayscale = field.grayscale) == field
             field = value
             if (!same && !released) relight()
         }
@@ -888,11 +894,15 @@ class LusterStage(private val context: Context) {
     /**
      * Draws [badge] at [pose] into a square [size] pixels across, as a view
      * shows it, over [background] or over nothing, and reads it back. For a
-     * stage with no surface of its own; on the main thread.
+     * stage with no surface of its own; on the main thread. The colour the
+     * [appearance] has taken out is taken out of the badge alone.
      */
     internal suspend fun still(badge: LusterBadge, pose: FloatArray, size: Int,
                                background: LusterColor?): Bitmap {
         minting?.cancel()
+        val gray = grayscaleMatrix(appearance.grayscale)
+        // Laid behind the badge once its colour is out.
+        val behind = background.takeIf { gray == null }
         val parts = withContext(Dispatchers.Default) { BadgeParts.of(badge.core) }
         val grit = grit()
         lit()
@@ -904,7 +914,7 @@ class LusterStage(private val context: Context) {
         frame()
         renderer.clearOptions = Renderer.ClearOptions().apply {
             clear = true
-            clearColor = background?.let {
+            clearColor = behind?.let {
                 doubleArrayOf(it.red.linear().toDouble(), it.green.linear().toDouble(), it.blue.linear().toDouble(), 1.0)
             } ?: doubleArrayOf(0.0, 0.0, 0.0, 0.0)
         }
@@ -930,14 +940,27 @@ class LusterStage(private val context: Context) {
             // headless swap chain right way up itself.
             pixels.rewind()
             // Premultiplied, as Filament blends and as a bitmap keeps it.
-            return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
+            val drawn = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
                 copyPixelsFromBuffer(pixels)
             }
+            return if (gray == null) drawn else grayed(drawn, gray, background)
         } finally {
             engine.destroySwapChain(chain)
             engine.flushAndWait()
         }
     }
+
+    /** [drawn] with its colour taken out by [matrix], over [background] or over nothing. */
+    private fun grayed(drawn: Bitmap, matrix: FloatArray, background: LusterColor?): Bitmap {
+        val out = Bitmap.createBitmap(drawn.width, drawn.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        background?.let { canvas.drawColor(Color.rgb(it.red.byte(), it.green.byte(), it.blue.byte())) }
+        canvas.drawBitmap(drawn, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(matrix) })
+        drawn.recycle()
+        return out
+    }
+
+    private fun Float.byte() = Math.round(coerceIn(0f, 1f) * 255)
 
     /** Frees the engine. The stage does nothing after. */
     fun release() {

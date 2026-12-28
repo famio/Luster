@@ -87,10 +87,16 @@ internal fun LusterEntrance.core() = when (this) {
 
 /**
  * How the badge is lit and plated. Changing it re-lights and re-plates; it never rebuilds.
+ *
+ * [grayscale] is how much of the badge's colour is taken out, 0 to 1, its
+ * gloss left as it is: 1 for a badge not earned yet, brought back to 0 as it
+ * is. Changing it alone lights and plates nothing again, so it can change
+ * every frame.
  */
 data class LusterAppearance(
     val metal: LusterColor = LusterColor.Gold,
     val lighting: LusterLighting = LusterLighting.SHOWCASE,
+    val grayscale: Float = 0f,
 )
 
 /** Entry points to the engine. */

@@ -144,7 +144,7 @@ class MainActivity : AppCompatActivity() {
         sourceRow = addRow(table, R.layout.row, "Source", R.drawable.ic_folder, "›")
         sourceRow.setOnClickListener { openSvg.launch(arrayOf("image/svg+xml")) }
         addMenuRows(table, DemoMenu.metalLines, DemoMenu.metal, DemoMenu.lighting)
-        addSliderRows(table, DemoSlider.lightingExposure, DemoSlider.lightingRotation,
+        addSliderRows(table, DemoSlider.lightingExposure, DemoSlider.lightingRotation, DemoSlider.grayscale,
                       DemoSlider.restingTilt, DemoSlider.restingSpin, DemoSlider.autoRotationSpeed)
         addMenuRows(table, DemoMenu.entrance)
         addSliderRows(table, DemoSlider.entranceDuration)
