@@ -39,6 +39,7 @@ public final class LusterUIView: UIView {
     public var zoomEnabled = true {
         didSet {
             stage.zoomEnabled = zoomEnabled
+            turning.twoFingers = zoomEnabled
             turning.isEnabled = rotationEnabled || zoomEnabled
         }
     }
@@ -405,9 +406,11 @@ struct LusterReport {
 /// view waits for it to decide. There a tap stops a turning badge, through
 /// `onTap`, and a finger that scrolls the page leaves it turning.
 ///
-/// Where one finger does not turn the badge, it begins only as a second lands,
-/// which keeps a scroll view from taking the pinch, and leaves any drag of
-/// one to others.
+/// Where two fingers pinch the badge, it begins there as the second lands, if
+/// it has not yet decided: a scroll view would otherwise take a pinch whose
+/// fingers do not spread evenly. Begun so, it holds the badge still for the
+/// pinch and turns nothing. Where one finger does not turn the badge, it
+/// begins only so, and leaves any drag of one to others.
 private final class DragGestureRecognizer: UIGestureRecognizer {
     private(set) var translation = CGSize.zero
     private(set) var velocity = CGSize.zero
@@ -429,11 +432,15 @@ private final class DragGestureRecognizer: UIGestureRecognizer {
     var onTap: (() -> Void)?
     /// Whether one finger turns the badge.
     var oneFinger = true
+    /// Whether two fingers pinch it.
+    var twoFingers = true
+    /// Begun by a second finger, for a pinch: it reports no movement.
+    private var holding = false
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         guard state == .possible, tracked == nil, let touch = touches.first else {
             for touch in touches where touch !== tracked { ignore(touch, for: event) }
-            if state == .possible, !oneFinger { state = .began }
+            if state == .possible, twoFingers { hold() }
             return
         }
         for other in touches where other !== touch { ignore(other, for: event) }
@@ -442,10 +449,11 @@ private final class DragGestureRecognizer: UIGestureRecognizer {
         translation = .zero
         velocity = .zero
         samples = [(touch.timestamp, start)]
-        guard oneFinger else {
-            if touches.count > 1 { state = .began }
+        if twoFingers, touches.count > 1 {
+            hold()
             return
         }
+        guard oneFinger else { return }
         scrollers = enclosingScrollers()
         if scrollers.isEmpty { state = .began }
     }
@@ -501,6 +509,14 @@ private final class DragGestureRecognizer: UIGestureRecognizer {
         super.reset()
         scrollers = []
         tracked = nil
+        holding = false
+    }
+
+    private func hold() {
+        holding = true
+        translation = .zero
+        samples = []
+        state = .began
     }
 
     /// A scroll view round the view waits for the drag to decide.
@@ -526,6 +542,7 @@ private final class DragGestureRecognizer: UIGestureRecognizer {
     }
 
     private func record(_ touch: UITouch) {
+        guard !holding else { return }
         let point = touch.location(in: view)
         translation = CGSize(width: point.x - start.x, height: point.y - start.y)
         samples.append((touch.timestamp, point))
