@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
 
 import 'gestures.dart';
+import 'grayscale.dart';
 import 'luster.dart';
 import 'rust/api/luster.dart' as rust;
 import 'stage.dart';
@@ -315,7 +316,12 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
       pinch = null;
       pinched = false;
     }
-    if (old.appearance != widget.appearance && started) {
+    // `build` takes the colour out of the finished picture: nothing is lit
+    // or plated again for it.
+    final relit =
+        old.appearance.metal != widget.appearance.metal ||
+        old.appearance.lighting != widget.appearance.lighting;
+    if (relit && started) {
       // A lighting whose panorama is kept is lit before this returns; one
       // still to be painted draws when it has come.
       final lit = stage.light(widget.appearance);
@@ -803,7 +809,8 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
           final camera = stage.camera(box.maxWidth / math.max(box.maxHeight, 1), look);
           _viewSize = box.biggest;
           _camera = camera;
-          return ValueListenableBuilder<int>(
+          final drawn = ValueListenableBuilder<int>(
+            key: _picture,
             valueListenable: _drawn,
             builder: (context, frame, child) => SceneView(
               scene,
@@ -813,6 +820,8 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
               autoTick: false,
             ),
           );
+          final filter = grayscaleFilter(widget.appearance.grayscale);
+          return filter == null ? drawn : ColorFiltered(colorFilter: filter, child: drawn);
         },
       ),
     );
@@ -830,6 +839,9 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     );
     return _withPlaceholder(context, counted);
   }
+
+  /// Keeps the drawn badge as it is while a filter comes and goes round it.
+  final GlobalKey _picture = GlobalKey();
 
   /// Fingers on the view.
   int _down = 0;

@@ -125,6 +125,17 @@ final SliderSpec lightingRotationSlider = (
   text: _radians,
 );
 
+/// How much of the badge's colour is taken out: 1 for one not earned yet.
+final SliderSpec grayscaleSlider = (
+  title: 'Grayscale',
+  icon: CupertinoIcons.circle_lefthalf_fill,
+  min: 0.0,
+  max: 1.0,
+  perUnit: 20,
+  reset: 0,
+  text: (double v) => v.toStringAsFixed(2),
+);
+
 /// How far the badge leans back at rest, radians, within the limit a drag has.
 final SliderSpec restingTiltSlider = (
   title: 'Resting tilt',
@@ -203,6 +214,7 @@ class _DemoPageState extends State<DemoPage> {
   /// when another lighting is picked.
   double lightingExposure = 0;
   double lightingRotation = 0;
+  double grayscale = 0;
 
   /// How fast the badge turns on its own, radians a second; 0, it does not.
   /// Negative turns it the other way.
@@ -385,6 +397,7 @@ class _DemoPageState extends State<DemoPage> {
                 lighting: lightingExposure == 0 && lightingRotation == 0
                     ? lighting
                     : lighting.copyWith(exposure: lightingExposure, rotation: lightingRotation),
+                grayscale: grayscale,
               ),
               restingTilt: restingTilt,
               restingSpin: restingSpin,
@@ -466,6 +479,11 @@ class _DemoPageState extends State<DemoPage> {
                                   await Luster.init();
                                   if (mounted) setState(() => lightingRotation = v);
                                 },
+                              ),
+                              SliderRow(
+                                spec: grayscaleSlider,
+                                value: grayscale,
+                                onChanged: (v) => setState(() => grayscale = v),
                               ),
                               SliderRow(
                                 spec: restingTiltSlider,
