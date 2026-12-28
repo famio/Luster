@@ -92,6 +92,14 @@ The children are a placeholder, shown in the middle until the badge is on screen
 element's `state` attribute is `minting`, `ready`, `failed` or `idle`, for styling it,
 and each state it reports fires `statechange` with the state, the badge and the error.
 
+### Badges not earned yet
+
+`grayscale` takes the colour out of the badge, from 0 (none) to 1, and leaves its gloss as
+it is. It works on the finished picture and lights nothing again, so a script can bring it
+from 1 to 0 frame by frame as the badge is earned. A badge that is silver or grey to begin
+with looks nearly the same without its colour: show that it is not earned some other way
+as well.
+
 ### Lighting
 
 `lighting-exposure` brings the lighting up by that many EV (down below zero), and
@@ -140,5 +148,6 @@ the `type` asked for where the browser writes it (WebP in Chrome and Firefox; Sa
 writes PNG), for saving or sending. Either takes a badge, or a source to strike one from
 with the mint's options. A still is transparent round the badge unless it is given a
 `background`, a `#rrggbb` colour or one in sRGB from 0 to 1. `lighting`,
-`lightingExposure` and `lightingRotation` light it as a view's attributes do. It draws
+`lightingExposure` and `lightingRotation` light it as a view's attributes do, and `grayscale`
+takes its colour out, leaving the `background` its own. It draws
 with three.js, as the view does.
