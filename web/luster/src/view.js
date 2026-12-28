@@ -4,7 +4,7 @@
 // about it; a double tap puts it back.
 import { Luster } from './index.js';
 import { LusterError } from './errors.js';
-import { Stage, lightingSource, metalColor, studio as setUpStudio } from './stage.js';
+import { Stage, grayscaleAmount, lightingSource, metalColor, studio as setUpStudio } from './stage.js';
 
 const TEMPLATE = `
 <style>
@@ -95,6 +95,7 @@ export class LusterView extends HTMLElement {
     'lighting',
     'lighting-exposure',
     'lighting-rotation',
+    'grayscale',
     'metal-lines',
     'without-hidden-faces',
     'zoomable',
@@ -316,6 +317,16 @@ export class LusterView extends HTMLElement {
     this.#setNumber('lighting-rotation', value);
   }
 
+  /** How much of the badge's colour is taken out, 0 to 1, its gloss left as
+   *  it is: for one not earned yet. 0 unless given. */
+  get grayscale() {
+    return this.#number('grayscale') ?? 0;
+  }
+
+  set grayscale(value) {
+    this.#setNumber('grayscale', value);
+  }
+
   get metalLines() {
     return this.hasAttribute('metal-lines');
   }
@@ -489,6 +500,9 @@ export class LusterView extends HTMLElement {
       // The attribute set over a lighting given as an object takes its place.
       if (value !== null) this.#lighting = null;
       this.#appear();
+    } else if (name === 'grayscale') {
+      // Neither lit nor plated again: only drawn.
+      this.#draw();
     } else if (name === 'zoomable') {
       if (!this.zoomable) {
         this.#pinch = null;
@@ -537,6 +551,7 @@ export class LusterView extends HTMLElement {
       'lighting',
       'lightingExposure',
       'lightingRotation',
+      'grayscale',
       'metalLines',
       'withoutHiddenFaces',
       'momentum',
@@ -832,6 +847,7 @@ export class LusterView extends HTMLElement {
       return;
     }
     this.#dirty = false;
+    stage.grayscale = grayscaleAmount(this.grayscale);
     const scale = this.#moving ? this.#turningScale : 1;
     const width = Math.max(1, Math.round(this.#width * scale));
     const height = Math.max(1, Math.round(this.#height * scale));

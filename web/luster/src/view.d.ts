@@ -21,7 +21,7 @@ export interface LusterStateChange {
  * badge struck later takes the place of the one on screen without it.
  *
  * Attributes: `src`, `metal`, `lighting`, `lighting-exposure` (EV) and
- * `lighting-rotation` (radians), `metal-lines`,
+ * `lighting-rotation` (radians), `grayscale` (0 to 1), `metal-lines`,
  * `without-hidden-faces`, `resting-tilt` and `resting-spin` (radians),
  * `auto-rotate`, which is off unless there, `auto-rotate-speed` (radians a
  * second), `entrance` (`none`,
@@ -51,6 +51,11 @@ export class LusterView extends HTMLElement {
   /** Radians the lighting is turned by about the vertical, on top of its
    *  own rotation: 0 unless given. */
   lightingRotation: number;
+  /** How much of the badge's colour is taken out, 0 to 1, its gloss left as
+   *  it is: 1 for a badge not earned yet, brought back to 0 as it is. It
+   *  lights and plates nothing again, so it can change every frame. 0
+   *  unless given. */
+  grayscale: number;
   /** Leave the lines and the edge's top in the metal. */
   metalLines: boolean;
   /** Leave out the triangles no view can see. */

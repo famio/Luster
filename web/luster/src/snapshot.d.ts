@@ -11,6 +11,9 @@ export interface LusterStillOptions {
   /** EV brighter, and radians turned, on top of the lighting's own. */
   lightingExposure?: number;
   lightingRotation?: number;
+  /** How much of the badge's colour is taken out, 0 to 1, its gloss left as
+   *  it is: for one not earned yet. The background keeps its colour. */
+  grayscale?: number;
   /** About x and about y, radians; the resting pose unless given. */
   tilt?: number;
   spin?: number;

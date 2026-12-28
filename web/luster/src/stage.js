@@ -201,6 +201,8 @@ uniform sampler3D tone;
 uniform vec2 extent;
 uniform float exposure;
 uniform float toneSize;
+// How much of the colour is taken out of what is shown, 0 to 1.
+uniform float grayscale;
 varying vec2 vUv;
 
 void main() {
@@ -208,6 +210,7 @@ void main() {
   vec3 color = hdr.a > 0.0 ? hdr.rgb / hdr.a : vec3(0.0);
   vec3 mapped = sRGBTransferOETF(vec4(clamp(color * exposure, 0.0, 1.0), 1.0)).rgb;
   vec3 shown = texture(tone, mapped * ((toneSize - 1.0) / toneSize) + 0.5 / toneSize).rgb;
+  shown = mix(shown, vec3(dot(shown, vec3(0.2126, 0.7152, 0.0722))), grayscale);
   gl_FragColor = vec4(shown * hdr.a, hdr.a);
 }
 `;
@@ -301,6 +304,7 @@ class Studio {
         extent: { value: new THREE.Vector2(1, 1) },
         exposure: { value: this.exposure },
         toneSize: { value: this.toneSize },
+        grayscale: { value: 0 },
       },
       depthTest: false,
       depthWrite: false,
@@ -624,10 +628,11 @@ class Studio {
   }
 
   /**
-   * Draws `scene` from `camera` into a `width` by `height` frame and copies it
-   * onto `context`, a 2D context of that size.
+   * Draws `scene` from `camera` into a `width` by `height` frame, `grayscale`
+   * of its colour taken out, and copies it onto `context`, a 2D context of
+   * that size.
    */
-  draw(scene, camera, width, height, context) {
+  draw(scene, camera, width, height, context, grayscale) {
     if (this.lost) return false;
     const renderer = this.renderer;
     const frame = this.frame;
@@ -644,6 +649,7 @@ class Studio {
     renderer.clear();
     renderer.render(scene, camera);
 
+    this.toneMaterial.uniforms.grayscale.value = grayscale;
     this.toneMaterial.uniforms.extent.value.set(width / frame.width, height / frame.height);
     renderer.setRenderTarget(null);
     renderer.setViewport(0, 0, width, height);
@@ -769,6 +775,9 @@ export class Stage {
     this.tilt = studio.handling.restingTilt;
     this.spin = studio.handling.restingSpin;
     this.flip = 0;
+    /** How much of the colour is taken out of the picture, 0 to 1: read as
+     *  it is drawn, and nothing is lit or plated again for it. */
+    this.grayscale = 0;
     this.onRestored = null;
     studio.views.add(this);
   }
@@ -954,7 +963,7 @@ export class Stage {
       this.camera.setViewOffset(fullWidth, fullHeight, x, y, width, height);
     }
     this.camera.updateProjectionMatrix();
-    return this.studio.draw(this.scene, this.camera, width, height, context);
+    return this.studio.draw(this.scene, this.camera, width, height, context, this.grayscale);
   }
 
   /** The context came back: the materials take the panorama prefiltered
@@ -996,6 +1005,12 @@ export function srgb(value) {
 export function metalColor(metal, metals) {
   if (typeof metal === 'string' && Object.hasOwn(metals, metal)) return metals[metal];
   return srgb(metal) ?? metals.gold;
+}
+
+/** How much of the colour to take out, within 0 to 1; none of it unless
+ *  `value` is a number. */
+export function grayscaleAmount(value) {
+  return Math.min(Math.max(Number(value) || 0, 0), 1);
 }
 
 /** What a lighting is read from: `off`, a lighting's JSON, or the

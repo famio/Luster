@@ -3,7 +3,7 @@
 // each badge would cost far more than the picture is worth.
 import { Luster, LusterBadge } from './index.js';
 import { LusterError } from './errors.js';
-import { Stage, lightingSource, metalColor, srgb, studio as setUpStudio } from './stage.js';
+import { Stage, grayscaleAmount, lightingSource, metalColor, srgb, studio as setUpStudio } from './stage.js';
 
 export const LusterSnapshot = {
   /**
@@ -11,7 +11,8 @@ export const LusterSnapshot = {
    * `ImageBitmap`: the picture itself, written into no file, for a canvas to
    * draw. `pixelSize` across, at `tilt` and `spin` (radians; the resting pose
    * unless given), plated in `metal` and lit for `lighting` as a view is,
-   * `lightingExposure` EV brighter and turned `lightingRotation` radians.
+   * `lightingExposure` EV brighter and turned `lightingRotation` radians, and
+   * `grayscale` of its colour taken out, 0 to 1.
    * Over `background`, a `#rrggbb` or `{ r, g, b }` colour, or with nothing
    * behind it: its alpha is then the badge's coverage. A source is struck
    * with `metalLines`, `withoutHiddenFaces` and `signal`, as `Luster.mint`
@@ -31,7 +32,7 @@ export const LusterSnapshot = {
   },
 };
 
-async function still(of, { metal, lighting, lightingExposure = 0, lightingRotation = 0, tilt, spin, pixelSize = 768, background, metalLines, withoutHiddenFaces, signal } = {}) {
+async function still(of, { metal, lighting, lightingExposure = 0, lightingRotation = 0, grayscale = 0, tilt, spin, pixelSize = 768, background, metalLines, withoutHiddenFaces, signal } = {}) {
   if (!Number.isInteger(pixelSize) || pixelSize <= 0) {
     throw new RangeError(`a still needs pixels: ${pixelSize}`);
   }
@@ -47,6 +48,7 @@ async function still(of, { metal, lighting, lightingExposure = 0, lightingRotati
   try {
     await stage.show(badge, { metal: metalColor(metal, studio.metals), lighting: lit });
     signal?.throwIfAborted();
+    stage.grayscale = grayscaleAmount(grayscale);
     stage.pose(tilt ?? studio.handling.restingTilt, spin ?? studio.handling.restingSpin);
     if (!stage.draw(context, pixelSize, pixelSize)) {
       throw new LusterError('engineFailure', 'the page lost its WebGL context while the still was drawn');
