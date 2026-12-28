@@ -70,6 +70,7 @@ work — because a badge someone actually draws is nothing like a test shape.
 | | |
 | --- | --- |
 | `-url <url>` | Open on a document on the web |
+| `-grayscale <n>` | Open with this much of the badge's colour taken out, 0 to 1 |
 | `-status` | Show the status line: how long the badge took, the longest frame gap, what was saved. The UI tests set it |
 | `-cycle` | Measure minting and the longest main-thread frame gap |
 | `-compare` | The SwiftUI app only: set `LusterView` above `LusterUIView`, to see that they draw alike |
@@ -90,7 +91,7 @@ work — because a badge someone actually draws is nothing like a test shape.
 **`Tools/LusterShot`** is a headless renderer:
 
 ```sh
-LusterShot out.png art.svg [--metal-lines] [--off] [--background hex|clear] [--size n] [--spin deg] [--tilt deg]
+LusterShot out.png art.svg [--metal-lines] [--off] [--grayscale n] [--background hex|clear] [--size n] [--spin deg] [--tilt deg]
 LusterShot --tone-table out.bin   # measures RealityKit's tone mapping for the Flutter view
 ```
 
