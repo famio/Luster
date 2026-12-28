@@ -499,7 +499,10 @@ class BadgeStage {
 
   // MARK: Posing it
 
-  double _tilt = handling.restingTilt, _spin = handling.restingSpin, _flip = 0;
+  // Read from the engine only when first wanted: a stage can be made before
+  // the engine is up.
+  late double _tilt = handling.restingTilt, _spin = handling.restingSpin;
+  double _flip = 0;
 
   /// Turns the badge to [tilt] (about x) and [spin] (about y), radians, then
   /// by [flip] about its own x: what is left of a flip entrance, so the badge

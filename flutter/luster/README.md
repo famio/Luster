@@ -57,6 +57,7 @@ import 'package:luster/luster.dart';
 LusterView(
   source: LusterSource.url(Uri.parse('https://example.com/badge.svg')),
   options: const LusterOptions(metalLines: true),
+  // The engine's silver: await Luster.init() before naming it.
   appearance: LusterAppearance(metal: LusterColor.silver),
   onStateChange: (state) => switch (state) {
     LusterReady(:final badge) => print(badge.designKey),

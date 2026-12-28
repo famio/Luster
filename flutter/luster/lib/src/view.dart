@@ -138,10 +138,12 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
   /// shown before to be drawn.
   int emptied = 0;
 
+  /// The engine's: read only once it has [started].
   static final rust.Handling handling = BadgeStage.handling;
 
-  // Tilt (about x) and spin (about y), radians.
-  double tilt = handling.restingTilt, spin = handling.restingSpin;
+  // Tilt (about x) and spin (about y), radians: the resting pose once the
+  // engine has [started].
+  double tilt = 0, spin = 0;
   double velocity = 0;
   bool dragging = false;
 
@@ -244,8 +246,6 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
-    _rest();
-    _aim();
     _setUp();
   }
 
@@ -256,7 +256,10 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
   Future<void> _setUp() async {
     try {
       await Luster.init();
+      if (!mounted) return;
       started = true;
+      _rest();
+      _aim();
       final appearance = widget.appearance;
       final studio = this.studio = stage.setUp(appearance);
       unawaited(_load(widget.source));
@@ -286,11 +289,14 @@ class _LusterViewState extends State<LusterView> with SingleTickerProviderStateM
     if (old.source != widget.source || old.options != widget.options) {
       Future.microtask(() => _load(widget.source));
     }
-    if (old.restingTilt != widget.restingTilt || old.restingSpin != widget.restingSpin) {
+    // Before the engine is up there is no pose or speed to read; `_setUp`
+    // takes the widget's by then.
+    if (started &&
+        (old.restingTilt != widget.restingTilt || old.restingSpin != widget.restingSpin)) {
       _rest();
     }
     if (old.autoRotationSpeed != widget.autoRotationSpeed) {
-      _aim();
+      if (started) _aim();
       // A new speed starts it again after a touch.
       halted = false;
     }

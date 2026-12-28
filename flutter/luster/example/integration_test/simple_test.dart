@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:luster/luster.dart';
@@ -9,6 +10,35 @@ import 'package:luster_example/main.dart' as app;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  // First, while nothing has called Luster.init(): the engine loads once a
+  // process.
+  testWidgets('a view shows its badge with no one having called init', (tester) async {
+    final states = <LusterState>[];
+    final source = LusterSource.bytes(
+      (await rootBundle.load('assets/svg/sample-badge.svg')).buffer.asUint8List(),
+    );
+    Widget view({double? tilt, double? spin, double? speed}) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: LusterView(
+        source: source,
+        restingTilt: tilt,
+        restingSpin: spin,
+        autoRotationSpeed: speed,
+        onStateChange: states.add,
+      ),
+    );
+    await tester.pumpWidget(view());
+    expect(tester.takeException(), isNull);
+    // A new pose and speed before the engine is up are the ones it opens on.
+    await tester.pumpWidget(view(tilt: 0.1, spin: 0.5, speed: -1));
+    expect(tester.takeException(), isNull);
+    for (var waited = 0; waited < 300 && states.whereType<LusterReady>().isEmpty; waited++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(states.whereType<LusterFailed>(), isEmpty);
+    expect(states.whereType<LusterReady>(), hasLength(1));
+  });
 
   testWidgets('a badge is struck and shown', (tester) async {
     app.showStatus = true;
