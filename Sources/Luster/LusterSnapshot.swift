@@ -48,36 +48,20 @@ public enum LusterSnapshot {
         _ scene: LusterScene, pixelSize: Int = 768,
         background: LusterColor? = nil
     ) async throws -> CGImage {
+        let badge = try await render(scene, pixelSize)
         let grayscale = scene.appearance.shownGrayscale
-        guard grayscale > 0 else {
-            return try image(try await render(scene, pixelSize, over: background), pixelSize)
-        }
-        // The badge is greyed alone, then laid over the background, which is
-        // drawn by the renderer too: it tone maps it as it does behind a
-        // badge in colour.
-        let badge = try await render(scene, pixelSize, over: nil)
-        let behind: [UInt8]? =
-            if let background { try await render(nil, 1, over: background) } else { nil }
-        return try image(await gray(badge, by: grayscale, over: behind), pixelSize)
+        guard grayscale > 0 || background != nil else { return try image(badge, pixelSize) }
+        return try image(await compose(badge, grayscale: grayscale, over: background), pixelSize)
     }
 
-    /// The scene's pixels, RGBA, their colour premultiplied by the alpha; the
-    /// background's alone without a scene.
-    private static func render(
-        _ scene: LusterScene?, _ pixelSize: Int, over background: LusterColor?
-    ) async throws -> [UInt8] {
+    /// The scene's pixels, RGBA, over nothing, their colour premultiplied by
+    /// the alpha.
+    private static func render(_ scene: LusterScene, _ pixelSize: Int) async throws -> [UInt8] {
         let renderer = try RealityRenderer()
-        if let scene {
-            renderer.entities.append(scene.root)
-            renderer.activeCamera = scene.camera
-        } else {
-            // Without a camera nothing is drawn, the background either.
-            let camera = PerspectiveCamera()
-            renderer.entities.append(camera)
-            renderer.activeCamera = camera
-        }
+        renderer.entities.append(scene.root)
+        renderer.activeCamera = scene.camera
         renderer.cameraSettings.colorBackground = .color(
-            background?.cgColor ?? CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0))
+            CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0))
         // Tone mapping stays on: a live RealityView tone maps too, and a
         // still should look like what the view shows.
 
@@ -142,17 +126,25 @@ public enum LusterSnapshot {
     static let pixelFormat = MTLPixelFormat.rgba8Unorm_srgb
 
     /// The badge's pixels with `amount` of their colour taken out, over
-    /// `background`, one pixel of it, if there is one.
+    /// `background` if there is one.
     ///
     /// The grey is worked out on the encoded values, as a view's filter works
     /// it out on the finished picture. Each channel is only weighed, so a
-    /// premultiplied colour comes out right too. The background shows through
-    /// the badge's edge in linear light, as the renderer blends it.
+    /// premultiplied colour comes out right too. The background is laid under
+    /// the badge here, not drawn by the renderer, which writes its colour in
+    /// Display P3. It shows through the badge's edge in linear light, as the
+    /// renderer blends.
     @concurrent
-    private nonisolated static func gray(
-        _ badge: [UInt8], by amount: Float, over background: [UInt8]?
+    private nonisolated static func compose(
+        _ badge: [UInt8], grayscale amount: Float, over background: LusterColor?
     ) async -> [UInt8] {
         let light = (0...255).map { decoded(Float($0) / 255) }
+        // Rounded to the bytes it fills the clear pixels with.
+        let ground = background.map { color in
+            [color.red, color.green, color.blue].map {
+                UInt8((Float.minimum(.maximum($0, 0), 1) * 255).rounded())
+            }
+        }
         var out = badge
         out.withUnsafeMutableBufferPointer { out in
             for i in stride(from: 0, to: out.count, by: 4) {
@@ -165,10 +157,10 @@ public enum LusterSnapshot {
                     let mixed = color * (1 - amount) + luma * amount
                     for c in 0..<3 { out[i + c] = UInt8(min(mixed[c].rounded(), 255)) }
                 }
-                guard let background, alpha < 255 else { continue }
+                guard let ground, alpha < 255 else { continue }
                 let through = 1 - Float(alpha) / 255
                 for c in 0..<3 {
-                    let sum = light[Int(out[i + c])] + light[Int(background[c])] * through
+                    let sum = light[Int(out[i + c])] + light[Int(ground[c])] * through
                     out[i + c] = UInt8((encoded(min(sum, 1)) * 255).rounded())
                 }
                 out[i + 3] = 255
