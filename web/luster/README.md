@@ -109,8 +109,8 @@ const badge = await Luster.mint(svg, { reverse: { logo: mark, text: '2026.12.29'
 The logo is a source as the badge's own is, and the element's `reverseLogo` property takes
 one too: SVG text, its bytes or a `URL`. It is engraved wherever it paints, whatever the
 colour. The text can hold ASCII letters, digits and symbols, spaces, line breaks and
-年月日, at most 100 characters, and needs no font; anything else fails with a `LusterError`
-of kind `unsupportedText`.
+年月日, and needs no font; any other character fails with a `LusterError` of kind
+`unsupportedText`, and more than 100 of them with `inputTooComplex`.
 
 ### Badges not earned yet
 

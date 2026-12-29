@@ -56,6 +56,13 @@ const TALLEST: f64 = 0.06;
 /// The longest text taken: more would be too small to read.
 pub const MAX_TEXT: usize = 100;
 
+/// The most opaque a logo's shape may be and still be taken for clear.
+const CLEAR: f32 = 0.02;
+/// The most outlines a logo may have, and the least of its square it may
+/// cover: a hairline would be lost, and still take up its room.
+const MAX_PIECES: usize = 5_000;
+const THINNEST: f64 = 1e-3;
+
 /// A region cut into the reverse, and how far its walls lean in.
 #[derive(Clone, Debug)]
 pub struct Hollow {
@@ -72,7 +79,9 @@ pub fn engraving(plate: &Contours, reverse: &Reverse, cancel: &CancelToken) -> R
     // Seen from behind, the plate's left is its right.
     let mirror = Affine::scale_non_uniform(-1.0, 1.0);
     let room = boolean::inset(plate, MARGIN);
-    let Some(room_seen) = Room::new(&place(&room, mirror)) else { return Ok(Vec::new()) };
+    // Seen a little smaller than it is, for what a cell cannot tell.
+    let cell = path::bounds(&room).map_or(0.0, |b| b.width().max(b.height())) / GRID as f64;
+    let Some(room_seen) = Room::new(&place(&boolean::inset(&room, cell / 2.0), mirror)) else { return Ok(Vec::new()) };
     let fitted = |beside: bool| {
         let block = lay_out(logo.as_ref(), &text, beside);
         let size = path::bounds(&block.iter().flat_map(Part::bounds).collect())?;
@@ -94,8 +103,11 @@ pub fn engraving(plate: &Contours, reverse: &Reverse, cancel: &CancelToken) -> R
     for part in &block {
         shape.extend(part.placed(placement));
     }
-    // The room is measured on a coarse grid; this holds the engraving to it.
+    cancel.check()?;
+    // The room is measured on a grid; this holds the engraving to it whatever
+    // the grid missed.
     let shape = boolean::intersection(&boolean::simplify(&shape, Rule::NonZero), &room, Rule::NonZero);
+    cancel.check()?;
     Ok(islands::split(&shape, SPECKS)
         .into_iter()
         .map(|island| {
@@ -153,15 +165,20 @@ fn logo(svg: &[u8], cancel: &CancelToken) -> Result<Contours, Error> {
     let painted: Contours = document
         .elements
         .iter()
-        .filter(|element| element.color.is_some())
+        // A design tool leaves clear rectangles round what it exports.
+        .filter(|element| element.color.is_some_and(|color| color.a > CLEAR))
         .flat_map(|element| element.rings.iter().cloned())
         .collect();
     // Each element's rings are wound alike, outers one way and holes the
     // other, so one pass unites them and no hole cuts into a neighbour.
     let united = boolean::simplify(&painted, Rule::NonZero);
+    if united.len() > MAX_PIECES {
+        return Err(Error::InputTooComplex(of_the_logo(format!("more than {MAX_PIECES} pieces"))));
+    }
+    let area = path::signed_area(&path::from_contours(&united)).abs();
     match path::bounds(&united) {
-        Some(b) if b.width() > 0.0 && b.height() > 0.0 => Ok(united),
-        _ => Err(Error::InvalidSvg(of_the_logo("it draws nothing".into()))),
+        Some(b) if area > THINNEST * b.width().max(b.height()).powi(2) => Ok(united),
+        _ => Err(Error::InvalidSvg(of_the_logo("it draws nothing that can be engraved".into()))),
     }
 }
 
@@ -258,7 +275,7 @@ fn lay_out(logo: Option<&Contours>, text: &Text, beside: bool) -> Vec<Part> {
 }
 
 /// Cells along the longer side of the grid room is looked for on.
-const GRID: usize = 96;
+const GRID: usize = 160;
 /// Of the places that have nearly this much of the most room, the one nearest
 /// the middle is taken.
 const NEARLY: f64 = 0.97;
@@ -298,8 +315,8 @@ impl Room {
         Some(Room { frame, cell, columns, rows, before })
     }
 
-    /// Whether a rectangle `width` by `height` round `p` holds only solid
-    /// cells; one smaller than a cell cannot be told, and does not.
+    /// Whether a rectangle `width` by `height` round `p` touches only solid
+    /// cells.
     fn fits(&self, p: Point, width: f64, height: f64) -> bool {
         let f = &self.frame;
         let (x0, x1) = (p.x - width / 2.0, p.x + width / 2.0);
@@ -307,13 +324,11 @@ impl Room {
         if x0 < f.x0 || y0 < f.y0 || x1 > f.x1 || y1 > f.y1 {
             return false;
         }
-        // The cells whose middles the rectangle holds.
-        let index = |v: f64| (v / self.cell - 0.5).ceil().max(0.0) as usize;
-        let (c0, c1) = (index(x0 - f.x0), index(x1 - f.x0).min(self.columns));
-        let (r0, r1) = (index(y0 - f.y0), index(y1 - f.y0).min(self.rows));
-        if c1 <= c0 || r1 <= r0 {
-            return false;
-        }
+        // Every cell the rectangle touches.
+        let first = |v: f64| (v / self.cell).floor() as usize;
+        let last = |v: f64| (v / self.cell).ceil() as usize;
+        let (c0, c1) = (first(x0 - f.x0), last(x1 - f.x0).min(self.columns));
+        let (r0, r1) = (first(y0 - f.y0), last(y1 - f.y0).min(self.rows));
         let at = |r: usize, c: usize| self.before[r * (self.columns + 1) + c];
         (at(r1, c1) + at(r0, c0) - at(r0, c1) - at(r1, c0)) as usize == (c1 - c0) * (r1 - r0)
     }
@@ -476,11 +491,58 @@ mod tests {
         ring.extend(disc(0.2).into_iter().map(|r| r.into_iter().rev().collect::<Vec<_>>()));
         let ring = boolean::simplify(&ring, Rule::NonZero);
         let hollows = cut(&ring, "", "2026.12.29");
-        assert_eq!(hollows.len(), 10, "whole digits, none cut short");
+        assert_eq!(hollows.len(), 10);
         for p in hollows.iter().flat_map(|h| h.rings.iter().flatten()) {
             let r = crate::math::length(p.to_vec2());
             assert!((0.2 + MARGIN - 1e-3..0.45 - MARGIN + 1e-3).contains(&r), "{r}");
         }
+    }
+
+    /// On a narrow plate, where the room is looked for, a letter is as tall
+    /// against its width as on a wide one.
+    #[test]
+    fn no_letter_is_cut_short() {
+        let shape = |b: Rect| b.width() / b.height();
+        let whole = shape(bounds(&cut(&disc(0.45), "", "HHH")));
+        for arm in [0.075, 0.08, 0.085, 0.09, 0.1, 0.11, 0.15] {
+            let corner = vec![vec![
+                Point::new(-0.5, -0.5),
+                Point::new(0.5, -0.5),
+                Point::new(0.5, -0.5 + arm),
+                Point::new(-0.5 + arm, -0.5 + arm),
+                Point::new(-0.5 + arm, 0.5),
+                Point::new(-0.5, 0.5),
+            ]];
+            let found = shape(bounds(&cut(&corner, "", "HHH")));
+            assert!((found / whole - 1.0).abs() < 0.01, "{arm}: {found} for {whole}");
+        }
+    }
+
+    #[test]
+    fn what_a_logo_leaves_clear_is_not_engraved() {
+        let logo = |clear: &str| {
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">{clear}<circle cx="50" cy="50" r="20"/></svg>"##
+            )
+        };
+        let with = cut(&disc(0.45), &logo(r##"<rect width="100" height="100" fill="#fff" fill-opacity="0"/>"##), "");
+        let without = cut(&disc(0.45), &logo(""), "");
+        assert_eq!(bounds(&with), bounds(&without));
+        assert_eq!(with[0].rings, without[0].rings);
+    }
+
+    #[test]
+    fn a_logo_of_a_hairline_or_of_thousands_of_pieces_is_refused() {
+        let refused = |art: &str| {
+            let svg = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">{art}</svg>"##);
+            let reverse = Reverse { logo: svg.into_bytes().into(), text: String::new() };
+            engraving(&disc(0.4), &reverse, &CancelToken::new()).unwrap_err()
+        };
+        let hairline = refused(r##"<path d="M0 50H100" stroke="#000" stroke-width="0.01"/>"##);
+        assert!(matches!(hairline, Error::InvalidSvg(_)), "{hairline:?}");
+        let squares: String = (0..80 * 80).map(|i| format!("M{} {}h.6v.6h-.6z", i % 80, i / 80)).collect();
+        let many = refused(&format!(r##"<path d="{squares}"/>"##));
+        assert!(matches!(many, Error::InputTooComplex(_)), "{many:?}");
     }
 
     #[test]
