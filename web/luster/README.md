@@ -33,7 +33,7 @@ const glb = await badge.glb({ scale: 0.04 });
 
 A source is SVG text, its bytes, or a `URL` object, fetched over http(s) with
 `Luster.loader`. `Luster.mint` takes
-`withoutHiddenFaces`, `metalLines` and an `AbortSignal`, and fails with a `LusterError`
+`withoutHiddenFaces`, `metalLines`, `reverse` and an `AbortSignal`, and fails with a `LusterError`
 whose `kind` says why. Two mints run at once across the page, the last eight badges are
 kept, and asking for a badge already being minted waits for that mint. `Luster.close()`
 ends the workers and lets go of their memory, which a WebAssembly module never gives
@@ -85,12 +85,32 @@ each named for the way the face moves (with a negative `auto-rotate-speed`, `spi
 carries on into the turning), and `entrance-duration` is how long that takes, in seconds (a second unless given). `metal` is `gold`, `silver`, `copper`
 or a `#rrggbb` colour, and `lighting` is `showcase` or `off` (or a studio of one's own,
 below); `metal-lines` and
-`without-hidden-faces` are the mint's options, and the `source` property takes SVG
+`without-hidden-faces` are the mint's options, `reverse-logo` (a URL) and `reverse-text`
+are [engraved on the back](#engraving-the-back), and the `source` property takes SVG
 text or bytes in place of `src`.
 
 The children are a placeholder, shown in the middle until the badge is on screen. The
 element's `state` attribute is `minting`, `ready`, `failed` or `idle`, for styling it,
 and each state it reports fires `statechange` with the state, the badge and the error.
+
+### Engraving the back
+
+A logo, a text or both can be engraved on the badge's back: a service's mark and the date
+the badge was earned, say.
+
+```html
+<luster-view src="badge.svg" reverse-logo="mark.svg" reverse-text="2026.12.29"></luster-view>
+```
+
+```js
+const badge = await Luster.mint(svg, { reverse: { logo: mark, text: '2026.12.29' } });
+```
+
+The logo is a source as the badge's own is, and the element's `reverseLogo` property takes
+one too: SVG text, its bytes or a `URL`. It is engraved wherever it paints, whatever the
+colour. The text can hold ASCII letters, digits and symbols, spaces, line breaks and
+年月日, at most 100 characters, and needs no font; anything else fails with a `LusterError`
+of kind `unsupportedText`.
 
 ### Badges not earned yet
 

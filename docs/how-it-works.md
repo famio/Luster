@@ -81,6 +81,13 @@ alone. The openings in the metal are cut to the cells' own paths, and the side i
 single wall from reverse to face whose outer edge carries the roll: six rings stepped
 inward, a ring that would fold through itself in a narrow notch flattened where it does.
 
+What is engraved on the reverse is cut out of the plate's back and given walls and a
+floor of its own, a two-hundredth of the badge deep, which is as far as it can go before
+the enamel's sides come through. Upright walls would hardly show, as a floor that faces
+the way the reverse does shines the way it does. So the walls lean in, to catch the light
+as the badge turns, and the floor is polished where the reverse is satin. The largest
+place for it is looked for on a grid of the plate, shrunk by a margin.
+
 The plating is a face of its own laid on the metal, cut to what the document paints
 there and read from it, so each line takes its stroke's colours. Shapes cut from one
 another meet across hairline seams, which are closed first so none shows.

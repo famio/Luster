@@ -59,6 +59,10 @@ than the platform's own (`luster-core/src/math.rs`; clippy refuses the std funct
 `luster golden <dir> <svg>…` writes the dumps, for a change meant to move them or a
 document added later.
 
+The letters the reverse is engraved with are outlines in
+`luster-core/src/mint/reverse-glyphs.txt`, written from Inter and Noto Sans JP by
+`Scripts/reverse-glyphs.py`.
+
 Three of the documents are heavier than the rest on purpose — a scene under gradients,
 a wheel of thirty flat colours under a wash, and a wreath of small pieces with thin line
 work — because a badge someone actually draws is nothing like a test shape.
@@ -91,7 +95,7 @@ work — because a badge someone actually draws is nothing like a test shape.
 **`Tools/LusterShot`** is a headless renderer:
 
 ```sh
-LusterShot out.png art.svg [--metal-lines] [--off] [--grayscale n] [--background hex|clear] [--size n] [--spin deg] [--tilt deg]
+LusterShot out.png art.svg [--metal-lines] [--off] [--grayscale n] [--background hex|clear] [--size n] [--spin deg] [--tilt deg] [--reverse-logo logo.svg] [--reverse-text text]
 LusterShot --tone-table out.bin   # measures RealityKit's tone mapping for the Flutter view
 ```
 
@@ -116,7 +120,8 @@ The page is static: every badge is minted and drawn in the visitor's browser.
   mints and takes stills; `LusterUI` has the SwiftUI, UIKit and AppKit views.
   `Sources/LusterCore/Generated` is the uniffi output, committed.
 - `rust/crates/luster-core` — the engine, in the order a badge is made: `svg` (reading
-  and cells), `design` (artwork), `mint` (the plate, the badge, its metal), `mesh`
+  and cells), `design` (artwork), `mint` (the plate, the badge, its metal, the reverse's
+  engraving), `mesh`
   (extrusion), `cull` (hidden faces), `badge` (assembly) and `export` (GLB). Beneath
   them `geom` and `raster` (paths, booleans, distance fields, tracing), `paint` (face
   colours), `texture`, and `model` and `math`, which use nothing else. `style` is the

@@ -19,6 +19,7 @@ enum Feedback {
         case .invalidSVG(let reason): return "Not an SVG: \(reason)"
         case .inputTooComplex(let reason): return "Too complex: \(reason)"
         case .nothingToMint: return "The SVG draws nothing to make a badge of."
+        case .unsupportedText(let characters): return "Can't engrave: \(characters)"
         case .tooLarge(let bytes): return "Too large: \(bytes / 1024) KB."
         case .unreadableSource(let reason): return "Couldn't read it: \(reason)"
         case .engineFailure(let reason): return "The engine went wrong: \(reason)"

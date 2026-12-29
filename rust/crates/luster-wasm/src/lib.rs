@@ -281,7 +281,7 @@ impl LusterBadge {
 
 #[wasm_bindgen(typescript_custom_section)]
 const MINT_OPTIONS: &str = r#"
-/** What to strike, beyond the artwork itself. Both are off unless given. */
+/** What to strike, beyond the artwork itself. All of it is off unless given. */
 export interface MintOptions {
   /** Leave out the triangles no view can see: a smaller badge to send on,
    *  at the cost of the work to find them. */
@@ -289,13 +289,16 @@ export interface MintOptions {
   /** Leave the lines and the edge's top in the metal, rather than plate them
    *  in the colours the document paints on them. */
   metalLines?: boolean;
+  /** What is engraved on the reverse, the logo over the text: an SVG's
+   *  bytes, and printable ASCII, spaces, line breaks and 年月日. */
+  reverse?: { logo?: Uint8Array; text?: string };
 }
 
 /** Why a badge could not be minted: what `mint` throws. A mint is given up
  *  by ending its worker, so none is ever cancelled. */
 export interface LusterError extends Error {
   name: "LusterError";
-  kind: "invalidSvg" | "inputTooComplex" | "nothingToMint" | "engineFailure" | "invalidLighting";
+  kind: "invalidSvg" | "inputTooComplex" | "nothingToMint" | "unsupportedText" | "engineFailure" | "invalidLighting";
 }
 "#;
 
@@ -310,6 +313,21 @@ fn flag(options: &JsValue, name: &str) -> bool {
     js_sys::Reflect::get(options, &JsValue::from_str(name)).is_ok_and(|v| v.as_bool() == Some(true))
 }
 
+/// What to engrave on the reverse, of what a page passed for it.
+fn reverse(options: &JsValue) -> badge::Reverse {
+    let field = |of: &JsValue, name: &str| {
+        js_sys::Reflect::get(of, &JsValue::from_str(name)).unwrap_or(JsValue::UNDEFINED)
+    };
+    let given = field(options, "reverse");
+    if !given.is_object() {
+        return badge::Reverse::default();
+    }
+    badge::Reverse {
+        logo: field(&given, "logo").dyn_ref::<js_sys::Uint8Array>().map(|logo| logo.to_vec().into()).unwrap_or_default(),
+        text: field(&given, "text").as_string().unwrap_or_default(),
+    }
+}
+
 /// Mints a badge from SVG data: the artwork's silhouette in metal, its fills
 /// set into it as enamel, the metal its lines stand in plated in their
 /// colours. Throws a `LusterError`.
@@ -320,6 +338,7 @@ pub fn mint(svg: &[u8], options: Option<MintOptionsArg>) -> Result<LusterBadge, 
         badge::MintOptions {
             without_hidden_faces: flag(&options, "withoutHiddenFaces"),
             metal_lines: flag(&options, "metalLines"),
+            reverse: reverse(&options),
         }
     } else {
         badge::MintOptions::default()
@@ -333,6 +352,7 @@ fn error(e: luster_core::Error) -> JsValue {
         E::InvalidSvg(_) => "invalidSvg",
         E::InputTooComplex(_) => "inputTooComplex",
         E::NothingToMint => "nothingToMint",
+        E::UnsupportedText(_) => "unsupportedText",
         // No token here is ever cancelled.
         E::Cancelled => "engineFailure",
         E::Internal(_) => "engineFailure",

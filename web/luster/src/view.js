@@ -98,6 +98,8 @@ export class LusterView extends HTMLElement {
     'grayscale',
     'metal-lines',
     'without-hidden-faces',
+    'reverse-logo',
+    'reverse-text',
     'zoomable',
     'rotatable',
     'resting-tilt',
@@ -114,6 +116,8 @@ export class LusterView extends HTMLElement {
   /** The source given as a property, over `src`. */
   #source = null;
   #sourceSet = false;
+  /** The reverse's logo given as a property, over `reverse-logo`. */
+  #reverseLogo = null;
   /** @type {Stage | null} */
   #stage = null;
   #studio = null;
@@ -228,7 +232,7 @@ export class LusterView extends HTMLElement {
 
   /** SVG text, its bytes, or a URL; over `src` once set. Null shows nothing. */
   get source() {
-    return this.#sourceSet ? this.#source : this.#srcURL();
+    return this.#sourceSet ? this.#source : this.#url('src');
   }
 
   set source(value) {
@@ -341,6 +345,32 @@ export class LusterView extends HTMLElement {
 
   set withoutHiddenFaces(value) {
     this.toggleAttribute('without-hidden-faces', Boolean(value));
+  }
+
+  /** The SVG engraved on the badge's back: the source set here, or the URL
+   *  in `reverse-logo`; null for none. */
+  get reverseLogo() {
+    return this.#reverseLogo ?? this.#url('reverse-logo');
+  }
+
+  set reverseLogo(value) {
+    const logo = value || null;
+    if (logo === this.#reverseLogo && (logo || !this.hasAttribute('reverse-logo'))) return;
+    this.#reverseLogo = logo;
+    // Either way what the attribute named is no longer it; taking it off
+    // loads the badge again, as setting a new source here has to.
+    if (this.hasAttribute('reverse-logo')) this.removeAttribute('reverse-logo');
+    else this.#load();
+  }
+
+  /** The text engraved on the badge's back, under the logo. */
+  get reverseText() {
+    return this.getAttribute('reverse-text') ?? '';
+  }
+
+  set reverseText(value) {
+    if (value === null || value === undefined || value === '') this.removeAttribute('reverse-text');
+    else this.setAttribute('reverse-text', value);
   }
 
   // On unless the attribute says "false", as `draggable` and `spellcheck`
@@ -490,7 +520,11 @@ export class LusterView extends HTMLElement {
     if (old === value) return;
     if (name === 'src') {
       if (!this.#sourceSet) this.#load();
-    } else if (name === 'metal-lines' || name === 'without-hidden-faces') {
+    } else if (name === 'reverse-logo') {
+      // The attribute set over a logo given as a source takes its place.
+      if (value !== null) this.#reverseLogo = null;
+      this.#load();
+    } else if (name === 'metal-lines' || name === 'without-hidden-faces' || name === 'reverse-text') {
       this.#load();
     } else if (name === 'metal') {
       // The attribute set over a colour given as an object takes its place.
@@ -554,6 +588,8 @@ export class LusterView extends HTMLElement {
       'grayscale',
       'metalLines',
       'withoutHiddenFaces',
+      'reverseLogo',
+      'reverseText',
       'momentum',
       'zoomable',
       'rotatable',
@@ -669,7 +705,13 @@ export class LusterView extends HTMLElement {
 
   /** What the element is asked to show: the badge it has is for this. */
   #currentKey() {
-    return [this.#asked(), this.metalLines, this.withoutHiddenFaces];
+    return [
+      this.#asked(),
+      this.metalLines,
+      this.withoutHiddenFaces,
+      this.#reverseLogo ?? this.getAttribute('reverse-logo'),
+      this.reverseText,
+    ];
   }
 
   /** `source` once set, `src` until then. */
@@ -677,11 +719,12 @@ export class LusterView extends HTMLElement {
     return this.#sourceSet ? this.#source : this.getAttribute('src');
   }
 
-  #srcURL() {
-    const src = this.getAttribute('src');
-    if (!src) return null;
+  /** The URL an attribute names; null for none, or for what is no URL. */
+  #url(attribute) {
+    const named = this.getAttribute(attribute);
+    if (!named) return null;
     try {
-      return new URL(src, this.ownerDocument.baseURI);
+      return new URL(named, this.ownerDocument.baseURI);
     } catch {
       return null;
     }
@@ -694,7 +737,11 @@ export class LusterView extends HTMLElement {
   }
 
   #options() {
-    return { metalLines: this.metalLines, withoutHiddenFaces: this.withoutHiddenFaces };
+    return {
+      metalLines: this.metalLines,
+      withoutHiddenFaces: this.withoutHiddenFaces,
+      reverse: { logo: this.reverseLogo, text: this.reverseText },
+    };
   }
 
   #giveUp() {
@@ -727,6 +774,11 @@ export class LusterView extends HTMLElement {
     if (source === null) {
       const src = this.getAttribute('src');
       this.#report('failed', null, new LusterError('unreadableSource', `${src} is not a URL`));
+      return;
+    }
+    if (!this.reverseLogo && this.getAttribute('reverse-logo')) {
+      const logo = this.getAttribute('reverse-logo');
+      this.#report('failed', null, new LusterError('unreadableSource', `${logo} is not a URL`));
       return;
     }
     this.#report('minting', null, null);

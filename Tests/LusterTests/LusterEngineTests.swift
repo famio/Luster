@@ -79,6 +79,24 @@ private func badge(_ mark: String = #function) throws -> LusterSource {
     #expect(keys.count == 2)
 }
 
+@Test func theReverseIsEngraved() async throws {
+    let source = try badge()
+    let logo = LusterSource.svg(
+        #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0H9V9Z"/></svg>"#)
+    func key(_ reverse: LusterReverse) async throws -> String {
+        try await LusterEngine.mint(source, options: .init(reverse: reverse)).designKey
+    }
+    let keys = [
+        try await key(.init()),
+        try await key(.init(text: "2026.12.29")),
+        try await key(.init(text: "2026年12月29日")),
+        try await key(.init(logo: logo)),
+        try await key(.init(logo: logo, text: "2026.12.29")),
+    ]
+    #expect(Set(keys).count == keys.count)
+    await #expect(throws: LusterError.unsupportedText("山")) { try await key(.init(text: "1山")) }
+}
+
 @Test func askingTwiceWhileMintingSharesTheMint() async throws {
     let source = try badge()
     async let first = LusterEngine.mint(source)

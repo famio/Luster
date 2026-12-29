@@ -61,10 +61,33 @@ public struct LusterOptions: Sendable, Hashable {
     /// plated in the colours the document paints on them, each line in its
     /// stroke colour.
     public var metalLines: Bool
+    /// What is engraved on the badge's back: nothing unless given.
+    public var reverse: LusterReverse
 
-    public init(metalLines: Bool = false, withoutHiddenFaces: Bool = false) {
+    public init(
+        metalLines: Bool = false, withoutHiddenFaces: Bool = false,
+        reverse: LusterReverse = .init()
+    ) {
         self.metalLines = metalLines
         self.withoutHiddenFaces = withoutHiddenFaces
+        self.reverse = reverse
+    }
+}
+
+/// What is engraved on a badge's back, the logo over the text: cut into the
+/// metal, its floor polished where the back is satin.
+public struct LusterReverse: Sendable, Hashable {
+    /// An SVG, engraved wherever it paints: its colours do not matter, and
+    /// what it leaves clear stays standing.
+    public var logo: LusterSource?
+    /// The date the badge was earned, say. Printable ASCII, spaces, line
+    /// breaks and 年月日, at most 100 characters; anything else fails with
+    /// `LusterError.unsupportedText`.
+    public var text: String
+
+    public init(logo: LusterSource? = nil, text: String = "") {
+        self.logo = logo
+        self.text = text
     }
 }
 

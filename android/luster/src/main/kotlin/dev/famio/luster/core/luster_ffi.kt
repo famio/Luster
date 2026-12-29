@@ -2603,6 +2603,16 @@ internal data class MintOptions (
      * in the colours the document paints on them.
      */
     var `metalLines`: kotlin.Boolean
+    , 
+    /**
+     * An SVG engraved on the reverse, over the text; empty for none.
+     */
+    var `reverseLogo`: kotlin.ByteArray
+    , 
+    /**
+     * The text engraved on the reverse; empty for none.
+     */
+    var `reverseText`: kotlin.String
     
 ){
     
@@ -2621,17 +2631,23 @@ internal object FfiConverterTypeMintOptions: FfiConverterRustBuffer<MintOptions>
         return MintOptions(
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterString.read(buf),
         )
     }
 
     override fun allocationSize(value: MintOptions) = (
             FfiConverterBoolean.allocationSize(value.`withoutHiddenFaces`) +
-            FfiConverterBoolean.allocationSize(value.`metalLines`)
+            FfiConverterBoolean.allocationSize(value.`metalLines`) +
+            FfiConverterByteArray.allocationSize(value.`reverseLogo`) +
+            FfiConverterString.allocationSize(value.`reverseText`)
     )
 
     override fun write(value: MintOptions, buf: ByteBuffer) {
             FfiConverterBoolean.write(value.`withoutHiddenFaces`, buf)
             FfiConverterBoolean.write(value.`metalLines`, buf)
+            FfiConverterByteArray.write(value.`reverseLogo`, buf)
+            FfiConverterString.write(value.`reverseText`, buf)
     }
 }
 
@@ -3299,6 +3315,17 @@ internal sealed class LusterException: kotlin.Exception() {
             get() = ""
     }
     
+    /**
+     * The reverse's text has characters the engine has no outlines for.
+     */
+    class UnsupportedText(
+        
+        val `characters`: kotlin.String
+        ) : LusterException() {
+        override val message
+            get() = "characters=${ `characters` }"
+    }
+    
     class Cancelled(
         ) : LusterException() {
         override val message
@@ -3351,11 +3378,14 @@ internal object FfiConverterTypeLusterError : FfiConverterRustBuffer<LusterExcep
                 FfiConverterString.read(buf),
                 )
             3 -> LusterException.NothingToMint()
-            4 -> LusterException.Cancelled()
-            5 -> LusterException.Internal(
+            4 -> LusterException.UnsupportedText(
                 FfiConverterString.read(buf),
                 )
-            6 -> LusterException.InvalidLighting(
+            5 -> LusterException.Cancelled()
+            6 -> LusterException.Internal(
+                FfiConverterString.read(buf),
+                )
+            7 -> LusterException.InvalidLighting(
                 FfiConverterString.read(buf),
                 )
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
@@ -3377,6 +3407,11 @@ internal object FfiConverterTypeLusterError : FfiConverterRustBuffer<LusterExcep
             is LusterException.NothingToMint -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
+            )
+            is LusterException.UnsupportedText -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`characters`)
             )
             is LusterException.Cancelled -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
@@ -3411,17 +3446,22 @@ internal object FfiConverterTypeLusterError : FfiConverterRustBuffer<LusterExcep
                 buf.putInt(3)
                 Unit
             }
-            is LusterException.Cancelled -> {
+            is LusterException.UnsupportedText -> {
                 buf.putInt(4)
+                FfiConverterString.write(value.`characters`, buf)
+                Unit
+            }
+            is LusterException.Cancelled -> {
+                buf.putInt(5)
                 Unit
             }
             is LusterException.Internal -> {
-                buf.putInt(5)
+                buf.putInt(6)
                 FfiConverterString.write(value.`reason`, buf)
                 Unit
             }
             is LusterException.InvalidLighting -> {
-                buf.putInt(6)
+                buf.putInt(7)
                 FfiConverterString.write(value.`reason`, buf)
                 Unit
             }

@@ -25,7 +25,7 @@ class FakeWorker {
 }
 
 const doc = (n) => new TextEncoder().encode(`<svg id="${n}"/>`);
-const plain = { withoutHiddenFaces: false, metalLines: false };
+const plain = { withoutHiddenFaces: false, metalLines: false, reverse: { logo: new Uint8Array(), text: '' } };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const fresh = (how = {}) => {
   FakeWorker.all = [];
@@ -48,6 +48,15 @@ test('the options are part of the key', async () => {
   mints.request(doc(1), plain);
   mints.request(doc(1), { ...plain, metalLines: true });
   assert.equal(FakeWorker.all.length, 2);
+});
+
+test('what is engraved on the reverse is part of the key', async () => {
+  const mints = fresh({ running: 9 });
+  const dated = (text, logo = []) => ({ ...plain, reverse: { logo: new Uint8Array(logo), text } });
+  for (const options of [plain, dated('1'), dated('2'), dated('1', [1]), dated('1', [2])]) mints.request(doc(1), options);
+  assert.equal(FakeWorker.all.length, 5);
+  mints.request(doc(1), dated('1', [2]));
+  assert.equal(FakeWorker.all.length, 5);
 });
 
 test('two at once, the rest in turn', async () => {

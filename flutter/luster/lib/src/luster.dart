@@ -88,9 +88,10 @@ final class Minting {
   /// [cancel] has been called.
   Future<LusterBadge> badge() async {
     final svg = await source.load();
+    final logo = await options.reverse.logo?.load() ?? Uint8List(0);
     await Luster.init();
     if (_cancelled) throw const MintCancelled();
-    final request = _request = rust.MintRequest(svg: svg, options: options.engine);
+    final request = _request = rust.MintRequest(svg: svg, options: options._engine(logo));
     try {
       return LusterBadge._(await request.badge());
     } on rust.LusterError catch (e) {
@@ -225,6 +226,9 @@ enum LusterErrorKind {
   /// The SVG draws nothing a badge can be made of.
   nothingToMint,
 
+  /// The reverse's text has characters the engine has no outlines for.
+  unsupportedText,
+
   /// The source is larger than [LusterSource.maximumBytes].
   tooLarge,
 
@@ -252,6 +256,7 @@ final class LusterException implements Exception {
         rust.LusterErrorKind.invalidSvg => LusterErrorKind.invalidSvg,
         rust.LusterErrorKind.inputTooComplex => LusterErrorKind.inputTooComplex,
         rust.LusterErrorKind.nothingToMint => LusterErrorKind.nothingToMint,
+        rust.LusterErrorKind.unsupportedText => LusterErrorKind.unsupportedText,
         // Minting turns the engine's cancellation into MintCancelled.
         rust.LusterErrorKind.cancelled ||
         rust.LusterErrorKind.internal => LusterErrorKind.engineFailure,
@@ -336,7 +341,11 @@ enum LusterEntrance {
 /// A badge is the art's silhouette in metal, its fills set into it as enamel
 /// that runs on to the edge, recessed below the metal its lines stand in.
 final class LusterOptions {
-  const LusterOptions({this.metalLines = false, this.withoutHiddenFaces = false});
+  const LusterOptions({
+    this.metalLines = false,
+    this.withoutHiddenFaces = false,
+    this.reverse = const LusterReverse(),
+  });
 
   /// Leave out the faces no view can see. Worth it for a badge being sent
   /// somewhere, not for one on screen.
@@ -347,17 +356,47 @@ final class LusterOptions {
   /// stroke colour.
   final bool metalLines;
 
-  rust.MintOptions get engine =>
-      rust.MintOptions(withoutHiddenFaces: withoutHiddenFaces, metalLines: metalLines);
+  /// What is engraved on the badge's back: nothing unless given.
+  final LusterReverse reverse;
+
+  rust.MintOptions _engine(Uint8List logo) => rust.MintOptions(
+    withoutHiddenFaces: withoutHiddenFaces,
+    metalLines: metalLines,
+    reverseLogo: logo,
+    reverseText: reverse.text,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is LusterOptions &&
       other.withoutHiddenFaces == withoutHiddenFaces &&
-      other.metalLines == metalLines;
+      other.metalLines == metalLines &&
+      other.reverse == reverse;
 
   @override
-  int get hashCode => Object.hash(withoutHiddenFaces, metalLines);
+  int get hashCode => Object.hash(withoutHiddenFaces, metalLines, reverse);
+}
+
+/// What is engraved on a badge's back, the logo over the text: cut into the
+/// metal, its floor polished where the back is satin.
+final class LusterReverse {
+  const LusterReverse({this.logo, this.text = ''});
+
+  /// An SVG, engraved wherever it paints: its colours do not matter, and what
+  /// it leaves clear stays standing.
+  final LusterSource? logo;
+
+  /// The date the badge was earned, say. Printable ASCII, spaces, line breaks
+  /// and 年月日, at most 100 characters; anything else fails with
+  /// [LusterErrorKind.unsupportedText].
+  final String text;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LusterReverse && other.logo == logo && other.text == text;
+
+  @override
+  int get hashCode => Object.hash(logo, text);
 }
 
 /// How the badge is lit and plated. Changing it re-lights and re-plates; it

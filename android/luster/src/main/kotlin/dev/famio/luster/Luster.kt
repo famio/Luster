@@ -10,6 +10,8 @@ import dev.famio.luster.core.silver
 import dev.famio.luster.core.version
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /** The metal's colour, sRGB 0…1. */
@@ -46,6 +48,26 @@ data class LusterOptions(
      * triangles do.
      */
     val withoutHiddenFaces: Boolean = false,
+    /** What is engraved on the badge's back: nothing unless given. */
+    val reverse: LusterReverse = LusterReverse(),
+)
+
+/**
+ * What is engraved on a badge's back, the logo over the text: cut into the
+ * metal, its floor polished where the back is satin.
+ */
+data class LusterReverse(
+    /**
+     * An SVG, engraved wherever it paints: its colours do not matter, and
+     * what it leaves clear stays standing.
+     */
+    val logo: LusterSource? = null,
+    /**
+     * The date the badge was earned, say. Printable ASCII, spaces, line breaks
+     * and 年月日, at most 100 characters; anything else fails with
+     * [LusterException.UnsupportedText].
+     */
+    val text: String = "",
 )
 
 /**
@@ -126,9 +148,18 @@ object Luster {
      * @throws LusterException when the document, its source or the engine fails.
      */
     suspend fun mint(source: LusterSource, options: LusterOptions = LusterOptions()): LusterBadge {
-        val svg = source.load()
+        val (svg, logo) = coroutineScope {
+            val logo = async { options.reverse.logo?.load() ?: ByteArray(0) }
+            source.load() to logo.await()
+        }
+        val asked = MintOptions(
+            withoutHiddenFaces = options.withoutHiddenFaces,
+            metalLines = options.metalLines,
+            reverseLogo = logo,
+            reverseText = options.reverse.text,
+        )
         // Closing the request gives it up, if it has not come by then.
-        return MintRequest(svg, MintOptions(options.withoutHiddenFaces, options.metalLines)).use { request ->
+        return MintRequest(svg, asked).use { request ->
             try {
                 LusterBadge(request.badge())
             } catch (e: dev.famio.luster.core.LusterException) {
@@ -152,6 +183,7 @@ internal fun dev.famio.luster.core.LusterException.translated(): Exception = whe
     is dev.famio.luster.core.LusterException.InvalidSvg -> LusterException.InvalidSvg(reason)
     is dev.famio.luster.core.LusterException.InputTooComplex -> LusterException.InputTooComplex(reason)
     is dev.famio.luster.core.LusterException.NothingToMint -> LusterException.NothingToMint()
+    is dev.famio.luster.core.LusterException.UnsupportedText -> LusterException.UnsupportedText(characters)
     is dev.famio.luster.core.LusterException.Internal -> LusterException.EngineFailure(reason)
     is dev.famio.luster.core.LusterException.InvalidLighting -> LusterException.InvalidLighting(reason)
     is dev.famio.luster.core.LusterException.Cancelled -> CancellationException("the mint was given up")

@@ -352,6 +352,9 @@ enum LusterErrorKind {
   invalidSvg,
   inputTooComplex,
   nothingToMint,
+
+  /// The reverse's text has characters the engine has no outlines for.
+  unsupportedText,
   cancelled,
 
   /// Dart's `LusterErrorKind.engineFailure`.
@@ -419,10 +422,25 @@ class MintOptions {
   final bool withoutHiddenFaces;
   final bool metalLines;
 
-  const MintOptions({required this.withoutHiddenFaces, required this.metalLines});
+  /// An SVG engraved on the reverse, over the text; empty for none.
+  final Uint8List reverseLogo;
+
+  /// The text engraved on the reverse; empty for none.
+  final String reverseText;
+
+  const MintOptions({
+    required this.withoutHiddenFaces,
+    required this.metalLines,
+    required this.reverseLogo,
+    required this.reverseText,
+  });
 
   @override
-  int get hashCode => withoutHiddenFaces.hashCode ^ metalLines.hashCode;
+  int get hashCode =>
+      withoutHiddenFaces.hashCode ^
+      metalLines.hashCode ^
+      reverseLogo.hashCode ^
+      reverseText.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -430,7 +448,9 @@ class MintOptions {
       other is MintOptions &&
           runtimeType == other.runtimeType &&
           withoutHiddenFaces == other.withoutHiddenFaces &&
-          metalLines == other.metalLines;
+          metalLines == other.metalLines &&
+          reverseLogo == other.reverseLogo &&
+          reverseText == other.reverseText;
 }
 
 /// sRGB, straight alpha.

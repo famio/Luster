@@ -1122,9 +1122,10 @@ impl SseDecode for crate::api::luster::LusterErrorKind {
             0 => crate::api::luster::LusterErrorKind::InvalidSvg,
             1 => crate::api::luster::LusterErrorKind::InputTooComplex,
             2 => crate::api::luster::LusterErrorKind::NothingToMint,
-            3 => crate::api::luster::LusterErrorKind::Cancelled,
-            4 => crate::api::luster::LusterErrorKind::Internal,
-            5 => crate::api::luster::LusterErrorKind::InvalidLighting,
+            3 => crate::api::luster::LusterErrorKind::UnsupportedText,
+            4 => crate::api::luster::LusterErrorKind::Cancelled,
+            5 => crate::api::luster::LusterErrorKind::Internal,
+            6 => crate::api::luster::LusterErrorKind::InvalidLighting,
             _ => unreachable!("Invalid variant for LusterErrorKind: {}", inner),
         };
     }
@@ -1170,9 +1171,13 @@ impl SseDecode for crate::api::luster::MintOptions {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_withoutHiddenFaces = <bool>::sse_decode(deserializer);
         let mut var_metalLines = <bool>::sse_decode(deserializer);
+        let mut var_reverseLogo = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_reverseText = <String>::sse_decode(deserializer);
         return crate::api::luster::MintOptions {
             without_hidden_faces: var_withoutHiddenFaces,
             metal_lines: var_metalLines,
+            reverse_logo: var_reverseLogo,
+            reverse_text: var_reverseText,
         };
     }
 }
@@ -1656,9 +1661,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::luster::LusterErrorKind {
             Self::InvalidSvg => 0.into_dart(),
             Self::InputTooComplex => 1.into_dart(),
             Self::NothingToMint => 2.into_dart(),
-            Self::Cancelled => 3.into_dart(),
-            Self::Internal => 4.into_dart(),
-            Self::InvalidLighting => 5.into_dart(),
+            Self::UnsupportedText => 3.into_dart(),
+            Self::Cancelled => 4.into_dart(),
+            Self::Internal => 5.into_dart(),
+            Self::InvalidLighting => 6.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -1726,6 +1732,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::luster::MintOptions {
         [
             self.without_hidden_faces.into_into_dart().into_dart(),
             self.metal_lines.into_into_dart().into_dart(),
+            self.reverse_logo.into_into_dart().into_dart(),
+            self.reverse_text.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2229,9 +2237,10 @@ impl SseEncode for crate::api::luster::LusterErrorKind {
                 crate::api::luster::LusterErrorKind::InvalidSvg => 0,
                 crate::api::luster::LusterErrorKind::InputTooComplex => 1,
                 crate::api::luster::LusterErrorKind::NothingToMint => 2,
-                crate::api::luster::LusterErrorKind::Cancelled => 3,
-                crate::api::luster::LusterErrorKind::Internal => 4,
-                crate::api::luster::LusterErrorKind::InvalidLighting => 5,
+                crate::api::luster::LusterErrorKind::UnsupportedText => 3,
+                crate::api::luster::LusterErrorKind::Cancelled => 4,
+                crate::api::luster::LusterErrorKind::Internal => 5,
+                crate::api::luster::LusterErrorKind::InvalidLighting => 6,
                 _ => {
                     unimplemented!("");
                 }
@@ -2277,6 +2286,8 @@ impl SseEncode for crate::api::luster::MintOptions {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.without_hidden_faces, serializer);
         <bool>::sse_encode(self.metal_lines, serializer);
+        <Vec<u8>>::sse_encode(self.reverse_logo, serializer);
+        <String>::sse_encode(self.reverse_text, serializer);
     }
 }
 

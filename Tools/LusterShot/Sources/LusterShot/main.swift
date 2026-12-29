@@ -3,7 +3,8 @@ import Foundation
 import Luster
 
 /// `LusterShot out.png art.svg [--metal-lines] [--off | --lighting showcase|off|studio.json]
-///            [--grayscale 0] [--background 0b0b0c] [--size 768] [--spin -20] [--tilt 7]`
+///            [--grayscale 0] [--background 0b0b0c] [--size 768] [--spin -20] [--tilt 7]
+///            [--reverse-logo logo.svg] [--reverse-text 2026.12.29]`
 ///
 /// Renders one badge with the Rust engine and writes a PNG, so that what it
 /// builds can be looked at, and compared, without opening a window. The
@@ -45,7 +46,11 @@ func run() async {
     func value(_ flag: String, _ fallback: Double) -> Double {
         string(flag).flatMap(Double.init) ?? fallback
     }
-    let options = LusterOptions(metalLines: arguments.contains("--metal-lines"))
+    let options = LusterOptions(
+        metalLines: arguments.contains("--metal-lines"),
+        reverse: LusterReverse(
+            logo: string("--reverse-logo").map { .url(URL(fileURLWithPath: $0)) },
+            text: string("--reverse-text") ?? ""))
     var lighting: LusterLighting = arguments.contains("--off") ? .off : .showcase
     if let asked = string("--lighting") {
         do {

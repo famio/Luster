@@ -13,6 +13,8 @@ export type LusterErrorKind =
   | 'inputTooComplex'
   /** The SVG draws nothing a badge can be made of. */
   | 'nothingToMint'
+  /** The reverse's text has characters the engine has no outlines for. */
+  | 'unsupportedText'
   /** The source is larger than `Luster.maximumBytes`. */
   | 'tooLarge'
   /** The URL could not be fetched. */
@@ -29,6 +31,18 @@ export class LusterError extends Error {
   readonly kind: LusterErrorKind;
 }
 
+/** What is engraved on a badge's back, the logo over the text: cut into the
+ *  metal, its floor polished where the back is satin. */
+export interface LusterReverse {
+  /** An SVG, a source as the badge's own is. It is engraved wherever it
+   *  paints, whatever the colour, and what it leaves clear stays standing. */
+  logo?: LusterSource | null;
+  /** The date the badge was earned, say. Printable ASCII, spaces, line breaks
+   *  and 年月日, at most 100 characters; anything else fails with
+   *  `unsupportedText`. */
+  text?: string | null;
+}
+
 export interface MintOptions {
   /** Leave out the triangles no view can see: a smaller badge to send on, at
    *  the cost of the work to find them. */
@@ -36,6 +50,8 @@ export interface MintOptions {
   /** Leave the lines and the edge's top in the metal, rather than plate them
    *  in the colours the document paints on them. */
   metalLines?: boolean;
+  /** What is engraved on the back: nothing unless given. */
+  reverse?: LusterReverse | null;
   /** Gives the badge up: the promise rejects with the signal's reason, and the
    *  mint stops once no one else is waiting for it. */
   signal?: AbortSignal;

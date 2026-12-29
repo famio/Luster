@@ -1,0 +1,514 @@
+//! The reverse's engraving: a logo and a line of text cut into the plate.
+//!
+//! A hollow with upright walls hardly shows: seen head-on, its floor faces the
+//! same way as the metal round it and shines the same. So the walls lean, to
+//! catch the light as the badge turns, and the floor is polished where the
+//! reverse is satin.
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use kurbo::{Affine, BezPath, Point};
+
+use crate::geom::boolean::{self, Rule};
+use crate::geom::islands;
+use crate::geom::path::{self, Contours};
+use crate::model::Reverse;
+use crate::svg::read;
+use crate::{CancelToken, Error};
+
+use super::consts::SPECKS;
+
+/// How deep the engraving goes. The enamel's sides reach down to 0.0065 over
+/// the reverse, and a floor any nearer would let them through.
+pub const DEPTH: f32 = 0.005;
+/// How far its walls lean in from top to floor, at most.
+const BEVEL: f64 = 0.0028;
+/// The most of a stroke's width one wall takes, so that a thin stroke keeps
+/// some floor to shine.
+const BEVEL_SHARE: f64 = 0.22;
+/// How far the engraving keeps from the plate's edge.
+const MARGIN: f64 = 0.03;
+
+// The layout, in capitals' heights.
+/// The box a logo is fitted in: this wide, or this much of the text's width
+/// where that is more, and this tall against its width.
+const LOGO_WIDTH: f64 = 9.0;
+const LOGO_SHARE: f64 = 0.7;
+const LOGO_TALL: f64 = 0.62;
+const LOGO_GAP: f64 = 1.3;
+/// How much larger the logo and the text have to come out side by side for
+/// that to be how they are set.
+const MUCH_LARGER: f64 = 1.4;
+/// Beside the text, the logo is this tall, and a line more for each after
+/// the first.
+const BESIDE_TALL: f64 = 1.9;
+const BESIDE_GAP: f64 = 0.9;
+const LINE: f64 = 1.75;
+const TRACKING: f64 = 0.07;
+const SPACE: f64 = 0.4;
+
+/// The most of the plate the engraving takes, across and down, and the
+/// tallest its capitals stand, in badge units: a short word would otherwise
+/// fill the reverse.
+const LARGEST: (f64, f64) = (0.62, 0.62);
+const TALLEST: f64 = 0.06;
+/// The longest text taken: more would be too small to read.
+pub const MAX_TEXT: usize = 100;
+
+/// A region cut into the reverse, and how far its walls lean in.
+#[derive(Clone, Debug)]
+pub struct Hollow {
+    pub rings: Contours,
+    pub bevel: f64,
+}
+
+/// What is cut into the plate of `plate`: nothing if there is nothing to cut
+/// or no room for it.
+pub fn engraving(plate: &Contours, reverse: &Reverse, cancel: &CancelToken) -> Result<Vec<Hollow>, Error> {
+    let text = Text::set(&reverse.text)?;
+    let logo = if reverse.logo.is_empty() { None } else { Some(logo(&reverse.logo, cancel)?) };
+    cancel.check()?;
+    // Seen from behind, the plate's left is its right.
+    let mirror = Affine::scale_non_uniform(-1.0, 1.0);
+    let room = boolean::inset(plate, MARGIN);
+    let Some(room_seen) = Room::new(&place(&room, mirror)) else { return Ok(Vec::new()) };
+    let fitted = |beside: bool| {
+        let block = lay_out(logo.as_ref(), &text, beside);
+        let size = path::bounds(&block.iter().flat_map(Part::bounds).collect())?;
+        let (center, scale) = room_seen.place_for(size.width(), size.height())?;
+        Some((block, size, center, scale))
+    };
+    // The logo over the text, unless the badge is so wide and low that beside
+    // it they are much larger.
+    let over = fitted(false);
+    let beside = if logo.is_some() && !text.letters.is_empty() { fitted(true) } else { None };
+    let largest = |fit: &Option<(_, _, _, f64)>| fit.as_ref().map_or(0.0, |(_, _, _, scale)| *scale);
+    let chosen = if largest(&beside) > largest(&over) * MUCH_LARGER { beside } else { over };
+    let Some((block, size, center, scale)) = chosen else { return Ok(Vec::new()) };
+    let placement = mirror
+        * Affine::translate(center.to_vec2())
+        * Affine::scale(scale)
+        * Affine::translate(-size.center().to_vec2());
+    let mut shape: Contours = Vec::new();
+    for part in &block {
+        shape.extend(part.placed(placement));
+    }
+    // The room is measured on a coarse grid; this holds the engraving to it.
+    let shape = boolean::intersection(&boolean::simplify(&shape, Rule::NonZero), &room, Rule::NonZero);
+    Ok(islands::split(&shape, SPECKS)
+        .into_iter()
+        .map(|island| {
+            let rings = island.rings();
+            let bevel = BEVEL.min(BEVEL_SHARE * mean_width(&rings));
+            Hollow { rings, bevel }
+        })
+        .collect())
+}
+
+/// One thing the engraving is made of: in capitals' heights, y up.
+enum Part {
+    /// Flattened already, as the document was read.
+    Logo(Contours),
+    /// A letter, still curves, to be flattened at the size it is cut.
+    Letter(BezPath),
+}
+
+impl Part {
+    /// Its bounds' corners, as a ring.
+    fn bounds(&self) -> Option<Vec<Point>> {
+        let b = match self {
+            Part::Logo(rings) => path::bounds(rings)?,
+            Part::Letter(path) => kurbo::Shape::bounding_box(path),
+        };
+        Some(vec![Point::new(b.x0, b.y0), Point::new(b.x1, b.y0), Point::new(b.x1, b.y1), Point::new(b.x0, b.y1)])
+    }
+
+    fn placed(&self, placement: Affine) -> Contours {
+        match self {
+            Part::Logo(rings) => place(rings, placement),
+            Part::Letter(path) => {
+                boolean::simplify(&path::contours(&(placement * path.clone()), path::TOLERANCE), Rule::NonZero)
+            }
+        }
+    }
+}
+
+/// `rings` moved, and wound as `simplify` leaves them, which a mirror would
+/// turn about.
+fn place(rings: &Contours, placement: Affine) -> Contours {
+    let placed = rings.iter().map(|ring| ring.iter().map(|p| placement * *p).collect()).collect();
+    boolean::simplify(&placed, Rule::NonZero)
+}
+
+/// Everything a logo paints, as one region: its colours do not matter, and
+/// what it leaves clear stays standing.
+fn logo(svg: &[u8], cancel: &CancelToken) -> Result<Contours, Error> {
+    let of_the_logo = |reason: String| format!("the reverse's logo: {reason}");
+    let document = read::read(svg, cancel).map_err(|e| match e {
+        Error::InvalidSvg(reason) => Error::InvalidSvg(of_the_logo(reason)),
+        Error::InputTooComplex(reason) => Error::InputTooComplex(of_the_logo(reason)),
+        other => other,
+    })?;
+    let painted: Contours = document
+        .elements
+        .iter()
+        .filter(|element| element.color.is_some())
+        .flat_map(|element| element.rings.iter().cloned())
+        .collect();
+    // Each element's rings are wound alike, outers one way and holes the
+    // other, so one pass unites them and no hole cuts into a neighbour.
+    let united = boolean::simplify(&painted, Rule::NonZero);
+    match path::bounds(&united) {
+        Some(b) if b.width() > 0.0 && b.height() > 0.0 => Ok(united),
+        _ => Err(Error::InvalidSvg(of_the_logo("it draws nothing".into()))),
+    }
+}
+
+/// Lines of letters, in capitals' heights: the first baseline at 0, each line
+/// centred on 0.
+struct Text {
+    letters: Vec<BezPath>,
+    width: f64,
+    /// How far the last baseline is under the first.
+    drop: f64,
+}
+
+impl Text {
+    fn set(text: &str) -> Result<Text, Error> {
+        if text.chars().count() > MAX_TEXT {
+            return Err(Error::InputTooComplex(format!("the reverse's text is longer than {MAX_TEXT} characters")));
+        }
+        let glyphs = glyphs();
+        let mut unknown: Vec<char> = Vec::new();
+        let mut set = Text { letters: Vec::new(), width: 0.0, drop: 0.0 };
+        for (row, line) in text.trim().lines().enumerate() {
+            let mut letters: Vec<(f64, &BezPath)> = Vec::new();
+            let mut pen = 0.0;
+            for c in line.trim().chars() {
+                // A date written by the system can hold a space of any kind.
+                if c.is_whitespace() {
+                    pen += SPACE;
+                } else if let Some((advance, path)) = glyphs.get(&c) {
+                    letters.push((pen, path));
+                    pen += advance + TRACKING;
+                } else if !unknown.contains(&c) {
+                    unknown.push(c);
+                }
+            }
+            let width = (pen - TRACKING).max(0.0);
+            let down = -(row as f64) * LINE;
+            set.letters.extend(
+                letters.into_iter().map(|(at, path)| Affine::translate((at - width / 2.0, down)) * path.clone()),
+            );
+            set.width = set.width.max(width);
+            set.drop = -down;
+        }
+        if !unknown.is_empty() {
+            let unknown: String = unknown.into_iter().collect();
+            return Err(Error::UnsupportedText(unknown));
+        }
+        Ok(set)
+    }
+}
+
+/// Each character's advance and outline, in capitals' heights.
+fn glyphs() -> &'static HashMap<char, (f64, BezPath)> {
+    static GLYPHS: OnceLock<HashMap<char, (f64, BezPath)>> = OnceLock::new();
+    GLYPHS.get_or_init(|| {
+        include_str!("reverse-glyphs.txt")
+            .lines()
+            .filter_map(|line| {
+                let mut fields = line.splitn(3, ' ');
+                let code = u32::from_str_radix(fields.next()?, 16).ok()?;
+                let advance: f64 = fields.next()?.parse().ok()?;
+                let outline = BezPath::from_svg(fields.next()?).ok()?;
+                Some((char::from_u32(code)?, (advance / 1000.0, Affine::scale(0.001) * outline)))
+            })
+            .collect()
+    })
+}
+
+/// The logo over the text, both centred on x = 0; or, `beside`, to the left of
+/// it and as tall as its lines.
+fn lay_out(logo: Option<&Contours>, text: &Text, beside: bool) -> Vec<Part> {
+    let mut parts: Vec<Part> = Vec::new();
+    if let Some((rings, b)) = logo.and_then(|rings| path::bounds(rings).map(|b| (rings, b))) {
+        let (width, tall) = if beside {
+            (LOGO_WIDTH, BESIDE_TALL + text.drop)
+        } else {
+            let width = LOGO_WIDTH.max(LOGO_SHARE * text.width);
+            (width, width * LOGO_TALL)
+        };
+        let scale = (width / b.width()).min(tall / b.height());
+        let middle = if beside {
+            let half = b.width() * scale / 2.0;
+            Point::new(-text.width / 2.0 - BESIDE_GAP - half, (1.0 - text.drop) / 2.0)
+        } else {
+            Point::new(0.0, 1.0 + LOGO_GAP + b.height() * scale / 2.0)
+        };
+        // A document's y runs down.
+        let placement = Affine::translate(middle.to_vec2())
+            * Affine::scale_non_uniform(scale, -scale)
+            * Affine::translate(-b.center().to_vec2());
+        parts.push(Part::Logo(place(rings, placement)));
+    }
+    parts.extend(text.letters.iter().cloned().map(Part::Letter));
+    parts
+}
+
+/// Cells along the longer side of the grid room is looked for on.
+const GRID: usize = 96;
+/// Of the places that have nearly this much of the most room, the one nearest
+/// the middle is taken.
+const NEARLY: f64 = 0.97;
+/// How much of the room it is given a block takes, where that is less than it
+/// might: some air round it.
+const AIR: f64 = 0.92;
+
+/// The plate as cells, each solid or not.
+struct Room {
+    frame: kurbo::Rect,
+    cell: f64,
+    columns: usize,
+    rows: usize,
+    /// How many solid cells lie before each corner, so that a rectangle's are
+    /// counted from four of them.
+    before: Vec<u32>,
+}
+
+impl Room {
+    fn new(rings: &Contours) -> Option<Room> {
+        let frame = path::bounds(rings)?;
+        let cell = frame.width().max(frame.height()) / GRID as f64;
+        if cell <= 0.0 {
+            return None;
+        }
+        let (columns, rows) = ((frame.width() / cell).ceil() as usize, (frame.height() / cell).ceil() as usize);
+        let mut before = vec![0u32; (columns + 1) * (rows + 1)];
+        for row in 0..rows {
+            let crossings = crossings(rings, frame.y0 + (row as f64 + 0.5) * cell);
+            let mut along = 0;
+            for column in 0..columns {
+                let x = frame.x0 + (column as f64 + 0.5) * cell;
+                along += u32::from(crossings.iter().filter(|c| **c < x).count() % 2 == 1);
+                before[(row + 1) * (columns + 1) + column + 1] = before[row * (columns + 1) + column + 1] + along;
+            }
+        }
+        Some(Room { frame, cell, columns, rows, before })
+    }
+
+    /// Whether a rectangle `width` by `height` round `p` holds only solid
+    /// cells; one smaller than a cell cannot be told, and does not.
+    fn fits(&self, p: Point, width: f64, height: f64) -> bool {
+        let f = &self.frame;
+        let (x0, x1) = (p.x - width / 2.0, p.x + width / 2.0);
+        let (y0, y1) = (p.y - height / 2.0, p.y + height / 2.0);
+        if x0 < f.x0 || y0 < f.y0 || x1 > f.x1 || y1 > f.y1 {
+            return false;
+        }
+        // The cells whose middles the rectangle holds.
+        let index = |v: f64| (v / self.cell - 0.5).ceil().max(0.0) as usize;
+        let (c0, c1) = (index(x0 - f.x0), index(x1 - f.x0).min(self.columns));
+        let (r0, r1) = (index(y0 - f.y0), index(y1 - f.y0).min(self.rows));
+        if c1 <= c0 || r1 <= r0 {
+            return false;
+        }
+        let at = |r: usize, c: usize| self.before[r * (self.columns + 1) + c];
+        (at(r1, c1) + at(r0, c0) - at(r0, c1) - at(r1, c0)) as usize == (c1 - c0) * (r1 - r0)
+    }
+
+    /// Where a block `width` by `height` goes, and how much it is scaled: in
+    /// the middle if it can be its full size there, and otherwise where there
+    /// is most room.
+    fn place_for(&self, width: f64, height: f64) -> Option<(Point, f64)> {
+        if !(width > 0.0 && height > 0.0) {
+            return None;
+        }
+        let frame = &self.frame;
+        let full = (LARGEST.0 * frame.width() / width).min(LARGEST.1 * frame.height() / height).min(TALLEST);
+        let middle = frame.center();
+        if self.fits(middle, width * full, height * full) {
+            return Some((middle, full));
+        }
+        let most = (frame.width() / width).min(frame.height() / height);
+        // How large it could be round `p`, by halves.
+        let room = |p: Point| -> f64 {
+            let (mut low, mut high) = (0.0, most);
+            for _ in 0..12 {
+                let half = (low + high) / 2.0;
+                if self.fits(p, width * half, height * half) { low = half } else { high = half }
+            }
+            low
+        };
+        let mut places: Vec<(Point, f64)> = vec![(middle, room(middle))];
+        for row in 0..self.rows {
+            for column in 0..self.columns {
+                let across = (column as f64 + 0.5) * self.cell;
+                let p = Point::new(frame.x0 + across, frame.y0 + (row as f64 + 0.5) * self.cell);
+                places.push((p, room(p)));
+            }
+        }
+        let best = places.iter().map(|(_, scale)| *scale).fold(0.0, f64::max);
+        places
+            .into_iter()
+            .filter(|(_, scale)| *scale > 0.0 && *scale >= best * NEARLY)
+            .min_by(|(a, _), (b, _)| (*a - middle).hypot2().total_cmp(&(*b - middle).hypot2()))
+            .map(|(p, scale)| (p, full.min(scale * AIR)))
+    }
+}
+
+/// Where `rings` cross the level `y`. A ring's inside lies between an odd one
+/// and the next.
+fn crossings(rings: &Contours, y: f64) -> Vec<f64> {
+    rings
+        .iter()
+        .flat_map(|ring| ring.iter().zip(ring.iter().cycle().skip(1)))
+        .filter(|(a, b)| (a.y > y) != (b.y > y))
+        .map(|(a, b)| a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x))
+        .collect()
+}
+
+/// A stroke's width, near enough: the area over half the outline's length.
+fn mean_width(rings: &Contours) -> f64 {
+    let area = path::signed_area(&path::from_contours(rings)).abs();
+    let length: f64 = rings
+        .iter()
+        .flat_map(|ring| ring.iter().zip(ring.iter().cycle().skip(1)))
+        .map(|(a, b)| crate::math::distance(*a, *b))
+        .sum();
+    if length > 0.0 { 2.0 * area / length } else { 0.0 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kurbo::Rect;
+
+    fn disc(radius: f64) -> Contours {
+        let path = kurbo::Shape::to_path(&kurbo::Circle::new((0.0, 0.0), radius), 1e-6);
+        boolean::simplify(&path::contours(&path, path::TOLERANCE), Rule::NonZero)
+    }
+
+    fn cut(plate: &Contours, logo: &str, text: &str) -> Vec<Hollow> {
+        let reverse = Reverse { logo: logo.as_bytes().into(), text: text.into() };
+        engraving(plate, &reverse, &CancelToken::new()).expect("an engraving")
+    }
+
+    fn bounds(hollows: &[Hollow]) -> Rect {
+        path::bounds(&hollows.iter().flat_map(|h| h.rings.iter().cloned()).collect()).expect("something cut")
+    }
+
+    /// A bar on the left of the document, taller than it is wide.
+    const LOGO: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 60">
+        <path d="M10 10H20V50H10Z M20 40H60V50H20Z" fill="#fff"/>
+    </svg>"##;
+
+    #[test]
+    fn every_character_promised_has_an_outline() {
+        let promised = (0x21u8..0x7f).map(char::from).chain("年月日".chars());
+        for c in promised {
+            let (advance, path) = glyphs().get(&c).unwrap_or_else(|| panic!("no outline for {c}"));
+            assert!(*advance > 0.0 && !path.is_empty(), "{c}");
+        }
+        assert_eq!(glyphs().len(), 97);
+    }
+
+    #[test]
+    fn a_date_is_cut_a_hollow_a_digit_inside_the_plate() {
+        let hollows = cut(&disc(0.45), "", "2026.12.29");
+        assert_eq!(hollows.len(), 10);
+        let b = bounds(&hollows);
+        assert!(b.center().to_vec2().hypot2() < 0.01 * 0.01, "{b:?}");
+        assert!(b.width() > 0.3 && b.width() < 0.6, "{b:?}");
+        assert!(hollows.iter().all(|h| h.bevel > 0.0 && h.bevel <= BEVEL));
+    }
+
+    #[test]
+    fn it_reads_from_behind() {
+        // The logo's upright bar is on its left, which from behind is the
+        // side x grows towards; its foot is down.
+        let hollows = cut(&disc(0.45), LOGO, "");
+        let b = bounds(&hollows);
+        let has = |x: f64, y: f64| hollows.iter().any(|h| path::inside(Point::new(x, y), &h.rings, false));
+        assert!(has(b.x1 - 0.02, b.y1 - 0.02), "the bar's top is seen on the left");
+        assert!(!has(b.x0 + 0.02, b.y1 - 0.02));
+        assert!(has(b.x0 + 0.02, b.y0 + 0.02), "the foot is at the bottom");
+    }
+
+    #[test]
+    fn the_logo_stands_over_the_text() {
+        let text = bounds(&cut(&disc(0.45), "", "-"));
+        assert!(text.height() < 0.05);
+        let both = cut(&disc(0.45), LOGO, "0123");
+        let logo = both.iter().map(|h| path::bounds(&h.rings).unwrap()).max_by(|a, b| a.area().total_cmp(&b.area())).unwrap();
+        let rest = both.iter().map(|h| path::bounds(&h.rings).unwrap()).filter(|b| b.y1 < logo.y0).count();
+        assert_eq!(rest, 4, "each digit is under the logo");
+    }
+
+    #[test]
+    fn on_a_low_wide_badge_the_logo_stands_beside_the_text() {
+        let strip = vec![vec![
+            Point::new(-0.5, -0.08),
+            Point::new(0.5, -0.08),
+            Point::new(0.5, 0.08),
+            Point::new(-0.5, 0.08),
+        ]];
+        let hollows = cut(&strip, LOGO, "2026.12.29");
+        let logo = hollows.iter().map(|h| path::bounds(&h.rings).unwrap()).max_by(|a, b| a.area().total_cmp(&b.area())).unwrap();
+        // On the left as seen from behind.
+        let left = hollows.iter().map(|h| path::bounds(&h.rings).unwrap()).filter(|b| b.x1 < logo.x0).count();
+        assert_eq!(left, 10);
+    }
+
+    #[test]
+    fn it_goes_where_there_is_room() {
+        // A disc on a thin stem: the middle of the whole is not the disc's.
+        let mut pin = disc(0.25);
+        pin.push(vec![Point::new(-0.02, -0.7), Point::new(0.02, -0.7), Point::new(0.02, 0.0), Point::new(-0.02, 0.0)]);
+        let b = bounds(&cut(&boolean::simplify(&pin, Rule::NonZero), LOGO, "2026.12.29"));
+        assert!(b.center().to_vec2().hypot2() < 0.03 * 0.03, "{b:?}");
+    }
+
+    #[test]
+    fn it_keeps_clear_of_a_hole_and_of_the_edge() {
+        let mut ring = disc(0.45);
+        ring.extend(disc(0.2).into_iter().map(|r| r.into_iter().rev().collect::<Vec<_>>()));
+        let ring = boolean::simplify(&ring, Rule::NonZero);
+        let hollows = cut(&ring, "", "2026.12.29");
+        assert_eq!(hollows.len(), 10, "whole digits, none cut short");
+        for p in hollows.iter().flat_map(|h| h.rings.iter().flatten()) {
+            let r = crate::math::length(p.to_vec2());
+            assert!((0.2 + MARGIN - 1e-3..0.45 - MARGIN + 1e-3).contains(&r), "{r}");
+        }
+    }
+
+    #[test]
+    fn a_character_with_no_outline_is_named() {
+        let reverse = Reverse { logo: Default::default(), text: "田中 12".into() };
+        let error = engraving(&disc(0.4), &reverse, &CancelToken::new()).unwrap_err();
+        assert_eq!(error, Error::UnsupportedText("田中".into()));
+    }
+
+    #[test]
+    fn any_kind_of_space_is_a_space() {
+        assert_eq!(cut(&disc(0.4), "", "1\u{202f}2").len(), 2);
+        assert!(cut(&disc(0.4), "", " \u{3000}\n").is_empty());
+    }
+
+    #[test]
+    fn text_on_two_lines_is_two_lines() {
+        let one = bounds(&cut(&disc(0.45), "", "ALEX"));
+        let two = bounds(&cut(&disc(0.45), "", "ALEX\n2026"));
+        assert!(two.height() > one.height() * 2.0);
+    }
+
+    #[test]
+    fn a_logo_that_is_none_says_whose_fault_it_is() {
+        let reverse = Reverse { logo: b"not svg"[..].into(), text: String::new() };
+        match engraving(&disc(0.4), &reverse, &CancelToken::new()) {
+            Err(Error::InvalidSvg(reason)) => assert!(reason.contains("logo"), "{reason}"),
+            other => panic!("{other:?}"),
+        }
+    }
+}
