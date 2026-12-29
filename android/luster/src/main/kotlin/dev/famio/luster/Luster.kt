@@ -64,8 +64,9 @@ data class LusterReverse(
     val logo: LusterSource? = null,
     /**
      * The date the badge was earned, say. Printable ASCII, spaces, line breaks
-     * and 年月日, at most 100 characters; anything else fails with
-     * [LusterException.UnsupportedText].
+     * and 年月日: any other character fails with
+     * [LusterException.UnsupportedText], and more than 100 of them with
+     * [LusterException.InputTooComplex].
      */
     val text: String = "",
 )

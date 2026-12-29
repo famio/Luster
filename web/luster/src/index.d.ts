@@ -38,8 +38,8 @@ export interface LusterReverse {
    *  paints, whatever the colour, and what it leaves clear stays standing. */
   logo?: LusterSource | null;
   /** The date the badge was earned, say. Printable ASCII, spaces, line breaks
-   *  and 年月日, at most 100 characters; anything else fails with
-   *  `unsupportedText`. */
+   *  and 年月日: any other character fails with `unsupportedText`, and more
+   *  than 100 of them with `inputTooComplex`. */
   text?: string | null;
 }
 

@@ -248,7 +248,7 @@ LusterOptions(reverse: LusterReverse(logo: LusterSource.svg(mark), text: '2026.1
 ```
 
 - **The text** can hold ASCII letters, digits and symbols, spaces, line breaks and
-  年月日, at most 100 characters. Luster carries their outlines, so they need no font and
+  年月日, at most 100 characters (`inputTooComplex` past that). Luster carries their outlines, so they need no font and
   look the same everywhere. Any other character, an accented letter included, fails with
   `unsupportedText`: outline it as part of the logo.
 - **The logo** is an SVG, engraved wherever it paints, whatever the colour; what it leaves
@@ -418,7 +418,9 @@ platform:
 
 | Case | Why |
 | --- | --- |
-| `invalidSvg`, `inputTooComplex`, `nothingToMint` | The document |
+| `invalidSvg`, `inputTooComplex` | The document, or what is engraved on the back |
+| `nothingToMint` | The document |
+| `unsupportedText` | The text for the back |
 | `tooLarge`, `unreadableSource` | Where it came from |
 | `engineFailure` | A bug |
 
@@ -589,7 +591,7 @@ See [the package's README](flutter/luster/README.md) for the setup.
 The engine runs in module workers and `<luster-view>` draws with three.js, which the
 page provides. Its settings are attributes: `src`, `metal`, `lighting`,
 `lighting-exposure` (EV), `lighting-rotation` (radians), `metal-lines` and
-`without-hidden-faces`; `resting-tilt`, `resting-spin`, `auto-rotate` and
+`without-hidden-faces`; `reverse-logo` (a URL) and `reverse-text`; `resting-tilt`, `resting-spin`, `auto-rotate` and
 `auto-rotate-speed`; `entrance` (`spin-left`, `spin-right`, `flip-up` or `flip-down`) and
 `entrance-duration` (seconds); and `momentum`, `zoomable` and `rotatable` (the apps'
 `rotationEnabled`), which are on unless set to `"false"`. See [the package's README](web/luster/README.md) for bundlers, CDNs and the

@@ -42,17 +42,27 @@ pub fn split(rings: &Contours, speck: f64) -> Vec<Island> {
     order.sort_by(|&a, &b| area(kept[b]).abs().total_cmp(&area(kept[a]).abs()));
 
     let mut islands: Vec<Island> = Vec::new();
+    // Each island's bounds: most are told apart by them alone.
+    let mut bounds: Vec<kurbo::Rect> = Vec::new();
     for index in order {
         let ring = kept[index];
         let point = interior(ring);
         // The smallest island that contains this ring owns it as a hole.
         let owner = islands
             .iter_mut()
-            .filter(|island| path::inside(point, &island.rings(), true))
-            .min_by(|a, b| area(&a.outer).abs().total_cmp(&area(&b.outer).abs()));
+            .zip(&bounds)
+            .filter(|(island, b)| {
+                (b.x0..=b.x1).contains(&point.x)
+                    && (b.y0..=b.y1).contains(&point.y)
+                    && path::inside(point, &island.rings(), true)
+            })
+            .min_by(|(a, _), (b, _)| area(&a.outer).abs().total_cmp(&area(&b.outer).abs()));
         match owner {
-            Some(island) => island.holes.push(ring.clone()),
-            None => islands.push(Island { outer: ring.clone(), holes: Vec::new() }),
+            Some((island, _)) => island.holes.push(ring.clone()),
+            None => {
+                bounds.push(path::bounds(std::slice::from_ref(ring).to_vec().as_ref()).unwrap_or_default());
+                islands.push(Island { outer: ring.clone(), holes: Vec::new() });
+            }
         }
     }
     islands

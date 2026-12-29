@@ -81,8 +81,9 @@ public struct LusterReverse: Sendable, Hashable {
     /// what it leaves clear stays standing.
     public var logo: LusterSource?
     /// The date the badge was earned, say. Printable ASCII, spaces, line
-    /// breaks and 年月日, at most 100 characters; anything else fails with
-    /// `LusterError.unsupportedText`.
+    /// breaks and 年月日: any other character fails with
+    /// `LusterError.unsupportedText`, and more than 100 of them with
+    /// `inputTooComplex`.
     public var text: String
 
     public init(logo: LusterSource? = nil, text: String = "") {

@@ -88,6 +88,7 @@ final class Minting {
   /// [cancel] has been called.
   Future<LusterBadge> badge() async {
     final svg = await source.load();
+    if (_cancelled) throw const MintCancelled();
     final logo = await options.reverse.logo?.load() ?? Uint8List(0);
     await Luster.init();
     if (_cancelled) throw const MintCancelled();
@@ -387,8 +388,9 @@ final class LusterReverse {
   final LusterSource? logo;
 
   /// The date the badge was earned, say. Printable ASCII, spaces, line breaks
-  /// and 年月日, at most 100 characters; anything else fails with
-  /// [LusterErrorKind.unsupportedText].
+  /// and 年月日: any other character fails with
+  /// [LusterErrorKind.unsupportedText], and more than 100 of them with
+  /// [LusterErrorKind.inputTooComplex].
   final String text;
 
   @override
