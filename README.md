@@ -181,27 +181,47 @@ on its own nor plays an entrance, and a flick does not keep it turning.
 `grayscale` takes the colour out of the badge and leaves its gloss and reflections as
 they are. It works on the finished picture, so every platform shows the same, and what
 is behind the badge keeps its colour. Changing it alone lights and plates nothing again,
-so an app can bring it from 1 to 0 frame by frame as the badge is earned.
+so an app can bring the colour back, frame by frame, as the badge is earned.
+
+**SwiftUI**
 
 ```swift
-LusterView(source: .url(url), appearance: LusterAppearance(grayscale: earned ? 0 : 1))
+LusterView(source: source, appearance: LusterAppearance(grayscale: earned ? 0 : 1))
+
+withAnimation(.easeOut(duration: 0.8)) { earned = true }  // as it is earned
 ```
+
+**Jetpack Compose**
 
 ```kotlin
-LusterView(source, appearance = LusterAppearance(grayscale = if (earned) 0f else 1f))
+val grayscale by animateFloatAsState(if (earned) 0f else 1f, tween(800))
+LusterView(source, appearance = LusterAppearance(grayscale = grayscale))
 ```
 
+**Flutter**
+
 ```dart
-LusterView(source: source, appearance: LusterAppearance(grayscale: earned ? 0 : 1))
+TweenAnimationBuilder<double>(
+  tween: Tween(end: earned ? 0 : 1),
+  duration: const Duration(milliseconds: 800),
+  builder: (context, grayscale, _) =>
+      LusterView(source: source, appearance: LusterAppearance(grayscale: grayscale)),
+)
 ```
+
+**Web**
 
 ```html
 <luster-view src="badge.svg" grayscale="1"></luster-view>
 ```
 
-Stills take it too, which suits a page of mostly unearned badges. A badge that is silver
-or grey to begin with looks nearly the same without its colour: show that it is not
-earned some other way as well, such as a lock or a word beside it.
+In UIKit, AppKit, Android Views and on the web, set the value each frame, with
+`CADisplayLink`, `ValueAnimator` or `requestAnimationFrame`, say.
+
+Stills take `grayscale` too, which suits a page of mostly unearned badges. A GLB is always in
+colour: it holds the badge's shape and materials, not a picture of it. A badge that is
+silver or grey to begin with looks nearly the same without its colour: show that it is
+not earned some other way as well, such as a lock or a word beside it.
 
 ### Lighting
 
