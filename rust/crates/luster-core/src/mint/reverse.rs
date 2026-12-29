@@ -58,10 +58,14 @@ pub const MAX_TEXT: usize = 100;
 
 /// The most opaque a logo's shape may be and still be taken for clear.
 const CLEAR: f32 = 0.02;
-/// The most outlines a logo may have, and the least of its square it may
-/// cover: a hairline would be lost, and still take up its room.
+/// The most outlines a logo may have, and the most points in them: each point
+/// is some six triangles of the badge.
 const MAX_PIECES: usize = 5_000;
+const MAX_POINTS: usize = 40_000;
+/// The least of its square a logo may cover, and its largest piece: a hairline
+/// or a dust of dots would be lost, and still take up its room.
 const THINNEST: f64 = 1e-3;
+const SMALLEST: f64 = 1e-5;
 
 /// A region cut into the reverse, and how far its walls lean in.
 #[derive(Clone, Debug)]
@@ -175,10 +179,17 @@ fn logo(svg: &[u8], cancel: &CancelToken) -> Result<Contours, Error> {
     if united.len() > MAX_PIECES {
         return Err(Error::InputTooComplex(of_the_logo(format!("more than {MAX_PIECES} pieces"))));
     }
-    let area = path::signed_area(&path::from_contours(&united)).abs();
-    match path::bounds(&united) {
-        Some(b) if area > THINNEST * b.width().max(b.height()).powi(2) => Ok(united),
-        _ => Err(Error::InvalidSvg(of_the_logo("it draws nothing that can be engraved".into()))),
+    if united.iter().map(Vec::len).sum::<usize>() > MAX_POINTS {
+        return Err(Error::InputTooComplex(of_the_logo(format!("more than {MAX_POINTS} points"))));
+    }
+    let covers = |rings: &Contours| path::signed_area(&path::from_contours(rings)).abs();
+    let area = covers(&united);
+    let largest = united.iter().map(|ring| covers(&vec![ring.clone()])).fold(0.0, f64::max);
+    let square = path::bounds(&united).map_or(0.0, |b| b.width().max(b.height()).powi(2));
+    if area > THINNEST * square && largest > SMALLEST * square {
+        Ok(united)
+    } else {
+        Err(Error::InvalidSvg(of_the_logo("it draws nothing that can be engraved".into())))
     }
 }
 
@@ -532,7 +543,7 @@ mod tests {
     }
 
     #[test]
-    fn a_logo_of_a_hairline_or_of_thousands_of_pieces_is_refused() {
+    fn a_logo_too_fine_or_too_dense_is_refused() {
         let refused = |art: &str| {
             let svg = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">{art}</svg>"##);
             let reverse = Reverse { logo: svg.into_bytes().into(), text: String::new() };
@@ -543,6 +554,13 @@ mod tests {
         let squares: String = (0..80 * 80).map(|i| format!("M{} {}h.6v.6h-.6z", i % 80, i / 80)).collect();
         let many = refused(&format!(r##"<path d="{squares}"/>"##));
         assert!(matches!(many, Error::InputTooComplex(_)), "{many:?}");
+        let dots = |r: f64| -> String {
+            (0..70 * 70).map(|i| format!(r##"<circle cx="{}" cy="{}" r="{r}"/>"##, i % 70, i / 70)).collect()
+        };
+        let dust = refused(&dots(0.05));
+        assert!(matches!(dust, Error::InvalidSvg(_)), "{dust:?}");
+        let halftone = refused(&dots(0.35));
+        assert!(matches!(halftone, Error::InputTooComplex(_)), "{halftone:?}");
     }
 
     #[test]
