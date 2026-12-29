@@ -187,9 +187,11 @@ fn roll_rings(rings: &Contours, slab: Slab) -> Vec<(Contours, f32)> {
 }
 
 mod dome;
+mod hollow;
 mod surface;
 
 pub use dome::dome;
+pub use hollow::hollow;
 use surface::*;
 
 #[cfg(test)]

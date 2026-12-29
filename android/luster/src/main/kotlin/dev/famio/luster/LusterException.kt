@@ -16,6 +16,10 @@ sealed class LusterException(message: String, cause: Throwable? = null) : Except
     /** The SVG draws nothing a badge can be made of. */
     class NothingToMint : LusterException("the SVG has nothing to mint")
 
+    /** The reverse's text holds [characters], which the engine has no outlines for. */
+    class UnsupportedText(val characters: String) :
+        LusterException("the reverse's text cannot be engraved: $characters")
+
     /** The source is larger than [LusterSource.MAXIMUM_BYTES]. */
     class TooLarge(val size: Long) :
         LusterException("the document is $size bytes; at most ${LusterSource.MAXIMUM_BYTES} are read")

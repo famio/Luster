@@ -2,10 +2,10 @@
 
 use crate::par::prelude::*;
 
-use crate::mesh::{MeshBuilder, dome, extrude_rolled};
+use crate::mesh::{MeshBuilder, dome, extrude_rolled, hollow};
 use crate::mint::{self as striking};
 use crate::{CancelToken, Error, design};
-pub use crate::model::{COPPER, ENAMEL_COLOR, GOLD, Material, MaterialRole, MintOptions, Rgba, SILVER};
+pub use crate::model::{COPPER, ENAMEL_COLOR, GOLD, Material, MaterialRole, MintOptions, Reverse, Rgba, SILVER};
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
@@ -97,6 +97,25 @@ fn struck_badge(data: &[u8], options: &MintOptions, cancel: &CancelToken) -> Res
             }
         };
         meshes[slot].1.append(mesh);
+    }
+    // The engraving's own faces, all of them in sight: hidden ones are looked
+    // for before, among pieces that are solid. Its walls are satin as the
+    // reverse is, and its floors polished as the badge's edge is.
+    if !struck.engraving.is_empty() {
+        let (mut walls, mut floors) = (MeshBuilder::new(), MeshBuilder::new());
+        let back = -striking::consts::BADGE_DEPTH / 2.0;
+        for cut in &struck.engraving {
+            cancel.check()?;
+            hollow(&cut.rings, back, back + striking::reverse::DEPTH, cut.bevel, &mut walls, &mut floors)?;
+        }
+        repeat_grit(&mut walls);
+        for (role, mesh) in [(MaterialRole::GoldBack, &walls), (MaterialRole::Plated, &floors)] {
+            if let Some((_, metal)) =
+                meshes.iter_mut().find(|(material, _)| struck.materials[*material as usize].role == role)
+            {
+                metal.append(mesh);
+            }
+        }
     }
 
     let submeshes = meshes
@@ -257,8 +276,15 @@ fn submesh(name: &str, material: u32, mesh: MeshBuilder) -> Submesh {
 /// the engine version.
 fn design_key(data: &[u8], options: &MintOptions) -> String {
     let flags = [options.metal_lines as u8, options.without_hidden_faces as u8];
+    // Only where something is engraved, and each with its length before it, so
+    // that no logo and text run together into another pair.
+    let reverse = &options.reverse;
+    let engraved = [reverse.logo.as_ref(), reverse.text.as_bytes()]
+        .into_iter()
+        .filter(|_| !reverse.is_empty())
+        .flat_map(|part| (part.len() as u64).to_le_bytes().into_iter().chain(part.iter().copied()));
     let mut h: u64 = 0xcbf29ce484222325;
-    for b in data.iter().copied().chain(flags).chain(crate::version().bytes()) {
+    for b in data.iter().copied().chain(flags).chain(engraved).chain(crate::version().bytes()) {
         h ^= b as u64;
         h = h.wrapping_mul(0x100000001b3);
     }
@@ -311,10 +337,11 @@ mod tests {
     /// shows through.
     #[test]
     fn every_triangle_turns_the_way_its_normals_point() {
-        for metal_lines in [false, true] {
+        for (metal_lines, text) in [(false, ""), (true, ""), (false, "No. 8\n2026.12.29")] {
+            let reverse = Reverse { text: text.into(), ..Reverse::default() };
             let badge = mint_with(
                 SQUARE_WITH_HOLE.as_bytes(),
-                &MintOptions { metal_lines, ..MintOptions::default() },
+                &MintOptions { metal_lines, reverse, ..MintOptions::default() },
                 &CancelToken::new(),
             )
             .unwrap();
@@ -380,13 +407,46 @@ mod tests {
 
     #[test]
     fn what_changes_the_badge_changes_its_key() {
-        let key = |options: MintOptions| {
-            mint_with(SQUARE_WITH_HOLE.as_bytes(), &options, &CancelToken::new()).unwrap().design_key
-        };
+        let key = |options: MintOptions| design_key(SQUARE_WITH_HOLE.as_bytes(), &options);
         let plain = key(MintOptions::default());
         assert_eq!(plain, key(MintOptions::default()));
         assert_ne!(plain, key(MintOptions { metal_lines: true, ..MintOptions::default() }));
         assert_ne!(plain, key(MintOptions { without_hidden_faces: true, ..MintOptions::default() }));
+        let dated = |text: &str| key(MintOptions { reverse: engraved(text), ..MintOptions::default() });
+        assert_ne!(plain, dated("2026.12.29"));
+        assert_ne!(dated("2026.12.29"), dated("2026.12.30"));
+    }
+
+    fn engraved(text: &str) -> Reverse {
+        Reverse { text: text.into(), ..Reverse::default() }
+    }
+
+    /// The face is the same badge's, and every point of the hollows lies
+    /// between the reverse and the enamel's sides.
+    #[test]
+    fn an_engraving_is_cut_into_the_reverse_alone() {
+        for without_hidden_faces in [false, true] {
+            let with = |reverse| {
+                let options = MintOptions { without_hidden_faces, reverse, ..MintOptions::default() };
+                mint_with(SQUARE_WITH_HOLE.as_bytes(), &options, &CancelToken::new()).unwrap()
+            };
+            let (plain, dated) = (with(Reverse::default()), with(engraved("2026.12.29")));
+            assert_eq!(plain.submeshes.len(), dated.submeshes.len(), "no new materials to draw");
+            for (a, b) in plain.submeshes.iter().zip(&dated.submeshes) {
+                assert_eq!((&a.name, a.min[2], a.max[2]), (&b.name, b.min[2], if b.name == "gold-back" { a.max[2] } else { b.max[2] }));
+                match b.name.as_str() {
+                    "gold" => {
+                        assert!(b.vertices.starts_with(&a.vertices), "the metal before the floors is the same");
+                        assert!(b.index_count > a.index_count, "the floors are polished");
+                    }
+                    "gold-back" => {
+                        let floor = -striking::consts::BADGE_DEPTH / 2.0 + striking::reverse::DEPTH;
+                        assert_eq!(b.max[2], floor, "the walls reach the floor");
+                    }
+                    _ => assert_eq!((&a.vertices, &a.indices), (&b.vertices, &b.indices)),
+                }
+            }
+        }
     }
 
     #[test]

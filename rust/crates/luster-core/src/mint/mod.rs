@@ -8,5 +8,6 @@ pub mod badge;
 pub mod consts;
 pub mod cloisonne;
 pub mod plate;
+pub mod reverse;
 
 pub use badge::{Piece, Struck, strike};

@@ -1703,6 +1703,14 @@ public struct MintOptions: Equatable, Hashable {
      * in the colours the document paints on them.
      */
     public var metalLines: Bool
+    /**
+     * An SVG engraved on the reverse, over the text; empty for none.
+     */
+    public var reverseLogo: Data
+    /**
+     * The text engraved on the reverse; empty for none.
+     */
+    public var reverseText: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -1714,9 +1722,17 @@ public struct MintOptions: Equatable, Hashable {
         /**
          * Leave the lines and the edge's top in the metal, rather than plate them
          * in the colours the document paints on them.
-         */metalLines: Bool) {
+         */metalLines: Bool, 
+        /**
+         * An SVG engraved on the reverse, over the text; empty for none.
+         */reverseLogo: Data, 
+        /**
+         * The text engraved on the reverse; empty for none.
+         */reverseText: String) {
         self.withoutHiddenFaces = withoutHiddenFaces
         self.metalLines = metalLines
+        self.reverseLogo = reverseLogo
+        self.reverseText = reverseText
     }
 
     
@@ -1736,13 +1752,17 @@ public struct FfiConverterTypeMintOptions: FfiConverterRustBuffer {
         return
             try MintOptions(
                 withoutHiddenFaces: FfiConverterBool.read(from: &buf), 
-                metalLines: FfiConverterBool.read(from: &buf)
+                metalLines: FfiConverterBool.read(from: &buf), 
+                reverseLogo: FfiConverterData.read(from: &buf), 
+                reverseText: FfiConverterString.read(from: &buf)
         )
     }
 
     public static func write(_ value: MintOptions, into buf: inout [UInt8]) {
         FfiConverterBool.write(value.withoutHiddenFaces, into: &buf)
         FfiConverterBool.write(value.metalLines, into: &buf)
+        FfiConverterData.write(value.reverseLogo, into: &buf)
+        FfiConverterString.write(value.reverseText, into: &buf)
     }
 }
 
@@ -2661,6 +2681,11 @@ enum LusterError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
     case InputTooComplex(reason: String
     )
     case NothingToMint
+    /**
+     * The reverse's text has characters the engine has no outlines for.
+     */
+    case UnsupportedText(characters: String
+    )
     case Cancelled
     case Internal(reason: String
     )
@@ -2706,11 +2731,14 @@ public struct FfiConverterTypeLusterError: FfiConverterRustBuffer {
             reason: try FfiConverterString.read(from: &buf)
             )
         case 3: return .NothingToMint
-        case 4: return .Cancelled
-        case 5: return .Internal(
+        case 4: return .UnsupportedText(
+            characters: try FfiConverterString.read(from: &buf)
+            )
+        case 5: return .Cancelled
+        case 6: return .Internal(
             reason: try FfiConverterString.read(from: &buf)
             )
-        case 6: return .InvalidLighting(
+        case 7: return .InvalidLighting(
             reason: try FfiConverterString.read(from: &buf)
             )
 
@@ -2739,17 +2767,22 @@ public struct FfiConverterTypeLusterError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(3))
         
         
-        case .Cancelled:
+        case let .UnsupportedText(characters):
             writeInt(&buf, Int32(4))
+            FfiConverterString.write(characters, into: &buf)
+            
+        
+        case .Cancelled:
+            writeInt(&buf, Int32(5))
         
         
         case let .Internal(reason):
-            writeInt(&buf, Int32(5))
+            writeInt(&buf, Int32(6))
             FfiConverterString.write(reason, into: &buf)
             
         
         case let .InvalidLighting(reason):
-            writeInt(&buf, Int32(6))
+            writeInt(&buf, Int32(7))
             FfiConverterString.write(reason, into: &buf)
             
         }

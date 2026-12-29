@@ -29,5 +29,6 @@ export 'src/luster.dart'
         LusterMinting,
         LusterOptions,
         LusterReady,
+        LusterReverse,
         LusterSource,
         LusterState;

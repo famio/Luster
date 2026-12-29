@@ -16,6 +16,7 @@ use crate::{CancelToken, Error};
 
 use super::cloisonne::{self, WALL_ROLL};
 use super::consts::*;
+use super::reverse::{self, Hollow};
 use crate::math;
 
 /// One piece of a badge: a region and the slab it is extruded into.
@@ -43,6 +44,8 @@ pub struct Struck {
     /// Textures the materials refer to: what the document paints on a face
     /// whose colour is not flat.
     pub textures: Vec<Texture>,
+    /// What is cut into the reverse, which `body-back.0` has openings for.
+    pub engraving: Vec<Hollow>,
 }
 
 /// Strikes a badge: the art's own silhouette in metal, its fills set into it
@@ -113,7 +116,10 @@ pub fn strike(art: &Artwork, options: &MintOptions, cancel: &CancelToken) -> Res
     let metal = cloisonne::cloisonne(&edge, &lines, &placed, margin, cancel)?;
     cancel.check()?;
 
-    body(&mut pieces, &metal, finish, flush);
+    let plate = rings_of(&metal.plate);
+    let engraving =
+        if options.reverse.is_empty() { Vec::new() } else { reverse::engraving(&plate, &options.reverse, cancel)? };
+    body(&mut pieces, &metal, plate, &engraving, finish, flush);
     if let Some(face) = &metal.metal {
         face_metal(&mut pieces, &mut materials, face, metal.wall_top.as_ref(), &placed, finish, plated);
     }
@@ -128,15 +134,27 @@ pub fn strike(art: &Artwork, options: &MintOptions, cancel: &CancelToken) -> Res
     }
 
     let textures = colour_faces(&mut pieces, &mut materials, art, placement, cancel)?;
-    Ok(Struck { pieces, materials, textures })
+    Ok(Struck { pieces, materials, textures, engraving })
 }
 
 /// The metal the badge stands on: the plate, which carries the reverse and
 /// the enamel's floor, and the wall, the whole side from reverse to face in
 /// one piece, which carries the roll. Two separately traced edges would show
 /// a ledge.
-fn body(pieces: &mut Vec<Piece>, metal: &cloisonne::Metal, finish: f32, flush: f32) {
-    let plate_rings = rings_of(&metal.plate);
+fn body(
+    pieces: &mut Vec<Piece>,
+    metal: &cloisonne::Metal,
+    plate_rings: Contours,
+    engraving: &[Hollow],
+    finish: f32,
+    flush: f32,
+) {
+    let back_rings = if engraving.is_empty() {
+        plate_rings.clone()
+    } else {
+        let cut: Contours = engraving.iter().flat_map(|hollow| hollow.rings.iter().cloned()).collect();
+        boolean::difference(&plate_rings, &cut, Rule::NonZero)
+    };
     let plate_slab = Slab {
         front: BADGE_DEPTH / 2.0 + flush,
         back: -BADGE_DEPTH / 2.0,
@@ -146,7 +164,7 @@ fn body(pieces: &mut Vec<Piece>, metal: &cloisonne::Metal, finish: f32, flush: f
     pieces.push(Piece {
         name: "body.0".into(),
         material: 0,
-        rings: plate_rings.clone(),
+        rings: plate_rings,
         slab: plate_slab,
         is_painted: false,
         glaze: false,
@@ -155,7 +173,7 @@ fn body(pieces: &mut Vec<Piece>, metal: &cloisonne::Metal, finish: f32, flush: f
     pieces.push(Piece {
         name: "body-back.0".into(),
         material: 1,
-        rings: plate_rings,
+        rings: back_rings,
         slab: Slab { faces: Faces { front: false, sides: false, back: true }, ..plate_slab },
         is_painted: false,
         glaze: false,

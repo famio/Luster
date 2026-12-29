@@ -939,10 +939,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MintOptions dco_decode_mint_options(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return MintOptions(
       withoutHiddenFaces: dco_decode_bool(arr[0]),
       metalLines: dco_decode_bool(arr[1]),
+      reverseLogo: dco_decode_list_prim_u_8_strict(arr[2]),
+      reverseText: dco_decode_String(arr[3]),
     );
   }
 
@@ -1470,7 +1472,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_withoutHiddenFaces = sse_decode_bool(deserializer);
     var var_metalLines = sse_decode_bool(deserializer);
-    return MintOptions(withoutHiddenFaces: var_withoutHiddenFaces, metalLines: var_metalLines);
+    var var_reverseLogo = sse_decode_list_prim_u_8_strict(deserializer);
+    var var_reverseText = sse_decode_String(deserializer);
+    return MintOptions(
+      withoutHiddenFaces: var_withoutHiddenFaces,
+      metalLines: var_metalLines,
+      reverseLogo: var_reverseLogo,
+      reverseText: var_reverseText,
+    );
   }
 
   @protected
@@ -1932,6 +1941,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bool(self.withoutHiddenFaces, serializer);
     sse_encode_bool(self.metalLines, serializer);
+    sse_encode_list_prim_u_8_strict(self.reverseLogo, serializer);
+    sse_encode_String(self.reverseText, serializer);
   }
 
   @protected

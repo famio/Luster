@@ -48,7 +48,7 @@ pub use cancel::CancelToken;
 /// The geometry crate the engine's paths are built with, for callers that
 /// measure them.
 pub use kurbo;
-pub use badge::{Badge, Material, MaterialRole, MintOptions, Rgba, Submesh, mint, mint_with};
+pub use badge::{Badge, Material, MaterialRole, MintOptions, Reverse, Rgba, Submesh, mint, mint_with};
 
 /// The engine's version, as the bindings report it.
 pub fn version() -> &'static str {
@@ -64,6 +64,10 @@ pub enum Error {
     InputTooComplex(String),
     #[error("the SVG has nothing to mint")]
     NothingToMint,
+    /// The reverse's text holds these characters, which the engine has no
+    /// outlines for.
+    #[error("the reverse's text cannot be engraved: there are no outlines for {0:?}")]
+    UnsupportedText(String),
     #[error("cancelled")]
     Cancelled,
     /// The engine itself went wrong: a bug, not the document's doing.

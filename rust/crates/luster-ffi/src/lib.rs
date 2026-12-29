@@ -33,6 +33,9 @@ pub enum LusterError {
     InputTooComplex { reason: String },
     #[error("the SVG has nothing to mint")]
     NothingToMint,
+    /// The reverse's text has characters the engine has no outlines for.
+    #[error("the reverse's text cannot be engraved: {characters}")]
+    UnsupportedText { characters: String },
     #[error("cancelled")]
     Cancelled,
     #[error("the engine failed: {reason}")]
@@ -50,6 +53,7 @@ impl From<luster_core::Error> for LusterError {
             E::InvalidSvg(reason) => Self::InvalidSvg { reason },
             E::InputTooComplex(reason) => Self::InputTooComplex { reason },
             E::NothingToMint => Self::NothingToMint,
+            E::UnsupportedText(characters) => Self::UnsupportedText { characters },
             E::Cancelled => Self::Cancelled,
             E::Internal(reason) => Self::Internal { reason },
         }
@@ -229,6 +233,10 @@ pub struct MintOptions {
     /// Leave the lines and the edge's top in the metal, rather than plate them
     /// in the colours the document paints on them.
     pub metal_lines: bool,
+    /// An SVG engraved on the reverse, over the text; empty for none.
+    pub reverse_logo: Vec<u8>,
+    /// The text engraved on the reverse; empty for none.
+    pub reverse_text: String,
 }
 
 /// A badge asked for: struck on the engine's own threads, shared with anyone
@@ -244,6 +252,10 @@ impl MintRequest {
         let options = luster_core::MintOptions {
             metal_lines: options.metal_lines,
             without_hidden_faces: options.without_hidden_faces,
+            reverse: luster_core::Reverse {
+                logo: options.reverse_logo.into(),
+                text: options.reverse_text,
+            },
         };
         Arc::new(Self(luster_core::mints::request(svg, options)))
     }

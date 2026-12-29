@@ -63,6 +63,23 @@ void main() {
     expect((await mint()).designKey, badge.designKey);
     expect((await mint(metalLines: true)).designKey, isNot(badge.designKey));
 
+    // What is engraved on the back is part of the badge, and only what the
+    // engine has outlines for can be.
+    Future<LusterBadge> engraved(LusterReverse reverse) =>
+        Luster.mint(LusterSource.bytes(svg), options: LusterOptions(reverse: reverse));
+    final dated = await engraved(const LusterReverse(text: '2026年12月29日'));
+    expect(dated.designKey, isNot(badge.designKey));
+    final signed = await engraved(
+      LusterReverse(logo: LusterSource.bytes(svg), text: '2026年12月29日'),
+    );
+    expect(signed.designKey, isNot(dated.designKey));
+    await expectLater(
+      engraved(const LusterReverse(text: '山')),
+      throwsA(
+        isA<LusterException>().having((e) => e.kind, 'kind', LusterErrorKind.unsupportedText),
+      ),
+    );
+
     // Asked for together, both callers get the badge.
     final other = Uint8List.fromList([...svg, ...'<!-- again -->'.codeUnits]);
     final both = await Future.wait([

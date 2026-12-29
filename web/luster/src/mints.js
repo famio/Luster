@@ -4,7 +4,7 @@
 // holding the engine's badge for the GLB; ending the worker is how a mint is
 // given up, once everyone waiting for it has.
 
-/** @typedef {{ withoutHiddenFaces: boolean, metalLines: boolean }} Options */
+/** @typedef {{ withoutHiddenFaces: boolean, metalLines: boolean, reverse: { logo: Uint8Array, text: string } }} Options */
 
 export class Mints {
   /**
@@ -203,6 +203,9 @@ class Flight {
 function keyHash(svg, options) {
   let h = 0x811c9dc5;
   for (let i = 0; i < svg.length; i++) h = Math.imul(h ^ svg[i], 0x01000193);
+  const { logo, text } = options.reverse;
+  for (let i = 0; i < logo.length; i++) h = Math.imul(h ^ logo[i], 0x01000193);
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   h = Math.imul(h ^ (options.withoutHiddenFaces ? 1 : 0), 0x01000193);
   return Math.imul(h ^ (options.metalLines ? 1 : 0), 0x01000193) >>> 0;
 }
@@ -211,10 +214,15 @@ function sameKey(entry, svg, options) {
   if (
     entry.options.withoutHiddenFaces !== options.withoutHiddenFaces ||
     entry.options.metalLines !== options.metalLines ||
-    entry.svg.length !== svg.length
+    entry.options.reverse.text !== options.reverse.text
   ) {
     return false;
   }
-  for (let i = 0; i < svg.length; i++) if (entry.svg[i] !== svg[i]) return false;
+  return sameBytes(entry.svg, svg) && sameBytes(entry.options.reverse.logo, options.reverse.logo);
+}
+
+function sameBytes(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 }

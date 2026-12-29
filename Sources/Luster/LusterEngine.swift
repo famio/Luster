@@ -21,13 +21,17 @@ public enum LusterEngine {
         _ source: LusterSource,
         options: LusterOptions = .init()
     ) async throws -> LusterBadge {
+        async let logo = options.reverse.logo?.load()
         let data = try await source.load()
+        let reverseLogo = try await logo ?? Data()
         try Task.checkCancellation()
         let request = LusterCore.MintRequest(
             svg: data,
             options: .init(
                 withoutHiddenFaces: options.withoutHiddenFaces,
-                metalLines: options.metalLines))
+                metalLines: options.metalLines,
+                reverseLogo: reverseLogo,
+                reverseText: options.reverse.text))
         do {
             // The engine's future does not hear of a cancelled task: it is
             // told.

@@ -1,6 +1,8 @@
 //! What a badge is made of: colours and materials. A leaf: every stage of the
 //! engine uses these, and they use nothing of it but its maths.
 
+use std::sync::Arc;
+
 use crate::math;
 
 /// An sRGB-encoded channel, 0...1, as light: what a renderer mixes.
@@ -69,7 +71,7 @@ pub const ENAMEL_COLOR: Rgba = Rgba::rgb(0.94, 0.91, 0.84);
 /// What to strike, beyond the artwork itself. Everything here changes the
 /// badge's shape or what it is made of; the metal's colour does not, and is
 /// the renderer's to choose (or `export::glb`'s, for a file).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct MintOptions {
     /// Leave the lines and the edge's top in the metal, rather than plate them
     /// in the colours the document paints on them.
@@ -77,4 +79,24 @@ pub struct MintOptions {
     /// Leave out the triangles no view can see: a smaller badge to send, at the
     /// cost of the work to find them.
     pub without_hidden_faces: bool,
+    /// What is engraved on the reverse.
+    pub reverse: Reverse,
+}
+
+/// What is engraved on a badge's reverse, the logo over the text: cut into the
+/// metal, its floor polished. Nothing, unless one of them is given.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Reverse {
+    /// An SVG, engraved in one piece wherever it paints: its colours do not
+    /// matter, and what it leaves clear stays standing. Empty for none.
+    pub logo: Arc<[u8]>,
+    /// Printable ASCII, spaces, line breaks and 年月日, whose outlines the
+    /// engine carries. Anything else is `Error::UnsupportedText`.
+    pub text: String,
+}
+
+impl Reverse {
+    pub fn is_empty(&self) -> bool {
+        self.logo.is_empty() && self.text.is_empty()
+    }
 }

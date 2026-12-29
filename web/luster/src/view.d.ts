@@ -22,7 +22,8 @@ export interface LusterStateChange {
  *
  * Attributes: `src`, `metal`, `lighting`, `lighting-exposure` (EV) and
  * `lighting-rotation` (radians), `grayscale` (0 to 1), `metal-lines`,
- * `without-hidden-faces`, `resting-tilt` and `resting-spin` (radians),
+ * `without-hidden-faces`, `reverse-logo` (a URL) and `reverse-text`, engraved
+ * on the badge's back, `resting-tilt` and `resting-spin` (radians),
  * `auto-rotate`, which is off unless there, `auto-rotate-speed` (radians a
  * second), `entrance` (`none`,
  * `spin-left`, `spin-right`, `flip-up` or `flip-down`) and `entrance-duration`
@@ -60,6 +61,14 @@ export class LusterView extends HTMLElement {
   metalLines: boolean;
   /** Leave out the triangles no view can see. */
   withoutHiddenFaces: boolean;
+  /** The logo engraved on the badge's back, as SVG text, its bytes or a URL;
+   *  null for none. The `reverse-logo` attribute names it by its URL, and
+   *  whichever of the two was set last is the one engraved. */
+  get reverseLogo(): LusterSource | null;
+  set reverseLogo(value: LusterSource | null);
+  /** The text engraved on the badge's back, under the logo: the date it was
+   *  earned, say. See `LusterReverse` for what it can hold. */
+  reverseText: string;
   /** Whether a flick keeps the badge turning; never while the system asks
    *  for reduced motion. */
   momentum: boolean;

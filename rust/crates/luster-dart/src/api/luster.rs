@@ -123,6 +123,8 @@ pub enum LusterErrorKind {
     InvalidSvg,
     InputTooComplex,
     NothingToMint,
+    /// The reverse's text has characters the engine has no outlines for.
+    UnsupportedText,
     Cancelled,
     /// Dart's `LusterErrorKind.engineFailure`.
     Internal,
@@ -145,6 +147,7 @@ impl From<luster_core::Error> for LusterError {
             E::InvalidSvg(_) => LusterErrorKind::InvalidSvg,
             E::InputTooComplex(_) => LusterErrorKind::InputTooComplex,
             E::NothingToMint => LusterErrorKind::NothingToMint,
+            E::UnsupportedText(_) => LusterErrorKind::UnsupportedText,
             E::Cancelled => LusterErrorKind::Cancelled,
             E::Internal(_) => LusterErrorKind::Internal,
         };
@@ -156,6 +159,10 @@ impl From<luster_core::Error> for LusterError {
 pub struct MintOptions {
     pub without_hidden_faces: bool,
     pub metal_lines: bool,
+    /// An SVG engraved on the reverse, over the text; empty for none.
+    pub reverse_logo: Vec<u8>,
+    /// The text engraved on the reverse; empty for none.
+    pub reverse_text: String,
 }
 
 /// A badge asked for: struck on the engine's own threads, shared with anyone
@@ -169,6 +176,10 @@ impl MintRequest {
         let options = luster_core::MintOptions {
             metal_lines: options.metal_lines,
             without_hidden_faces: options.without_hidden_faces,
+            reverse: luster_core::Reverse {
+                logo: options.reverse_logo.into(),
+                text: options.reverse_text,
+            },
         };
         MintRequest(luster_core::mints::request(svg, options))
     }

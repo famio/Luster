@@ -134,7 +134,7 @@ LusterView(source: .url(url),
 | What | Swift | Kotlin | Dart |
 | --- | --- | --- | --- |
 | The document | `LusterSource.url(_:)` (a file or the web), `.data(_:)`, `.svg(_:)` | `LusterSource.url(…)`, `.bytes(…)`, `.svg(…)` | `LusterSource.url(…)`, `.bytes(…)`, `.svg(…)` |
-| What to strike | `LusterOptions(metalLines:withoutHiddenFaces:)` | `LusterOptions(metalLines, withoutHiddenFaces)` | `LusterOptions(metalLines:, withoutHiddenFaces:)` |
+| What to strike | `LusterOptions(metalLines:withoutHiddenFaces:reverse:)` | `LusterOptions(metalLines, withoutHiddenFaces, reverse)` | `LusterOptions(metalLines:, withoutHiddenFaces:, reverse:)` |
 | How to light it | `LusterAppearance(metal:lighting:grayscale:)` | `LusterAppearance(metal, lighting, grayscale)` | `LusterAppearance(metal:, lighting:, grayscale:)` |
 | The metal | `.gold`, `.silver`, `.copper`, any `LusterColor` | `LusterColor.Gold`, `Silver`, `Copper`, … | `LusterColor.gold`, `silver`, `copper`, … |
 | The lighting | `.showcase`, `.off`, any `LusterLighting` | `LusterLighting.SHOWCASE`, `OFF`, … | `LusterLighting.showcase`, `off`, … |
@@ -146,6 +146,8 @@ LusterView(source: .url(url),
   gold walls round coloured enamel.
 - **`withoutHiddenFaces`** — Leaves out the faces no view can see. It costs more time
   than it saves on screen, so it suits GLB files made once and loaded many times.
+- **`reverse`** — A logo and a text to engrave on the badge's back:
+  [see below](#engraving-the-back).
 - **`showcase`** lights the badge as a product photograph would; **`off`** shows its
   shape under plain lamps, with nothing that shines. An app can also bring either up or
   down, turn it, or light the badge in a studio of its own: [see below](#lighting).
@@ -222,6 +224,40 @@ Stills take `grayscale` too, which suits a page of mostly unearned badges. A GLB
 colour: it holds the badge's shape and materials, not a picture of it. A badge that is
 silver or grey to begin with looks nearly the same without its colour: show that it is
 not earned some other way as well, such as a lock or a word beside it.
+
+### Engraving the back
+
+`reverse` engraves a logo, a text or both on the badge's back, the logo over the text: a
+service's mark and the date the badge was earned, say. They are cut into the metal, so
+they catch the light as the badge turns, and a GLB has them too.
+
+```swift
+LusterOptions(reverse: LusterReverse(logo: .svg(mark), text: "2026.12.29"))
+```
+
+```kotlin
+LusterOptions(reverse = LusterReverse(logo = LusterSource.svg(mark), text = "2026.12.29"))
+```
+
+```dart
+LusterOptions(reverse: LusterReverse(logo: LusterSource.svg(mark), text: '2026.12.29'))
+```
+
+```html
+<luster-view src="badge.svg" reverse-logo="mark.svg" reverse-text="2026.12.29"></luster-view>
+```
+
+- **The text** can hold ASCII letters, digits and symbols, spaces, line breaks and
+  年月日, at most 100 characters. Luster carries their outlines, so they need no font and
+  look the same everywhere. Any other character, an accented letter included, fails with
+  `unsupportedText`: outline it as part of the logo.
+- **The logo** is an SVG, engraved wherever it paints, whatever the colour; what it leaves
+  clear stays standing. A background it paints is engraved as well, so leave it out, and
+  keep its strokes bold: fine ones hardly show.
+- **Where it goes** follows from the badge: in the middle if there is room, and otherwise
+  where there is most, away from holes and the edge. On a low, wide badge the logo stands
+  beside the text. A badge too narrow anywhere for them is left plain.
+- It is part of what is struck, so a new text mints the badge again.
 
 ### Lighting
 
@@ -321,7 +357,7 @@ Changing only exposure, rotation, lamps or surfaces never paints.
 Luster builds a badge from an SVG's shapes: its fills, strokes, gradients, masks and
 clips.
 
-- **Text** is left out. Convert it to outlines before exporting the SVG.
+- **Text** in the document is left out. Convert it to outlines before exporting the SVG.
 - **Bitmap images** are not drawn. One used as a mask gives the badge its shape, if it is
   a PNG, JPEG or GIF embedded as a `data:` URL, at most 4096 pixels a side. Links to
   other files are ignored.
