@@ -42,6 +42,114 @@ view.metal = metal;
 setUpStudioEditor({ view, stage, t });
 $('metal-lines').onchange = (e) => (view.metalLines = e.target.checked);
 
+// Back: a logo and a text engraved on it. Each is tried on a plain disc before
+// the badge is given it, so what cannot be engraved is told of beside its own
+// control, and never stands in the way of the badge.
+
+const disc = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5"/></svg>');
+const engravable = (part) => Luster.mint(disc, { back: { parts: [part] } });
+
+/** What is engraved: the logo's bytes and its file's name, and the text. */
+let backLogo = null;
+let backLogoName = '';
+let backText = '';
+/** Count what was asked for, so a slower one gives way to a later one. */
+let logosAsked = 0;
+let textsAsked = 0;
+const logoScale = $('back-logo-scale');
+const textScale = $('back-text-scale');
+const backTextField = $('back-text');
+const picked = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
+
+function engrave() {
+  const parts = [];
+  if (backLogo) parts.push({ logo: backLogo, scale: Number(logoScale.value) });
+  if (backText) parts.push({ text: backText, scale: Number(textScale.value) });
+  if (picked('back-order') === 'text') parts.reverse();
+  // Null, not a back without parts, which is the same badge minted again.
+  view.back = parts.length ? { parts, arrangement: picked('back-arrangement') } : null;
+  showBack();
+}
+
+function showBack() {
+  $('back-logo-name').textContent = backLogo ? backLogoName : t.none;
+  $('back-logo-remove').hidden = !backLogo;
+  logoScale.disabled = !backLogo;
+  textScale.disabled = !backText;
+  $('back-logo-scale-value').textContent = t.times(Number(logoScale.value).toFixed(1));
+  $('back-text-scale-value').textContent = t.times(Number(textScale.value).toFixed(1));
+  // Which comes first and how they are set takes both.
+  for (const id of ['back-order', 'back-arrangement']) {
+    $(id).classList.toggle('off', !(backLogo && backText));
+    for (const input of $(id).querySelectorAll('input')) input.disabled = !(backLogo && backText);
+  }
+}
+
+async function openBackLogo(file) {
+  const mine = ++logosAsked;
+  try {
+    if (!isSvg(file)) throw new Error(t.notSvg(file.name));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    await engravable({ logo: bytes });
+    if (mine !== logosAsked) return;
+    backLogo = bytes;
+    backLogoName = file.name;
+    engrave();
+  } catch (e) {
+    if (mine === logosAsked) alert(t.cannotUseLogo, e.message ?? String(e));
+  }
+}
+
+const backLogoPick = $('back-logo-pick');
+$('back-logo-open').onclick = () => backLogoPick.click();
+backLogoPick.onchange = () => {
+  if (backLogoPick.files[0]) openBackLogo(backLogoPick.files[0]);
+  backLogoPick.value = '';
+};
+$('back-logo-remove').onclick = () => {
+  logosAsked++;
+  backLogo = null;
+  engrave();
+  // The button goes, and the focus with it.
+  $('back-logo-open').focus();
+};
+
+function noteBackText(error) {
+  $('back-text-note').textContent = error ?? t.backTextNote;
+  $('back-text-note').classList.toggle('error', Boolean(error));
+  backTextField.setAttribute('aria-invalid', String(Boolean(error)));
+}
+
+// Once it is typed, not letter by letter: a date in Japanese is made of
+// letters that cannot be engraved until they are converted.
+backTextField.onchange = async () => {
+  const mine = ++textsAsked;
+  const text = plain(backTextField.value);
+  backTextField.value = text;
+  try {
+    if (text) await engravable({ text });
+    if (mine !== textsAsked) return;
+    backText = text;
+    noteBackText();
+    engrave();
+  } catch (e) {
+    if (mine !== textsAsked) return;
+    const unknown = [...new Set(text)].filter((c) => !/[\s!-~年月日]/.test(c));
+    noteBackText(e.kind === 'unsupportedText' ? t.cannotEngrave(unknown.join(' ')) : (e.message ?? String(e)));
+  }
+};
+
+/** Text with its full-width letters, and the quotes and dashes a keyboard
+ *  makes of the plain ones, as the ASCII that can be engraved. */
+function plain(text) {
+  return text.normalize('NFKC').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/—/g, '--').replace(/[–−]/g, '-').trim();
+}
+
+for (const slider of [logoScale, textScale]) slider.oninput = engrave;
+for (const choice of document.querySelectorAll('input[name="back-order"], input[name="back-arrangement"]')) choice.onchange = engrave;
+noteBackText();
+showBack();
+
 // Angle: the pose the badge rests at, in degrees here and radians to the
 // view. Untouched, the view keeps the engine's, which the sliders show.
 
@@ -96,6 +204,12 @@ $('angle-reset').onclick = () => {
   view.restingTilt = null;
   view.restingSpin = null;
   syncAngle();
+};
+/** Half a turn on, to see the back, or the face again. */
+$('turn-over').onclick = () => {
+  const now = Number(spin.value);
+  spin.value = now > 0 ? now - 180 : now + 180;
+  spin.oninput();
 };
 // The engine's pose, until the view has the studio to say its own.
 tilt.value = restingDegrees.tilt;
@@ -179,6 +293,7 @@ if (/iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxT
 } else if (/Android/.test(agent)) {
   pick.accept = 'application/octet-stream';
 }
+backLogoPick.accept = pick.accept;
 $('open').onclick = () => pick.click();
 pick.onchange = () => {
   if (pick.files[0]) open(pick.files[0]);
@@ -186,9 +301,11 @@ pick.onchange = () => {
   pick.value = '';
 };
 
+const isSvg = (file) => file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+
 async function open(file) {
   const mine = ++opened;
-  if (!(file.type === 'image/svg+xml' || /\.svg$/i.test(file.name))) {
+  if (!isSvg(file)) {
     return alert(t.cannotOpen, t.notSvg(file.name));
   }
   let bytes;

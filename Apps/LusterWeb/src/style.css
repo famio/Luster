@@ -14,6 +14,7 @@
   --text: #1d1d1f;
   --drop-veil: rgb(242 241 238 / 0.8);
   --drop-text: #7a5a22;
+  --error: #b3261e;
   --button: rgb(0 0 0 / 0.06);
   --button-hover: rgb(0 0 0 / 0.1);
   /* The browser's own, where it names it: the switches and the radios have it. */
@@ -39,6 +40,7 @@
     --text: #e5e5e7;
     --drop-veil: rgb(8 8 10 / 0.74);
     --drop-text: #e0cfae;
+    --error: #ff8a80;
     --button: rgb(255 255 255 / 0.1);
     --button-hover: rgb(255 255 255 / 0.15);
   }
@@ -263,8 +265,35 @@ button.reset[hidden] { display: none; }
 .sidebar input[type="range"] { width: 100%; accent-color: var(--accent); }
 .sidebar input[type="range"]:disabled { opacity: 0.4; }
 
+/* A setting's name with its field, or what is picked and its buttons, at the
+   column's right edge. */
+.sidebar .field { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; }
+.field .picked {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 11px;
+  color: var(--file-text);
+}
+.field > span:first-child, .field button { flex: none; }
+.field input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--button);
+  color: var(--text);
+  font: inherit;
+}
+.field input[type="text"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field input[aria-invalid="true"] { border-color: var(--error); }
+
 .motion { display: flex; flex-direction: column; gap: 11px; }
-.motion.off label { opacity: 0.4; }
+.motion.off label, .segments.off label { opacity: 0.4; }
 
 /* Two choices side by side, as a segmented control. */
 .segments {
@@ -300,6 +329,7 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .note { margin: 0; font-size: 11px; color: var(--file-text); }
 .note[hidden] { display: none; }
+.note.error { color: var(--error); }
 .export { padding: 8px 14px; }
 
 /* Alert */
@@ -327,6 +357,8 @@ dialog button { align-self: flex-end; min-width: 72px; }
   .stage { flex: none; display: flex; flex-direction: column; }
   luster-view { position: relative; inset: auto; height: min(100vw, 60dvh); }
   .bottom { position: static; padding-top: 4px; }
+  /* Safari zooms the page into a field with smaller letters. */
+  .field input[type="text"] { font-size: 16px; }
   .sidebar { width: auto; border-left: none; border-top: 1px solid var(--sidebar-edge); overflow: visible; }
   .sidebar section.end { position: static; margin-top: 0; }
 }

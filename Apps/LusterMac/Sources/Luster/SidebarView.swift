@@ -2,13 +2,17 @@ import Luster
 import LusterMacKit
 import SwiftUI
 
-/// The controls column: metal, lighting, lines, the badge's angle, motion
-/// and entrance, and export; or, while the custom studio is edited, its
+/// The controls column: metal, lighting, lines, the badge's back, its angle,
+/// motion and entrance, and export; or, while the custom studio is edited, its
 /// editor.
 struct SidebarView: View, SidebarPieces {
     @ObservedObject var model: AppModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The back's text as it is typed: engraved once it is done, not letter by
+    /// letter.
+    @State private var backTextDraft = ""
+    @FocusState private var typingBackText: Bool
 
     var body: some View {
         if model.studio.editing {
@@ -43,6 +47,8 @@ struct SidebarView: View, SidebarPieces {
                         switchRow("Lines and edge top in metal", isOn: $model.metalLines)
                     }
 
+                    hairline
+                    backSection
                     hairline
                     angleSection
                     hairline
@@ -125,6 +131,99 @@ struct SidebarView: View, SidebarPieces {
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 8).fill(Palette.card))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.hairline))
+    }
+
+    // MARK: Back
+
+    /// A logo and a text engraved on the badge's back.
+    private var backSection: some View {
+        section {
+            HStack {
+                label("Back")
+                Spacer()
+                Button("Turn over") { model.turnOver() }
+                    .controlSize(.small)
+            }
+            .frame(height: 16)
+            HStack(spacing: 6) {
+                Text("Logo").font(.system(size: 11))
+                Spacer(minLength: 4)
+                Group {
+                    if let logo = model.backLogo {
+                        Text(verbatim: logo.name)
+                    } else {
+                        Text("None")
+                    }
+                }
+                .font(.system(size: 10.5))
+                .foregroundStyle(Palette.fileText)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                if model.backLogo != nil {
+                    Button("Remove") { model.removeBackLogo() }
+                        .controlSize(.small)
+                }
+                Button("Choose…") { model.pickBackLogo() }
+                    .controlSize(.small)
+            }
+            sliderRow(
+                "Logo size", value: $model.backLogoScale, in: 0.1...3, step: 0.1,
+                describe: Self.times
+            )
+            .disabled(model.backLogo == nil)
+            HStack(spacing: 8) {
+                Text("Text").font(.system(size: 11))
+                TextField("Text", text: $backTextDraft, prompt: Text(verbatim: "2026.12.29"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    // The window has none elsewhere; a field needs its ring.
+                    .focusEffectDisabled(false)
+                    .focused($typingBackText)
+                    .onSubmit(engraveBackText)
+                    .onChange(of: typingBackText) { if !typingBackText { engraveBackText() } }
+            }
+            Group {
+                if let problem = model.backTextProblem {
+                    Text(verbatim: problem).foregroundStyle(.red)
+                } else {
+                    Text("Plain letters, digits, symbols and 年月日.")
+                        .foregroundStyle(Palette.fileText)
+                }
+            }
+            .font(.system(size: 11))
+            .fixedSize(horizontal: false, vertical: true)
+            sliderRow(
+                "Text size", value: $model.backTextScale, in: 0.1...3, step: 0.1,
+                describe: Self.times
+            )
+            .disabled(model.backText.isEmpty)
+            // Which comes first and how they are set takes both.
+            Group {
+                Picker("Order", selection: $model.backTextFirst) {
+                    Text("Logo first").tag(false)
+                    Text("Text first").tag(true)
+                }
+                Picker("Arrangement", selection: $model.backArrangement) {
+                    Text("Automatic").tag(LusterArrangement.automatic)
+                    Text("Vertical").tag(LusterArrangement.vertical)
+                    Text("Horizontal").tag(LusterArrangement.horizontal)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .modifier(FillWidth())
+            .disabled(model.backLogo == nil || model.backText.isEmpty)
+        }
+    }
+
+    private func engraveBackText() {
+        backTextDraft = EngravedText.plain(backTextDraft)
+        model.setBackText(backTextDraft)
+    }
+
+    private static func times(_ value: Float) -> String {
+        String(localized: "\(String(format: "%.1f", value))×")
     }
 
     // MARK: Angle, motion, entrance

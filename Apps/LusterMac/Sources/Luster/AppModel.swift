@@ -38,6 +38,21 @@ final class AppModel: ObservableObject {
     /// The lines and the edge's top left in the metal rather than plated in
     /// the art's colours.
     @Published var metalLines = false
+    /// The logo engraved on the badge's back, if any, and the text. Both have
+    /// been engraved once already (see `engravable`), so neither can keep the
+    /// badge from being struck.
+    @Published private(set) var backLogo: SVGDrop.Item?
+    @Published private(set) var backText = ""
+    /// How many times its usual size each is.
+    @Published var backLogoScale: Float = 1
+    @Published var backTextScale: Float = 1
+    /// Whether the text comes before the logo, and how the two are set.
+    @Published var backTextFirst = false
+    @Published var backArrangement = LusterArrangement.automatic
+    /// Why the text last typed is not the one engraved, if it is not.
+    @Published private(set) var backTextProblem: String?
+    private var backLogoTrial: Task<Void, Never>?
+    private var backTextTrial: Task<Void, Never>?
     /// The pose the badge rests at, radians: the engine's unless moved.
     @Published var restingTilt = LusterView.restingTilt
     @Published var restingSpin = LusterView.restingSpin
@@ -96,7 +111,17 @@ final class AppModel: ObservableObject {
 
     /// What the engine is asked for, from the sidebar's controls.
     var options: LusterOptions {
-        LusterOptions(metalLines: metalLines)
+        LusterOptions(metalLines: metalLines, back: back)
+    }
+
+    private var back: LusterBack {
+        var parts: [LusterBackPart] = []
+        if let backLogo { parts.append(.logo(.data(backLogo.data), scale: backLogoScale)) }
+        if !backText.isEmpty { parts.append(.text(backText, scale: backTextScale)) }
+        // Nothing to arrange: the badge is the one with a plain back.
+        guard !parts.isEmpty else { return LusterBack() }
+        if backTextFirst { parts.reverse() }
+        return LusterBack(parts, arrangement: backArrangement)
     }
 
     var appearance: LusterAppearance {
@@ -119,6 +144,11 @@ final class AppModel: ObservableObject {
         restingSpin = LusterView.restingSpin
     }
 
+    /// Half a turn on, to see the back, or the face again.
+    func turnOver() {
+        restingSpin += restingSpin > 0 ? -.pi : .pi
+    }
+
     func replayEntrance() {
         guard entrance != .none else { return }
         replay?.cancel()
@@ -129,6 +159,78 @@ final class AppModel: ObservableObject {
             guard let self, !Task.isCancelled else { return }
             playedEntrance = entrance
         }
+    }
+
+    // MARK: The back
+
+    func pickBackLogo() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.svg]
+        panel.allowsMultipleSelection = false
+        panel.message = String(localized: "Choose an SVG to engrave on the back")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        backLogoTrial?.cancel()
+        switch SVGDrop.read(contentsOf: url) {
+        case .success(let logo):
+            backLogoTrial = Task {
+                do {
+                    try await Self.engrave(.logo(.data(logo.data)))
+                    if !Task.isCancelled { backLogo = logo }
+                } catch {
+                    if !Task.isCancelled { reportBackLogo(error) }
+                }
+            }
+        case .failure(let failure):
+            reportBackLogo(failure)
+        }
+    }
+
+    func removeBackLogo() {
+        backLogoTrial?.cancel()
+        backLogo = nil
+    }
+
+    private func reportBackLogo(_ error: Error) {
+        alert = AppAlert(
+            title: String(localized: "Couldn’t Engrave the Logo"),
+            message: error.localizedDescription)
+    }
+
+    /// Engraves `text`, or says why it cannot be and leaves what was there.
+    func setBackText(_ text: String) {
+        backTextTrial?.cancel()
+        guard !text.isEmpty else {
+            backText = ""
+            backTextProblem = nil
+            return
+        }
+        backTextTrial = Task {
+            do {
+                try await Self.engrave(.text(text))
+                guard !Task.isCancelled else { return }
+                backText = text
+                backTextProblem = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                if case LusterError.unsupportedText(let characters) = error {
+                    let each = characters.map(String.init).joined(separator: " ")
+                    backTextProblem = String(localized: "Can’t engrave \(each)")
+                } else {
+                    backTextProblem = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    /// Tries `part` on a plain disc, so that what cannot be engraved is told
+    /// of beside its own control and never stands in the way of the badge.
+    private static func engrave(_ part: LusterBackPart) async throws {
+        let disc = LusterSource.svg(
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">\
+            <circle cx="5" cy="5" r="5"/></svg>
+            """)
+        _ = try await LusterEngine.mint(disc, options: LusterOptions(back: LusterBack([part])))
     }
 
     // MARK: Loading
