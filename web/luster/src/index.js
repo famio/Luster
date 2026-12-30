@@ -77,24 +77,20 @@ export const Luster = {
    * `Luster.close()` stops it with an `AbortError`. Fails with a `LusterError`
    * when the document, its source or the engine fails.
    *
-   * `reverse` is engraved on the badge's back: a `logo`, a source as `source`
-   * is, and a `text`, each `logoScale` and `textScale` times its usual size,
-   * set as `arrangement` says.
+   * `reverse` is engraved on the badge's back: its `parts`, each a `logo`, a
+   * source as `source` is, or a `text`, `scale` times its usual size, set in
+   * their order as `arrangement` says.
    *
    * @param {string | URL | Uint8Array | ArrayBuffer} source
-   * @param {{ withoutHiddenFaces?: boolean, metalLines?: boolean, reverse?: { logo?: string | URL | Uint8Array | ArrayBuffer | null, text?: string | null, logoScale?: number, textScale?: number, arrangement?: 'automatic' | 'vertical' | 'horizontal' } | null, signal?: AbortSignal }} [options]
+   * @param {{ withoutHiddenFaces?: boolean, metalLines?: boolean, reverse?: import('./index.js').LusterReverse | null, signal?: AbortSignal }} [options]
    */
   async mint(source, { withoutHiddenFaces = false, metalLines = false, reverse, signal } = {}) {
-    const [svg, logo] = await Promise.all([load(source, signal), reverse?.logo ? load(reverse.logo, signal) : new Uint8Array()]);
+    const [svg, ...parts] = await Promise.all([load(source, signal), ...[...(reverse?.parts ?? [])].map((part) => loadPart(part, signal))]);
     const options = {
       withoutHiddenFaces: withoutHiddenFaces === true,
       metalLines: metalLines === true,
-      // A copy: the caller's bytes may change after.
       reverse: {
-        logo: logo.slice(),
-        text: String(reverse?.text ?? ''),
-        logoScale: times(reverse?.logoScale),
-        textScale: times(reverse?.textScale),
+        parts,
         arrangement: ['vertical', 'horizontal'].find((a) => a === reverse?.arrangement) ?? 'automatic',
       },
     };
@@ -207,9 +203,12 @@ async function fetchBytes(url, signal) {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-/** A scale as given; 1 for none, or for what is no number. */
-function times(scale) {
-  return typeof scale === 'number' && !Number.isNaN(scale) ? scale : 1;
+/** A part of the reverse as the engine takes it, a web logo fetched. */
+async function loadPart({ logo, text, scale }, signal) {
+  const times = typeof scale === 'number' && !Number.isNaN(scale) ? scale : 1;
+  // A copy: the caller's bytes may change after.
+  if (logo) return { logo: (await load(logo, signal)).slice(), scale: times };
+  return { text: String(text ?? ''), scale: times };
 }
 
 function tooLarge(size) {

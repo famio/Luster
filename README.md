@@ -227,41 +227,49 @@ not earned some other way as well, such as a lock or a word beside it.
 
 ### Engraving the back
 
-`reverse` engraves a logo, a text or both on the badge's back: a
+`reverse` engraves logos and texts on the badge's back, in the order they are given: a
 service's mark and the date the badge was earned, say. They are cut into the metal, so
 they catch the light as the badge turns, and a GLB has them too.
 
 ```swift
-LusterOptions(reverse: LusterReverse(logo: .svg(mark), text: "2026.12.29"))
+LusterOptions(reverse: LusterReverse([.logo(.svg(mark)), .text("2026.12.29")]))
 ```
 
 ```kotlin
-LusterOptions(reverse = LusterReverse(logo = LusterSource.svg(mark), text = "2026.12.29"))
+LusterOptions(reverse = LusterReverse(listOf(
+    LusterReversePart.logo(LusterSource.svg(mark)),
+    LusterReversePart.text("2026.12.29"),
+)))
 ```
 
 ```dart
-LusterOptions(reverse: LusterReverse(logo: LusterSource.svg(mark), text: '2026.12.29'))
+LusterOptions(reverse: LusterReverse([
+  LusterReversePart.logo(LusterSource.svg(mark)),
+  LusterReversePart.text('2026.12.29'),
+]))
 ```
 
 ```html
 <luster-view src="badge.svg" reverse-logo="mark.svg" reverse-text="2026.12.29"></luster-view>
 ```
 
-- **The text** can hold ASCII letters, digits and symbols, spaces, line breaks and
-  年月日, at most 100 characters (`inputTooComplex` past that). Luster carries their outlines, so they need no font and
+- **A text** can hold ASCII letters, digits and symbols, spaces, line breaks and
+  年月日, at most 100 characters in all (`inputTooComplex` past that, or past 8 parts). Luster carries their outlines, so they need no font and
   look the same everywhere. Any other character, an accented letter included, fails with
-  `unsupportedText`: outline it as part of the logo.
-- **The logo** is an SVG, engraved wherever it paints, whatever the colour; what it leaves
+  `unsupportedText`: outline it as part of a logo.
+- **A logo** is an SVG, engraved wherever it paints, whatever the colour; what it leaves
   clear stays standing. A background it paints is engraved as well, so leave it out, and
   keep its strokes bold: fine ones hardly show.
 - **How large they are** follows from the badge: capitals stand 6% of its longer side
-  tall, logos of most shapes cover the same area, and the two take up to 58% of it across
-  and down, a long text made smaller to fit. `logoScale` and `textScale` make either
-  larger or smaller than that, 0.1 to 10 times. Where there is no room for what is asked,
-  the two are made smaller together.
-- **`arrangement`** is `vertical`, the logo over the text, `horizontal`, to the left of
-  it, or `automatic`, the default: `vertical`, but `horizontal` on a badge so low that
+  tall, logos of most shapes cover the same area, and all of them take up to 58% of it
+  across and down, so the more there are, the smaller each is. A part's `scale` makes it
+  larger or smaller than that, 0.1 to 10 times: `.text("2026.12.29", scale: 0.8)`. Where
+  there is no room for what is asked, they are all made smaller together.
+- **`arrangement`** is `vertical`, one under another, `horizontal`, side by side from the
+  left, or `automatic`, the default: `vertical`, but `horizontal` on a badge so low that
   they are much larger that way.
+- **On the web** the attributes set one logo over one text; the element's `reverse`
+  property takes the parts, `{ parts: [{ logo }, { text, scale }] }`.
 - **Where they go** follows from the badge too: in the middle if there is room, and
   otherwise where there is most, away from holes and the edge. A badge too narrow
   anywhere for them is left plain.

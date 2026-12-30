@@ -1704,18 +1704,9 @@ public struct MintOptions: Equatable, Hashable {
      */
     public var metalLines: Bool
     /**
-     * An SVG engraved on the reverse; empty for none.
+     * What is engraved on the reverse, from the top or from the left.
      */
-    public var reverseLogo: Data
-    /**
-     * The text engraved on the reverse; empty for none.
-     */
-    public var reverseText: String
-    /**
-     * How many times the size the engine would make it each is, 0.1 to 10.
-     */
-    public var reverseLogoScale: Float
-    public var reverseTextScale: Float
+    public var reverse: [ReversePart]
     public var reverseArrangement: Arrangement
 
     // Default memberwise initializers are never public by default, so we
@@ -1730,20 +1721,11 @@ public struct MintOptions: Equatable, Hashable {
          * in the colours the document paints on them.
          */metalLines: Bool, 
         /**
-         * An SVG engraved on the reverse; empty for none.
-         */reverseLogo: Data, 
-        /**
-         * The text engraved on the reverse; empty for none.
-         */reverseText: String, 
-        /**
-         * How many times the size the engine would make it each is, 0.1 to 10.
-         */reverseLogoScale: Float, reverseTextScale: Float, reverseArrangement: Arrangement) {
+         * What is engraved on the reverse, from the top or from the left.
+         */reverse: [ReversePart], reverseArrangement: Arrangement) {
         self.withoutHiddenFaces = withoutHiddenFaces
         self.metalLines = metalLines
-        self.reverseLogo = reverseLogo
-        self.reverseText = reverseText
-        self.reverseLogoScale = reverseLogoScale
-        self.reverseTextScale = reverseTextScale
+        self.reverse = reverse
         self.reverseArrangement = reverseArrangement
     }
 
@@ -1765,10 +1747,7 @@ public struct FfiConverterTypeMintOptions: FfiConverterRustBuffer {
             try MintOptions(
                 withoutHiddenFaces: FfiConverterBool.read(from: &buf), 
                 metalLines: FfiConverterBool.read(from: &buf), 
-                reverseLogo: FfiConverterData.read(from: &buf), 
-                reverseText: FfiConverterString.read(from: &buf), 
-                reverseLogoScale: FfiConverterFloat.read(from: &buf), 
-                reverseTextScale: FfiConverterFloat.read(from: &buf), 
+                reverse: FfiConverterSequenceTypeReversePart.read(from: &buf), 
                 reverseArrangement: FfiConverterTypeArrangement.read(from: &buf)
         )
     }
@@ -1776,10 +1755,7 @@ public struct FfiConverterTypeMintOptions: FfiConverterRustBuffer {
     public static func write(_ value: MintOptions, into buf: inout [UInt8]) {
         FfiConverterBool.write(value.withoutHiddenFaces, into: &buf)
         FfiConverterBool.write(value.metalLines, into: &buf)
-        FfiConverterData.write(value.reverseLogo, into: &buf)
-        FfiConverterString.write(value.reverseText, into: &buf)
-        FfiConverterFloat.write(value.reverseLogoScale, into: &buf)
-        FfiConverterFloat.write(value.reverseTextScale, into: &buf)
+        FfiConverterSequenceTypeReversePart.write(value.reverse, into: &buf)
         FfiConverterTypeArrangement.write(value.reverseArrangement, into: &buf)
     }
 }
@@ -1797,6 +1773,79 @@ public func FfiConverterTypeMintOptions_lift(_ buf: RustBuffer) throws -> MintOp
 #endif
 public func FfiConverterTypeMintOptions_lower(_ value: MintOptions) -> RustBuffer {
     return FfiConverterTypeMintOptions.lower(value)
+}
+
+
+/**
+ * A logo or a text on the reverse: the other is empty.
+ */
+public struct ReversePart: Equatable, Hashable {
+    /**
+     * An SVG.
+     */
+    public var logo: Data
+    public var text: String
+    /**
+     * How many times the size the engine would make it, 0.1 to 10.
+     */
+    public var scale: Float
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * An SVG.
+         */logo: Data, text: String, 
+        /**
+         * How many times the size the engine would make it, 0.1 to 10.
+         */scale: Float) {
+        self.logo = logo
+        self.text = text
+        self.scale = scale
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ReversePart: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeReversePart: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ReversePart {
+        return
+            try ReversePart(
+                logo: FfiConverterData.read(from: &buf), 
+                text: FfiConverterString.read(from: &buf), 
+                scale: FfiConverterFloat.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ReversePart, into buf: inout [UInt8]) {
+        FfiConverterData.write(value.logo, into: &buf)
+        FfiConverterString.write(value.text, into: &buf)
+        FfiConverterFloat.write(value.scale, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReversePart_lift(_ buf: RustBuffer) throws -> ReversePart {
+    return try FfiConverterTypeReversePart.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReversePart_lower(_ value: ReversePart) -> RustBuffer {
+    return FfiConverterTypeReversePart.lower(value)
 }
 
 
@@ -2527,7 +2576,7 @@ public func FfiConverterTypeVertexLayout_lower(_ value: VertexLayout) -> RustBuf
 
 
 /**
- * How the reverse's logo and text are set.
+ * How the reverse's parts are set.
  */
 
 public enum Arrangement: Equatable, Hashable {
@@ -2538,11 +2587,11 @@ public enum Arrangement: Equatable, Hashable {
      */
     case automatic
     /**
-     * The logo over the text.
+     * One under another.
      */
     case vertical
     /**
-     * The logo on the text's left.
+     * Side by side.
      */
     case horizontal
 
@@ -3043,6 +3092,31 @@ fileprivate struct FfiConverterSequenceTypeMaterial: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeMaterial.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeReversePart: FfiConverterRustBuffer {
+    typealias SwiftType = [ReversePart]
+
+    public static func write(_ value: [ReversePart], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeReversePart.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ReversePart] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ReversePart]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeReversePart.read(from: &buf))
         }
         return seq
     }

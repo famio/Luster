@@ -25,7 +25,7 @@ class FakeWorker {
 }
 
 const doc = (n) => new TextEncoder().encode(`<svg id="${n}"/>`);
-const plain = { withoutHiddenFaces: false, metalLines: false, reverse: { logo: new Uint8Array(), text: '', logoScale: 1, textScale: 1, arrangement: 'automatic' } };
+const plain = { withoutHiddenFaces: false, metalLines: false, reverse: { parts: [], arrangement: 'automatic' } };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const fresh = (how = {}) => {
   FakeWorker.all = [];
@@ -52,13 +52,24 @@ test('the options are part of the key', async () => {
 
 test('what is engraved on the reverse is part of the key', async () => {
   const mints = fresh({ running: 9 });
-  const dated = (text, logo = [], more = {}) => ({ ...plain, reverse: { ...plain.reverse, logo: new Uint8Array(logo), text, ...more } });
-  const asked = [plain, dated('1'), dated('2'), dated('1', [1]), dated('1', [2])];
-  for (const more of [{ logoScale: 2 }, { textScale: 2 }, { arrangement: 'vertical' }]) asked.push(dated('1', [2], more));
+  const set = (parts, arrangement = 'automatic') => ({ ...plain, reverse: { parts, arrangement } });
+  const text = (text, scale = 1) => ({ text, scale });
+  const logo = (byte, scale = 1) => ({ logo: new Uint8Array([byte]), scale });
+  const asked = [
+    plain,
+    set([text('1')]),
+    set([text('2')]),
+    set([text('1', 2)]),
+    set([logo(1), text('1')]),
+    set([logo(2), text('1')]),
+    set([logo(2, 2), text('1')]),
+    set([text('1'), logo(2)]),
+    set([logo(2), text('1')], 'vertical'),
+  ];
   for (const options of asked) mints.request(doc(1), options);
-  assert.equal(FakeWorker.all.length, 8);
+  assert.equal(FakeWorker.all.length, 9);
   for (const options of asked) mints.request(doc(1), { ...options });
-  assert.equal(FakeWorker.all.length, 8);
+  assert.equal(FakeWorker.all.length, 9);
 });
 
 test('two at once, the rest in turn', async () => {

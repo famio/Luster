@@ -76,44 +76,62 @@ public struct LusterOptions: Sendable, Hashable {
 
 /// What is engraved on a badge's back: cut into the metal, its floor polished
 /// where the back is satin.
+///
+///     LusterReverse([.logo(.svg(mark)), .text("2026.12.29", scale: 0.8)])
 public struct LusterReverse: Sendable, Hashable {
-    /// An SVG, engraved wherever it paints: its colours do not matter, and
-    /// what it leaves clear stays standing.
-    public var logo: LusterSource?
-    /// The date the badge was earned, say. Printable ASCII, spaces, line
-    /// breaks and 年月日: any other character fails with
-    /// `LusterError.unsupportedText`, and more than 100 of them with
-    /// `inputTooComplex`.
-    public var text: String
-    /// How many times its usual size the logo is, 0.1 to 10. Where the badge
-    /// has no room for that, logo and text are made smaller together.
-    public var logoScale: Float
-    /// As `logoScale`, for the text.
-    public var textScale: Float
-    /// How the logo and the text are set.
+    /// In the order they are set: from the top, or from the left. At most 8,
+    /// with 100 characters in all; more fail with
+    /// `LusterError.inputTooComplex`.
+    public var parts: [LusterReversePart]
+    /// How they are set.
     public var arrangement: LusterArrangement
 
-    public init(
-        logo: LusterSource? = nil, text: String = "", logoScale: Float = 1, textScale: Float = 1,
-        arrangement: LusterArrangement = .automatic
-    ) {
-        self.logo = logo
-        self.text = text
-        // As the engine takes them: a NaN would not equal itself.
-        self.logoScale = logoScale.isNaN ? 1 : logoScale
-        self.textScale = textScale.isNaN ? 1 : textScale
+    public init(_ parts: [LusterReversePart] = [], arrangement: LusterArrangement = .automatic) {
+        self.parts = parts
         self.arrangement = arrangement
     }
 }
 
-/// How the logo and the text on a badge's back are set.
+/// A logo or a text on a badge's back. Its `scale` is how many times its usual
+/// size it is, 0.1 to 10; where the badge has no room for that, all the parts
+/// are made smaller together.
+public struct LusterReversePart: Sendable, Hashable {
+    enum Mark: Sendable, Hashable {
+        case logo(LusterSource)
+        case text(String)
+    }
+
+    let mark: Mark
+    let scale: Float
+
+    private init(_ mark: Mark, _ scale: Float) {
+        self.mark = mark
+        // As the engine takes it: a NaN would not equal itself.
+        self.scale = scale.isNaN ? 1 : scale
+    }
+
+    /// An SVG, engraved wherever it paints: its colours do not matter, and
+    /// what it leaves clear stays standing.
+    public static func logo(_ source: LusterSource, scale: Float = 1) -> LusterReversePart {
+        .init(.logo(source), scale)
+    }
+
+    /// The date the badge was earned, say. Printable ASCII, spaces, line
+    /// breaks and 年月日: any other character fails with
+    /// `LusterError.unsupportedText`.
+    public static func text(_ text: String, scale: Float = 1) -> LusterReversePart {
+        .init(.text(text), scale)
+    }
+}
+
+/// How what is on a badge's back is set.
 public enum LusterArrangement: String, Sendable, Hashable, CaseIterable {
     /// As `vertical`, or as `horizontal` on a badge so low that they are much
     /// larger that way.
     case automatic
-    /// The logo over the text.
+    /// One under another.
     case vertical
-    /// The logo to the left of the text.
+    /// Side by side, from the left.
     case horizontal
 }
 

@@ -103,20 +103,23 @@ the badge was earned, say.
 ```
 
 ```js
-const badge = await Luster.mint(svg, { reverse: { logo: mark, text: '2026.12.29' } });
+const badge = await Luster.mint(svg, {
+  reverse: { parts: [{ logo: mark }, { text: '2026.12.29', scale: 0.8 }, { logo: ribbon }] },
+});
 ```
 
-The logo is a source as the badge's own is, and the element's `reverseLogo` property takes
-one too: SVG text, its bytes or a `URL`. It is engraved wherever it paints, whatever the
-colour. The text can hold ASCII letters, digits and symbols, spaces, line breaks and
-年月日, and needs no font; any other character fails with a `LusterError` of kind
-`unsupportedText`, and more than 100 of them with `inputTooComplex`.
+The attributes set one logo over one text. For any others, in any order, give the element's
+`reverse` property what `Luster.mint` takes: up to 8 parts, each a `logo`, a source as the
+badge's own is (SVG text, its bytes or a `URL`), or a `text`. A logo is engraved wherever it
+paints, whatever the colour. The texts can hold ASCII letters, digits and symbols, spaces,
+line breaks and 年月日, and need no font; any other character fails with a `LusterError` of
+kind `unsupportedText`, and more than 100 of them in all with `inputTooComplex`.
 
-`reverse-logo-scale` and `reverse-text-scale` (`logoScale` and `textScale` in `reverse`)
-make either larger or smaller than usual, 0.1 to 10 times; where the badge has no room for
-that, the two are made smaller together. `reverse-arrangement` (`arrangement`) is `vertical`, the
-logo over the text, `horizontal`, to the left of it, or `automatic`, unless given:
-`vertical`, but `horizontal` on a badge so low that they are much larger that way.
+A part's `scale` (`reverse-logo-scale` and `reverse-text-scale`) makes it larger or smaller
+than usual, 0.1 to 10 times; where the badge has no room for that, all of them are made
+smaller together. `arrangement` (`reverse-arrangement`) is `vertical`, one under another,
+`horizontal`, side by side from the left, or `automatic`, unless given: `vertical`, but
+`horizontal` on a badge so low that they are much larger that way.
 
 ### Badges not earned yet
 

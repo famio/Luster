@@ -43,8 +43,8 @@ const TEMPLATE = `
 <div class="placeholder" part="placeholder"><slot></slot></div>
 `;
 
-/** How a view can set the reverse's logo and text; any other is automatic. */
-const ARRANGEMENTS = ['vertical', 'horizontal'];
+/** What is engraved on the badge's back, unless `reverse` is given. */
+const REVERSE = ['reverse-logo', 'reverse-text', 'reverse-logo-scale', 'reverse-text-scale', 'reverse-arrangement'];
 
 /** The entrances a view knows; any other is none. */
 const ENTRANCES = ['spin-left', 'spin-right', 'flip-up', 'flip-down'];
@@ -101,11 +101,7 @@ export class LusterView extends HTMLElement {
     'grayscale',
     'metal-lines',
     'without-hidden-faces',
-    'reverse-logo',
-    'reverse-text',
-    'reverse-logo-scale',
-    'reverse-text-scale',
-    'reverse-arrangement',
+    ...REVERSE,
     'zoomable',
     'rotatable',
     'resting-tilt',
@@ -122,8 +118,8 @@ export class LusterView extends HTMLElement {
   /** The source given as a property, over `src`. */
   #source = null;
   #sourceSet = false;
-  /** The reverse's logo given as a property, over `reverse-logo`. */
-  #reverseLogo = null;
+  /** The reverse given as a property, over its attributes. */
+  #reverse = null;
   /** @type {Stage | null} */
   #stage = null;
   #studio = null;
@@ -353,59 +349,26 @@ export class LusterView extends HTMLElement {
     this.toggleAttribute('without-hidden-faces', Boolean(value));
   }
 
-  /** The SVG engraved on the badge's back: the source set here, or the URL
-   *  in `reverse-logo`; null for none. */
-  get reverseLogo() {
-    return this.#reverseLogo ?? this.#url('reverse-logo');
+  /** What is engraved on the badge's back, as `Luster.mint` takes it. Unless
+   *  given, a logo over a text, or whichever there is, of the `reverse-…`
+   *  attributes: the logo's URL, the text, how many times its usual size each
+   *  is, and the arrangement. */
+  get reverse() {
+    if (this.#reverse) return this.#reverse;
+    const logo = this.#url('reverse-logo');
+    const text = this.getAttribute('reverse-text');
+    const parts = [];
+    if (logo) parts.push({ logo, scale: this.#number('reverse-logo-scale') ?? 1 });
+    if (text) parts.push({ text, scale: this.#number('reverse-text-scale') ?? 1 });
+    if (!parts.length) return null;
+    return { parts, arrangement: this.getAttribute('reverse-arrangement') ?? 'automatic' };
   }
 
-  set reverseLogo(value) {
-    const logo = value || null;
-    if (logo === this.#reverseLogo && (logo || !this.hasAttribute('reverse-logo'))) return;
-    this.#reverseLogo = logo;
-    // Either way what the attribute named is no longer it; taking it off
-    // loads the badge again, as setting a new source here has to.
-    if (this.hasAttribute('reverse-logo')) this.removeAttribute('reverse-logo');
-    else this.#load();
-  }
-
-  /** The text engraved on the badge's back. */
-  get reverseText() {
-    return this.getAttribute('reverse-text') ?? '';
-  }
-
-  set reverseText(value) {
-    if (value === null || value === undefined || value === '') this.removeAttribute('reverse-text');
-    else this.setAttribute('reverse-text', value);
-  }
-
-  /** How many times its usual size the logo is. */
-  get reverseLogoScale() {
-    return this.#number('reverse-logo-scale') ?? 1;
-  }
-
-  set reverseLogoScale(value) {
-    this.#setNumber('reverse-logo-scale', value);
-  }
-
-  /** How many times its usual size the text is. */
-  get reverseTextScale() {
-    return this.#number('reverse-text-scale') ?? 1;
-  }
-
-  set reverseTextScale(value) {
-    this.#setNumber('reverse-text-scale', value);
-  }
-
-  /** How the two are set: `vertical`, the logo over the text; `horizontal`,
-   *  to the left of it; or `automatic`, as the badge has room. */
-  get reverseArrangement() {
-    const value = this.getAttribute('reverse-arrangement');
-    return ARRANGEMENTS.includes(value) ? value : 'automatic';
-  }
-
-  set reverseArrangement(value) {
-    this.setAttribute('reverse-arrangement', value);
+  set reverse(value) {
+    const reverse = value || null;
+    if (reverse === this.#reverse) return;
+    this.#reverse = reverse;
+    this.#load();
   }
 
   // On unless the attribute says "false", as `draggable` and `spellcheck`
@@ -555,11 +518,9 @@ export class LusterView extends HTMLElement {
     if (old === value) return;
     if (name === 'src') {
       if (!this.#sourceSet) this.#load();
-    } else if (name === 'reverse-logo') {
-      // The attribute set over a logo given as a source takes its place.
-      if (value !== null) this.#reverseLogo = null;
-      this.#load();
-    } else if (name === 'metal-lines' || name === 'without-hidden-faces' || name.startsWith('reverse-')) {
+    } else if (name.startsWith('reverse-')) {
+      if (!this.#reverse) this.#load();
+    } else if (name === 'metal-lines' || name === 'without-hidden-faces') {
       this.#load();
     } else if (name === 'metal') {
       // The attribute set over a colour given as an object takes its place.
@@ -623,11 +584,7 @@ export class LusterView extends HTMLElement {
       'grayscale',
       'metalLines',
       'withoutHiddenFaces',
-      'reverseLogo',
-      'reverseText',
-      'reverseLogoScale',
-      'reverseTextScale',
-      'reverseArrangement',
+      'reverse',
       'momentum',
       'zoomable',
       'rotatable',
@@ -747,11 +704,8 @@ export class LusterView extends HTMLElement {
       this.#asked(),
       this.metalLines,
       this.withoutHiddenFaces,
-      this.#reverseLogo ?? this.getAttribute('reverse-logo'),
-      this.reverseText,
-      this.reverseLogoScale,
-      this.reverseTextScale,
-      this.reverseArrangement,
+      this.#reverse,
+      ...REVERSE.map((name) => this.getAttribute(name)),
     ];
   }
 
@@ -781,13 +735,7 @@ export class LusterView extends HTMLElement {
     return {
       metalLines: this.metalLines,
       withoutHiddenFaces: this.withoutHiddenFaces,
-      reverse: {
-        logo: this.reverseLogo,
-        text: this.reverseText,
-        logoScale: this.reverseLogoScale,
-        textScale: this.reverseTextScale,
-        arrangement: this.reverseArrangement,
-      },
+      reverse: this.reverse,
     };
   }
 

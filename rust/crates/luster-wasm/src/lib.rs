@@ -289,14 +289,11 @@ export interface MintOptions {
   /** Leave the lines and the edge's top in the metal, rather than plate them
    *  in the colours the document paints on them. */
   metalLines?: boolean;
-  /** What is engraved on the reverse: an SVG's bytes, and printable ASCII,
-   *  spaces, line breaks and 年月日; how many times the size the engine would
-   *  make it each is, 0.1 to 10; and how the two are set. */
+  /** What is engraved on the reverse, from the top or from the left: SVGs'
+   *  bytes, and texts of printable ASCII, spaces, line breaks and 年月日, each
+   *  so many times the size the engine would make it, 0.1 to 10. */
   reverse?: {
-    logo?: Uint8Array;
-    text?: string;
-    logoScale?: number;
-    textScale?: number;
+    parts: ({ logo: Uint8Array; scale?: number } | { text: string; scale?: number })[];
     arrangement?: "automatic" | "vertical" | "horizontal";
   };
 }
@@ -329,17 +326,23 @@ fn reverse(options: &JsValue) -> badge::Reverse {
     if !given.is_object() {
         return badge::Reverse::default();
     }
-    let scale = |name: &str| field(&given, name).as_f64().map(|n| badge::Scale::new(n as f32)).unwrap_or_default();
+    let part = |part: JsValue| {
+        let mark = match field(&part, "logo").dyn_ref::<js_sys::Uint8Array>() {
+            Some(logo) => badge::ReversePart::logo(logo.to_vec()),
+            None => badge::ReversePart::text(field(&part, "text").as_string().unwrap_or_default()),
+        };
+        mark.scaled(field(&part, "scale").as_f64().map(|n| badge::Scale::new(n as f32)).unwrap_or_default())
+    };
     badge::Reverse {
-        logo_scale: scale("logoScale"),
-        text_scale: scale("textScale"),
+        parts: field(&given, "parts")
+            .dyn_ref::<js_sys::Array>()
+            .map(|parts| parts.iter().map(part).collect())
+            .unwrap_or_default(),
         arrangement: match field(&given, "arrangement").as_string().as_deref() {
             Some("vertical") => badge::Arrangement::Vertical,
             Some("horizontal") => badge::Arrangement::Horizontal,
             _ => badge::Arrangement::Automatic,
         },
-        logo: field(&given, "logo").dyn_ref::<js_sys::Uint8Array>().map(|logo| logo.to_vec().into()).unwrap_or_default(),
-        text: field(&given, "text").as_string().unwrap_or_default(),
     }
 }
 
