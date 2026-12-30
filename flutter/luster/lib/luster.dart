@@ -20,6 +20,8 @@ export 'src/luster.dart'
         LusterBadge,
         LusterColor,
         LusterArrangement,
+        LusterBack,
+        LusterBackPart,
         LusterEntrance,
         LusterErrorKind,
         LusterException,
@@ -30,7 +32,5 @@ export 'src/luster.dart'
         LusterMinting,
         LusterOptions,
         LusterReady,
-        LusterBack,
-        LusterBackPart,
         LusterSource,
         LusterState;

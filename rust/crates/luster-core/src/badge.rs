@@ -6,7 +6,7 @@ use crate::mesh::{MeshBuilder, dome, extrude_rolled, hollow};
 use crate::mint::{self as striking};
 use crate::{CancelToken, Error, design};
 pub use crate::model::{
-    Arrangement, COPPER, ENAMEL_COLOR, GOLD, Mark, Material, MaterialRole, MintOptions, Back, BackPart, Rgba,
+    Arrangement, Back, BackPart, COPPER, ENAMEL_COLOR, GOLD, Mark, Material, MaterialRole, MintOptions, Rgba,
     SILVER, Scale,
 };
 use std::collections::HashMap;

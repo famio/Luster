@@ -49,7 +49,7 @@ pub use cancel::CancelToken;
 /// measure them.
 pub use kurbo;
 pub use badge::{
-    Arrangement, Badge, Mark, Material, MaterialRole, MintOptions, Back, BackPart, Rgba, Scale, Submesh, mint,
+    Arrangement, Back, BackPart, Badge, Mark, Material, MaterialRole, MintOptions, Rgba, Scale, Submesh, mint,
     mint_with,
 };
 
