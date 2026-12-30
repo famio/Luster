@@ -34,7 +34,7 @@ struct CompareView: View {
                     LusterUIViewPanel(settings: settings) { uiKitStatus = describe($0) }
                 }
             }
-            DemoMenuTable(settings: $settings, open: nextSample, export: nil)
+            DemoMenuTable(settings: $settings, open: nextSample, openBackLogo: nil, export: nil)
                 .frame(height: 220)
                 .padding(.vertical, 12)
                 .background(Color(uiColor: .systemGroupedBackground))

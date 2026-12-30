@@ -56,6 +56,52 @@ extension XCTestCase {
 }
 
 extension XCTestCase {
+    /// Turns the badge round with the Resting spin slider, engraves a date on
+    /// its back in the dialog the row opens, and sees the row show it and the
+    /// badge struck with it.
+    @MainActor
+    func engraveTheBack(_ app: XCUIApplication, row: XCUIElement) {
+        let status = app.staticTexts.matching(identifier: "status").firstMatch
+        let ready = NSPredicate(format: "label BEGINSWITH 'ready'")
+        wait(for: [expectation(for: ready, evaluatedWith: status)], timeout: 60)
+        let struck = status.label.prefix(12)
+
+        let slider = app.sliders["Resting spin"]
+        scroll(app, to: slider)
+        slider.adjust(toNormalizedSliderPosition: 1)
+        scroll(app, to: row)
+        row.tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "no dialog for the back's text")
+        field.typeText("2026.12.29")
+        app.alerts.buttons["OK"].tap()
+
+        let shown = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS '2026.12.29'")).firstMatch
+        XCTAssertTrue(shown.waitForExistence(timeout: 5), "the row does not show the text")
+        // Another badge: its key, after "ready", is not the plain one's.
+        let engraved = NSPredicate(
+            format: "label BEGINSWITH 'ready' AND NOT label BEGINSWITH %@", String(struck))
+        wait(for: [expectation(for: engraved, evaluatedWith: status)], timeout: 60)
+        sleep(2)
+        shot(app, "back")
+    }
+
+    /// Scrolls the table down until `element` can be tapped.
+    @MainActor
+    private func scroll(_ app: XCUIApplication, to element: XCUIElement) {
+        for _ in 0..<12 where !(element.exists && element.isHittable) {
+            // Over the rows' names: a drag there moves no slider and not the badge.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.85))
+                .press(
+                    forDuration: 0.05,
+                    thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.65)))
+        }
+        XCTAssertTrue(element.exists && element.isHittable, "\(element) is not on screen")
+    }
+}
+
+extension XCTestCase {
     /// Moves the Resting spin slider, sees its ↺ come on, taps it, and sees
     /// the slider back where the demo opens and the ↺ off again.
     @MainActor

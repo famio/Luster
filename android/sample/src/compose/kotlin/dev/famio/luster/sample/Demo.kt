@@ -22,14 +22,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -68,7 +71,8 @@ import kotlinx.coroutines.launch
  * The demo: the badge above, and below it a table of rows that open another
  * source, set the metal lines, the metal, the lighting and its exposure and
  * rotation, the resting tilt and spin, the auto rotation speed, the entrance
- * and how long it takes, and export the badge as a GLB. Picking an entrance
+ * and how long it takes, engrave a logo and a text on the back, and export the
+ * badge as a GLB. Picking an entrance
  * makes the badge view again, so it brings the badge on from the resting pose
  * as a new view does. A badge that cannot be made says why where it would be.
  * The table scrolls down to the window's bottom edge, under the navigation bar.
@@ -94,6 +98,19 @@ fun Demo(state: DemoState, dark: Boolean, showStatus: Boolean, modifier: Modifie
                 val (bytes, name) = readSvg(context, uri)
                 state.source = LusterSource.bytes(bytes)
                 state.title = name
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                status = "failed: ${error.message}"
+                context.toast(R.string.open_failed, error.reason)
+            }
+        }
+    }
+    val openBackLogo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val (bytes, name) = readSvg(context, uri)
+                state.settings = state.settings.copy(backLogo = BackLogo(name, LusterSource.bytes(bytes)))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -189,6 +206,19 @@ fun Demo(state: DemoState, dark: Boolean, showStatus: Boolean, modifier: Modifie
                 }
                 RowDivider(dark)
                 SliderRow(DemoSlider.entranceDuration, state, foreground)
+                RowDivider(dark)
+                MenuRow(DemoMenu.backLogo, state, foreground,
+                        openFile = { openBackLogo.launch(arrayOf("image/svg+xml")) })
+                RowDivider(dark)
+                SliderRow(DemoSlider.backLogoScale, state, foreground)
+                RowDivider(dark)
+                BackTextRow(state, foreground)
+                RowDivider(dark)
+                SliderRow(DemoSlider.backTextScale, state, foreground)
+                for (menu in listOf(DemoMenu.backOrder, DemoMenu.backArrangement)) {
+                    RowDivider(dark)
+                    MenuRow(menu, state, foreground)
+                }
                 RowDivider(dark)
                 TableRow("Export GLB", null, R.drawable.ic_export, foreground, null,
                          enabled = ready != null && !saving) {
@@ -299,12 +329,55 @@ private fun RowDivider(dark: Boolean) {
             .background(if (dark) Color(0xFF38383A) else Color(0xFFC6C6C8)))
 }
 
+/** The row that sets the text on the badge's back, in a dialog: it is engraved once it is done. */
+@Composable
+private fun BackTextRow(state: DemoState, foreground: Color) {
+    /** The text as it is typed, while the dialog is open. */
+    var draft by remember { mutableStateOf<String?>(null) }
+    TableRow(stringResource(R.string.back_text), state.settings.backTextShown, R.drawable.ic_text, foreground, "›") {
+        draft = state.settings.backText
+    }
+    draft?.let { text ->
+        AlertDialog(
+            onDismissRequest = { draft = null },
+            title = { Text(stringResource(R.string.back_text)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.back_text_hint))
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { draft = it },
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                        placeholder = { Text(stringResource(R.string.back_text_example)) },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    state.settings = state.settings.copy(backText = text)
+                    draft = null
+                }) { Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton({ draft = null }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
+}
+
 /**
- * A row that opens `menu`, its choices checked as they are set. [onPick] is told of every choice
- * picked, the one already set too.
+ * A row that opens `menu`, its choices checked as they are set. [openFile] asks for the file of a
+ * choice that takes one. [onPick] is told of every other choice picked, the one already set too.
  */
 @Composable
-private fun MenuRow(menu: DemoMenu, state: DemoState, foreground: Color, onPick: () -> Unit = {}) {
+private fun MenuRow(
+    menu: DemoMenu,
+    state: DemoState,
+    foreground: Color,
+    openFile: () -> Unit = {},
+    onPick: () -> Unit = {},
+) {
     var open by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth()) {
         TableRow(menu.title, menu.current(state.settings), menu.icon, foreground, "⌄") { open = true }
@@ -315,9 +388,13 @@ private fun MenuRow(menu: DemoMenu, state: DemoState, foreground: Color, onPick:
                     DropdownMenuItem(
                         text = { Text(if (item.isOn(state.settings)) "✓  ${item.title}" else "    ${item.title}") },
                         onClick = {
-                            state.settings = item.apply(state.settings)
                             open = false
-                            onPick()
+                            if (item.opensFile) {
+                                openFile()
+                            } else {
+                                state.settings = item.apply(state.settings)
+                                onPick()
+                            }
                         },
                     )
                 }

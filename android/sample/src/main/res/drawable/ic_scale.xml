@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two corners drawn apart: the rows that set a size on the back. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M13,3h8v8h-2.5v-3.7l-11.2,11.2h3.7v2.5h-8v-8h2.5v3.7l11.2,-11.2h-3.7z" />
+</vector>

@@ -191,6 +191,45 @@ const entrances = [
   ('Flip down', LusterEntrance.flipDown),
 ];
 
+/// A logo for the badge's back, and what its row calls it.
+typedef BackLogo = ({String title, LusterSource? source});
+
+const BackLogo noBackLogo = (title: 'None', source: null);
+
+/// A sample mark; a file of the user's own can be opened instead.
+final BackLogo starBackLogo = (
+  title: 'Star',
+  source: LusterSource.svg(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polygon points="12,1 '
+    '14.8,8.1 22.5,8.6 16.6,13.5 18.5,20.9 12,16.8 5.5,20.9 7.4,13.5 1.5,8.6 9.2,8.1"/></svg>',
+  ),
+);
+
+/// Which of the logo and the text on the back comes first.
+const backOrders = [('Logo first', false), ('Text first', true)];
+
+const backArrangements = [
+  ('Automatic', LusterArrangement.automatic),
+  ('Vertical', LusterArrangement.vertical),
+  ('Horizontal', LusterArrangement.horizontal),
+];
+
+/// How many times its usual size the logo on the back is.
+final SliderSpec backLogoScaleSlider = _backScale('Back logo scale');
+
+/// How many times its usual size the text on the back is.
+final SliderSpec backTextScaleSlider = _backScale('Back text scale');
+
+SliderSpec _backScale(String title) => (
+  title: title,
+  icon: CupertinoIcons.arrow_up_left_arrow_down_right,
+  min: 0.1,
+  max: 3.0,
+  perUnit: 10,
+  reset: 1,
+  text: (double v) => v.toStringAsFixed(1),
+);
+
 class DemoPage extends StatefulWidget {
   const DemoPage({super.key});
 
@@ -225,6 +264,27 @@ class _DemoPageState extends State<DemoPage> {
 
   /// How long an entrance takes, seconds.
   double entranceDuration = engineEntranceDuration;
+
+  BackLogo backLogo = noBackLogo;
+  double backLogoScale = 1;
+
+  /// The text engraved on the badge's back; empty, there is none.
+  String backText = '';
+  double backTextScale = 1;
+  bool backTextFirst = false;
+  LusterArrangement backArrangement = LusterArrangement.automatic;
+
+  /// What is engraved on the badge's back.
+  LusterBack get back {
+    final parts = [
+      if (backLogo.source case final logo?) LusterBackPart.logo(logo, scale: backLogoScale),
+      if (backText.isNotEmpty) LusterBackPart.text(backText, scale: backTextScale),
+    ];
+    return LusterBack(
+      backTextFirst ? parts.reversed.toList() : parts,
+      arrangement: backArrangement,
+    );
+  }
 
   /// How many times an entrance has been picked: the badge view is made
   /// again for each, so it mints the source again and plays the entrance from
@@ -291,15 +351,32 @@ class _DemoPageState extends State<DemoPage> {
   }
 
   /// Puts an SVG the user picks on the badge, under its name.
-  Future<void> _open() async {
+  Future<void> _open() => _pick((bytes, title) {
+    svg = bytes;
+    svgTitle = title;
+  });
+
+  /// Engraves an SVG the user picks on the badge's back.
+  Future<void> _openBackLogo() =>
+      _pick((bytes, title) => backLogo = (title: title, source: LusterSource.bytes(bytes)));
+
+  /// Asks for the text on the badge's back, engraved once it is done.
+  Future<void> _editBackText() async {
+    final text = await showDialog<String>(
+      context: context,
+      builder: (context) => BackTextDialog(text: backText),
+    );
+    if (text != null && mounted) setState(() => backText = text);
+  }
+
+  /// Asks for an SVG file, and sets its bytes and name with [set].
+  Future<void> _pick(void Function(Uint8List bytes, String title) set) async {
     try {
       final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['svg']);
       if (file == null) return;
       final bytes = await file.readAsBytes();
-      setState(() {
-        svg = bytes;
-        svgTitle = file.name.replaceFirst(RegExp(r'\.svg$', caseSensitive: false), '');
-      });
+      final title = file.name.replaceFirst(RegExp(r'\.svg$', caseSensitive: false), '');
+      setState(() => set(bytes, title));
     } catch (error) {
       setState(() => status = 'failed: $error');
       _tell("Couldn't open: ${_reason(error)}");
@@ -389,7 +466,7 @@ class _DemoPageState extends State<DemoPage> {
             child: LusterView(
               key: ValueKey(entrancesPicked),
               source: source,
-              options: LusterOptions(metalLines: metalLines),
+              options: LusterOptions(metalLines: metalLines, back: back),
               appearance: LusterAppearance(
                 metal: metals.firstWhere((m) => m.$1 == metal).$2(),
                 // A lighting of one's own is read from the engine's, so only
@@ -518,6 +595,47 @@ class _DemoPageState extends State<DemoPage> {
                                 value: entranceDuration,
                                 onChanged: (v) => setState(() => entranceDuration = v),
                               ),
+                              ChoiceMenu(
+                                title: 'Back logo',
+                                icon: CupertinoIcons.star,
+                                choices: [
+                                  for (final logo in [noBackLogo, starBackLogo]) (logo.title, logo),
+                                ],
+                                selected: backLogo,
+                                onSelected: (v) => setState(() => backLogo = v),
+                                file: (title: backLogo.title, onOpen: _openBackLogo),
+                              ),
+                              SliderRow(
+                                spec: backLogoScaleSlider,
+                                value: backLogoScale,
+                                onChanged: (v) => setState(() => backLogoScale = v),
+                              ),
+                              SettingRow(
+                                icon: CupertinoIcons.textformat,
+                                title: 'Back text',
+                                value: backText.isEmpty ? 'None' : backText,
+                                accessory: CupertinoIcons.chevron_right,
+                                onPressed: _editBackText,
+                              ),
+                              SliderRow(
+                                spec: backTextScaleSlider,
+                                value: backTextScale,
+                                onChanged: (v) => setState(() => backTextScale = v),
+                              ),
+                              ChoiceMenu(
+                                title: 'Back order',
+                                icon: CupertinoIcons.arrow_up_arrow_down,
+                                choices: backOrders,
+                                selected: backTextFirst,
+                                onSelected: (v) => setState(() => backTextFirst = v),
+                              ),
+                              ChoiceMenu(
+                                title: 'Back arrangement',
+                                icon: CupertinoIcons.rectangle_split_3x1,
+                                choices: backArrangements,
+                                selected: backArrangement,
+                                onSelected: (v) => setState(() => backArrangement = v),
+                              ),
                               SettingRow(
                                 icon: CupertinoIcons.square_arrow_up,
                                 title: 'Export GLB',
@@ -585,6 +703,53 @@ class Failure extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Asks for the text on the badge's back, and pops with it once it is done.
+class BackTextDialog extends StatefulWidget {
+  const BackTextDialog({super.key, required this.text});
+
+  final String text;
+
+  @override
+  State<BackTextDialog> createState() => _BackTextDialogState();
+}
+
+class _BackTextDialogState extends State<BackTextDialog> {
+  late final field = TextEditingController(text: widget.text);
+
+  @override
+  void dispose() {
+    field.dispose();
+    super.dispose();
+  }
+
+  void _done() => Navigator.pop(context, field.text);
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Back text'),
+    // The keyboard can leave less room than it takes.
+    scrollable: true,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 16,
+      children: [
+        const Text('ASCII characters and 年月日, at most 100. Leave it empty for no text.'),
+        TextField(
+          controller: field,
+          autofocus: true,
+          autocorrect: false,
+          decoration: const InputDecoration(hintText: '2026.12.29'),
+          onSubmitted: (_) => _done(),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      TextButton(onPressed: _done, child: const Text('OK')),
+    ],
+  );
 }
 
 /// A row of the table: an icon and a name, then what is set, then a mark of
@@ -701,7 +866,7 @@ class SliderRow extends StatelessWidget {
 }
 
 /// A row that opens a menu of choices, checking the one that is set, and
-/// shows that one as its value.
+/// shows that one as its value. With a [file], a last choice opens one.
 class ChoiceMenu<T> extends StatelessWidget {
   const ChoiceMenu({
     super.key,
@@ -710,6 +875,7 @@ class ChoiceMenu<T> extends StatelessWidget {
     required this.choices,
     required this.selected,
     required this.onSelected,
+    this.file,
   });
 
   final String title;
@@ -718,9 +884,14 @@ class ChoiceMenu<T> extends StatelessWidget {
   final T selected;
   final ValueChanged<T> onSelected;
 
+  /// What to call the file that is set, when [selected] is none of the
+  /// [choices], and what asks for one.
+  final ({String title, VoidCallback onOpen})? file;
+
   @override
   Widget build(BuildContext context) {
     final current = choices.where((c) => c.$2 == selected).firstOrNull;
+    Widget mark(bool isOn) => isOn ? const Icon(Icons.check, size: 18) : const SizedBox(width: 18);
     return MenuAnchor(
       // The choices open at the row's end, under what is set.
       style: const MenuStyle(alignment: AlignmentDirectional.bottomEnd),
@@ -731,17 +902,21 @@ class ChoiceMenu<T> extends StatelessWidget {
         ),
         for (final (name, value) in choices)
           MenuItemButton(
-            leadingIcon: value == selected
-                ? const Icon(Icons.check, size: 18)
-                : const SizedBox(width: 18),
+            leadingIcon: mark(value == selected),
             onPressed: () => onSelected(value),
             child: Text(name),
+          ),
+        if (file case final file?)
+          MenuItemButton(
+            leadingIcon: mark(current == null),
+            onPressed: file.onOpen,
+            child: const Text('Open SVG…'),
           ),
       ],
       builder: (context, controller, _) => SettingRow(
         icon: icon,
         title: title,
-        value: current?.$1 ?? '—',
+        value: current?.$1 ?? file?.title ?? '—',
         accessory: CupertinoIcons.chevron_up_chevron_down,
         onPressed: () => controller.isOpen ? controller.close() : controller.open(),
       ),

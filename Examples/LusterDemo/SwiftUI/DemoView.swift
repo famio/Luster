@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// The demo: the badge above, drawn by `LusterView`, and below it a table of
 /// rows that open an SVG, set the lines, the metal, the light, the pose, the
-/// entrance and the turning, and save the badge as a GLB. A badge that cannot
+/// entrance, the turning and the back's engraving, and save the badge as a GLB. A badge that cannot
 /// be made says why in its place, and a save in a passing note; the status
 /// line is there with `-status`. The UIKit app is the same with
 /// `LusterUIView`.
@@ -12,6 +12,8 @@ struct DemoView: View {
     @State private var settings = DemoSettings()
     @State private var status = "idle"
     @State private var importing = false
+    /// Whether the file being picked is the back's logo, not the badge.
+    @State private var importsBackLogo = false
     /// The badge on screen, once it is ready: what the GLB row writes out.
     @State private var badge: LusterBadge?
     @State private var glb: GLBFile?
@@ -50,7 +52,15 @@ struct DemoView: View {
             .layoutPriority(1)
             VStack(alignment: .leading, spacing: 8) {
                 DemoMenuTable(
-                    settings: $settings, open: { importing = true },
+                    settings: $settings,
+                    open: {
+                        importsBackLogo = false
+                        importing = true
+                    },
+                    openBackLogo: {
+                        importsBackLogo = true
+                        importing = true
+                    },
                     export: badge.map { badge in { export(badge) } },
                     bottomInset: Feedback.showsStatus ? 0 : bottomInset)
                 if Feedback.showsStatus {
@@ -123,7 +133,8 @@ struct DemoView: View {
             }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.svg]) { result in
-            if case .success(let url) = result { settings.open(url) }
+            guard case .success(let url) = result else { return }
+            if importsBackLogo { settings.openBackLogo(url) } else { settings.open(url) }
         }
     }
 
@@ -176,17 +187,23 @@ struct FailureView: View {
 
 /// The demo's settings as a table, a row for each: the row that opens an SVG,
 /// showing the one on the badge, then a row for each menu, showing what it
-/// has set and opening its choices, or for each slider, then the row that
-/// saves a GLB. The rows scroll when there is not room for them all.
+/// has set and opening its choices, for each slider, and for the back's text,
+/// which a dialog sets, then the row that saves a GLB. The rows scroll when there is not room for them all.
 struct DemoMenuTable: View {
     @Binding var settings: DemoSettings
     let open: () -> Void
+    /// Asks for the back's logo; nil leaves that choice out.
+    let openBackLogo: (() -> Void)?
     /// Nil until there is a badge to save.
     let export: (() -> Void)?
     /// How much of the table's bottom the home indicator would cover, for the
     /// rows to run on under it and still scroll clear of it; 0 keeps them
     /// above it.
     var bottomInset: CGFloat = 0
+    @State private var editingBackText = false
+    /// The back's text as it is typed: engraved once it is done, not letter by
+    /// letter.
+    @State private var backTextDraft = ""
 
     var body: some View {
         ScrollView {
@@ -206,6 +223,17 @@ struct DemoMenuTable: View {
                     case .slider(let slider):
                         divider
                         sliderRow(slider)
+                    case .backText:
+                        divider
+                        Button {
+                            backTextDraft = settings.backText
+                            editingBackText = true
+                        } label: {
+                            self.row(
+                                DemoBackText.symbol, DemoBackText.title,
+                                DemoBackText.current(settings), .opens)
+                        }
+                        .accessibilityIdentifier(DemoBackText.title)
                     case .export:
                         divider
                         Button {
@@ -222,6 +250,14 @@ struct DemoMenuTable: View {
             .background(Self.fill, in: RoundedRectangle(cornerRadius: 10))
             .padding(.horizontal)
         }
+        .alert(DemoBackText.title, isPresented: $editingBackText) {
+            TextField(DemoBackText.example, text: $backTextDraft)
+                .autocorrectionDisabled()
+            Button("Cancel", role: .cancel) {}
+            Button("OK") { settings.backText = backTextDraft }
+        } message: {
+            Text(DemoBackText.hint)
+        }
         .scrollBounceBehavior(.basedOnSize)
         // The rows run on under the home indicator, and can be scrolled
         // clear of it; the status line, when there is one, stays above.
@@ -233,9 +269,9 @@ struct DemoMenuTable: View {
     private func menuRow(_ menu: DemoMenu) -> some View {
         Menu {
             Section(menu.title) {
-                ForEach(menu.items) { item in
+                ForEach(menu.items.filter { !$0.opensFile || openBackLogo != nil }) { item in
                     Button {
-                        item.apply(&settings)
+                        if item.opensFile { openBackLogo?() } else { item.apply(&settings) }
                     } label: {
                         if item.isOn(settings) {
                             Label(item.title, systemImage: "checkmark")

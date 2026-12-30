@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// The demo: the badge above, drawn by `LusterUIView`, and below it a table of
 /// rows that open an SVG, set the lines, the metal, the light, the pose, the
-/// entrance and the turning, and save the badge as a GLB. A badge that cannot
+/// entrance, the turning and the back's engraving, and save the badge as a GLB. A badge that cannot
 /// be made says why in its place, and a save in a passing note; the status
 /// line is there with `-status`. The SwiftUI app is the same with
 /// `LusterView`.
@@ -193,10 +193,33 @@ final class DemoViewController: UIViewController {
 
     // MARK: The SVG and the GLB
 
-    private func openSVG() {
+    /// Whether the file being picked is the back's logo, not the badge.
+    private var picksBackLogo = false
+
+    private func openSVG(forBackLogo: Bool = false) {
+        picksBackLogo = forBackLogo
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.svg], asCopy: true)
         picker.delegate = self
         present(picker, animated: true)
+    }
+
+    /// Asks for the back's text, engraved once it is done.
+    private func editBackText() {
+        let alert = UIAlertController(
+            title: DemoBackText.title, message: DemoBackText.hint, preferredStyle: .alert)
+        alert.addTextField { [settings] field in
+            field.text = settings.backText
+            field.placeholder = DemoBackText.example
+            field.autocorrectionType = .no
+            field.clearButtonMode = .whileEditing
+        }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        let done = UIAlertAction(title: "OK", style: .default) { [weak self, weak alert] _ in
+            self?.settings.backText = alert?.textFields?.first?.text ?? ""
+        }
+        alert.addAction(done)
+        alert.preferredAction = done
+        present(alert, animated: true)
     }
 
     /// Writes the badge out, then asks where to save it.
@@ -292,7 +315,7 @@ extension DemoViewController: UIDocumentPickerDelegate, UIAdaptivePresentationCo
         if exporting != nil {
             exportEnded(saved: true)
         } else if let url = urls.first {
-            settings.open(url)
+            if picksBackLogo { settings.openBackLogo(url) } else { settings.open(url) }
         }
     }
 
@@ -320,13 +343,16 @@ extension DemoViewController: UITableViewDataSource, UITableViewDelegate {
             content.secondaryText = settings.sourceTitle
             cell.contentConfiguration = content
             cell.accessoryType = .disclosureIndicator
+            // The cell may have been the GLB's row, off until a badge is ready.
+            cell.isUserInteractionEnabled = true
             cell.accessibilityIdentifier = DemoMenu.openTitle
+            cell.accessibilityTraits = .button
             return cell
         case .menu(let menu):
             let cell = tableView.dequeueReusableCell(withIdentifier: "menu", for: indexPath)
             (cell as? MenuCell)?.show(menu, settings: settings) { [weak self] item in
                 guard let self else { return }
-                item.apply(&settings)
+                if item.opensFile { openSVG(forBackLogo: true) } else { item.apply(&settings) }
             }
             return cell
         case .slider(let slider):
@@ -334,6 +360,19 @@ extension DemoViewController: UITableViewDataSource, UITableViewDelegate {
             (cell as? SliderCell)?.show(slider, settings: settings) { [weak self] in
                 self?.settings[keyPath: slider.value] = $0
             }
+            return cell
+        case .backText:
+            let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: indexPath)
+            var content = UIListContentConfiguration.valueCell()
+            content.image = UIImage(systemName: DemoBackText.symbol)
+            content.text = DemoBackText.title
+            content.secondaryText = DemoBackText.current(settings)
+            content.secondaryTextProperties.numberOfLines = 1
+            cell.contentConfiguration = content
+            cell.accessoryType = .disclosureIndicator
+            cell.isUserInteractionEnabled = true
+            cell.accessibilityIdentifier = DemoBackText.title
+            cell.accessibilityTraits = .button
             return cell
         case .export:
             let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: indexPath)
@@ -354,7 +393,7 @@ extension DemoViewController: UITableViewDataSource, UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, shouldHighlightRowAt indexPath: IndexPath) -> Bool {
         switch rows[indexPath.row] {
-        case .open, .export: true
+        case .open, .backText, .export: true
         case .menu, .slider: false
         }
     }
@@ -363,6 +402,7 @@ extension DemoViewController: UITableViewDataSource, UITableViewDelegate {
         tableView.deselectRow(at: indexPath, animated: true)
         switch rows[indexPath.row] {
         case .open: openSVG()
+        case .backText: editBackText()
         case .export: export()
         case .menu, .slider: break
         }
