@@ -1,5 +1,6 @@
 // Luster on the web: drop an SVG, pick the metal, the lighting and the lines,
-// set how the badge rests, turns and comes on, and export a GLB. The badge
+// engrave the back, set how the badge rests, turns and comes on, and export a
+// GLB. The badge
 // is minted and drawn here, in the browser.
 import '@famio/luster/view';
 import { Luster } from '@famio/luster';
@@ -25,6 +26,9 @@ let metal = 'gold';
 let exporting = false;
 /** Counts the files asked for, so one read late gives way to a later one. */
 let opened = 0;
+/** Whether the failure of the file on stage has been told: each setting
+ *  changed tries it again. */
+let failureTold = false;
 const metals = Luster.metals();
 // Heard of by the export that needs them.
 metals.catch(() => {});
@@ -53,15 +57,16 @@ const engravable = (part) => Luster.mint(disc, { back: { parts: [part] } });
 let backLogo = null;
 let backLogoName = '';
 let backText = '';
-/** Count what was asked for, so a slower one gives way to a later one. */
+/** Counts the logos asked for, so a slower one gives way to a later one. */
 let logosAsked = 0;
-let textsAsked = 0;
 const logoScale = $('back-logo-scale');
 const textScale = $('back-text-scale');
 const backTextField = $('back-text');
 const picked = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
 
 function engrave() {
+  clearTimeout(sizing);
+  sizing = 0;
   const parts = [];
   if (backLogo) parts.push({ logo: backLogo, scale: Number(logoScale.value) });
   if (backText) parts.push({ text: backText, scale: Number(textScale.value) });
@@ -120,23 +125,52 @@ function noteBackText(error) {
   backTextField.setAttribute('aria-invalid', String(Boolean(error)));
 }
 
-// Once it is typed, not letter by letter: a date in Japanese is made of
-// letters that cannot be engraved until they are converted.
-backTextField.onchange = async () => {
-  const mine = ++textsAsked;
+/** The text last tried, and its trial, which never fails. */
+let triedText = '';
+let textTrial = Promise.resolve();
+let typing = 0;
+
+/** Engraves what the field holds, or says why it cannot be and leaves what
+ *  was there. Settled once the view has been given it. */
+function engraveBackText() {
+  clearTimeout(typing);
   const text = plain(backTextField.value);
-  backTextField.value = text;
-  try {
-    if (text) await engravable({ text });
-    if (mine !== textsAsked) return;
-    backText = text;
-    noteBackText();
-    engrave();
-  } catch (e) {
-    if (mine !== textsAsked) return;
-    const unknown = [...new Set(text)].filter((c) => !/[\s!-~年月日]/.test(c));
-    noteBackText(e.kind === 'unsupportedText' ? t.cannotEngrave(unknown.join(' ')) : (e.message ?? String(e)));
+  if (text !== triedText) {
+    triedText = text;
+    textTrial = tryBackText(text);
   }
+  return textTrial;
+}
+
+async function tryBackText(text) {
+  let problem;
+  if ([...text].length > 100) {
+    problem = t.tooLong;
+  } else if (text) {
+    try {
+      await engravable({ text });
+    } catch (e) {
+      const unknown = [...new Set(text)].filter((c) => !/[\s!-~年月日]/.test(c));
+      problem = e.kind === 'unsupportedText' ? t.cannotEngrave(unknown.join(' ')) : (e.message ?? String(e));
+    }
+  }
+  if (text !== triedText) return;
+  noteBackText(problem);
+  if (problem) return;
+  backText = text;
+  engrave();
+}
+
+// Once the typing pauses, and not while a date in Japanese is still letters
+// to convert; or at once, tidied, as the field is left or Return pressed.
+backTextField.oninput = (e) => {
+  clearTimeout(typing);
+  if (!e.isComposing) typing = setTimeout(engraveBackText, 600);
+};
+backTextField.oncompositionend = () => backTextField.oninput({ isComposing: false });
+backTextField.onchange = () => {
+  backTextField.value = plain(backTextField.value);
+  engraveBackText();
 };
 
 /** Text with its full-width letters, and the quotes and dashes a keyboard
@@ -145,7 +179,16 @@ function plain(text) {
   return text.normalize('NFKC').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/—/g, '--').replace(/[–−]/g, '-').trim();
 }
 
-for (const slider of [logoScale, textScale]) slider.oninput = engrave;
+// The size shown follows the slider; the badge, once it pauses: each new size
+// gives up the mint before it.
+let sizing = 0;
+for (const slider of [logoScale, textScale]) {
+  slider.oninput = () => {
+    showBack();
+    clearTimeout(sizing);
+    sizing = setTimeout(engrave, 150);
+  };
+}
 for (const choice of document.querySelectorAll('input[name="back-order"], input[name="back-arrangement"]')) choice.onchange = engrave;
 noteBackText();
 showBack();
@@ -205,11 +248,21 @@ $('angle-reset').onclick = () => {
   view.restingSpin = null;
   syncAngle();
 };
-/** Half a turn on, to see the back, or the face again. */
+/** Rests the badge on the side that is not showing, whichever a drag or its
+ *  own turning has left it on. */
 $('turn-over').onclick = () => {
+  const rest = (degrees) => {
+    spin.value = degrees;
+    spin.oninput();
+  };
+  const isBack = (radians) => Math.cos(radians) < 0;
   const now = Number(spin.value);
-  spin.value = now > 0 ? now - 180 : now + 180;
-  spin.oninput();
+  const over = now > 0 ? now - 180 : now + 180;
+  const showing = view.pose ? isBack(view.pose.spin) : isBack(radians(now));
+  if (showing === isBack(radians(now))) return rest(over);
+  // It rests on that side already, and only a new pose turns the badge.
+  rest(over);
+  rest(now);
 };
 // The engine's pose, until the view has the studio to say its own.
 tilt.value = restingDegrees.tilt;
@@ -323,6 +376,7 @@ function show(bytes, name) {
   fileName = name;
   $('file').textContent = name;
   $('placeholder').hidden = true;
+  failureTold = false;
   view.source = bytes;
 }
 
@@ -331,10 +385,12 @@ view.addEventListener('statechange', ({ detail }) => {
     badge = detail.badge;
     badgeName = fileName;
     $('file').textContent = fileName;
+    failureTold = false;
     syncAngle();
   } else if (detail.state === 'failed') {
     if (fileName) $('file').textContent = caption(fileName, true);
-    alert(t.cannotMake, detail.error?.message ?? '');
+    if (!failureTold) alert(t.cannotMake, detail.error?.message ?? '');
+    failureTold = true;
   }
   settleExport();
   showEntrance();
@@ -358,8 +414,12 @@ let draggingHere = false;
 document.addEventListener('dragstart', () => (draggingHere = true));
 document.addEventListener('dragend', () => (draggingHere = false));
 
+/** Whether a drag is text for a field, which takes it as any does. */
+const forField = (e) => e.target.matches?.('input[type="text"]') && ![...e.dataTransfer.types].includes('Files');
+
 window.addEventListener('dragover', (e) => {
   if (draggingHere || !carriesSvg(e)) return;
+  if (forField(e)) return stage.classList.remove('dropping');
   e.preventDefault();
   e.dataTransfer.dropEffect = 'copy';
   stage.classList.add('dropping');
@@ -373,7 +433,7 @@ window.addEventListener('dragleave', (e) => {
 // A drag given up with Escape ends with neither; the pointer moves again.
 window.addEventListener('mousemove', () => stage.classList.remove('dropping'));
 window.addEventListener('drop', async (e) => {
-  if (draggingHere) return;
+  if (draggingHere || forField(e)) return;
   e.preventDefault();
   stage.classList.remove('dropping');
   const file = e.dataTransfer.files[0];
@@ -391,13 +451,17 @@ exportButton.onclick = exportGlb;
 
 async function exportGlb() {
   if (exportButton.disabled) return;
-  // What is on stage now, whatever is opened while it is written.
-  const writing = badge;
-  const name = badgeName;
   exporting = true;
   settleExport();
   exportButton.textContent = t.exporting;
   try {
+    // With the text just typed and the size just set.
+    await engraveBackText();
+    if (sizing) engrave();
+    await struck();
+    // What is on stage now, whatever is opened while it is written.
+    const writing = badge;
+    const name = badgeName;
     const glb = await writing.glb({ metal: (await metals)[metal] });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
@@ -411,6 +475,20 @@ async function exportGlb() {
     settleExport();
     exportButton.textContent = t.export;
   }
+}
+
+/** Settled once the view has nothing under way. */
+function struck() {
+  return new Promise((resolve) => {
+    const settled = () => {
+      if (view.state === 'minting') return;
+      view.removeEventListener('statechange', settled);
+      resolve();
+    };
+    view.addEventListener('statechange', settled);
+    // A property set a moment ago is taken up after this turn.
+    setTimeout(settled);
+  });
 }
 
 /** The download's name: the file's, without its extension, never hidden. */

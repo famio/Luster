@@ -27,6 +27,8 @@ enum Palette {
     static let titleText = adaptive(light: 0x707078, dark: 0x83838C)
     static let fileText = adaptive(light: 0x8E8E95, dark: 0x57575E)
 
+    static let error = adaptive(light: 0xB3261E, dark: 0xFF8A80)
+
     static let dropVeil = adaptive(
         light: NSColor(hex: 0xF2F1EE).withAlphaComponent(0.8),
         dark: NSColor(hex: 0x08080A).withAlphaComponent(0.74))

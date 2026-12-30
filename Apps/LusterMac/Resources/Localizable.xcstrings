@@ -67,6 +67,16 @@
         }
       }
     },
+    "At most 100 characters.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "100 文字までにしてください。"
+          }
+        }
+      }
+    },
     "Automatic": {
       "localizations": {
         "ja": {
@@ -104,6 +114,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "刻めない文字があります: %@"
+          }
+        }
+      }
+    },
+    "Choose a logo…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロゴを選ぶ…"
           }
         }
       }
@@ -544,6 +564,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "外す"
+          }
+        }
+      }
+    },
+    "Remove the logo": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロゴを外す"
           }
         }
       }

@@ -9,9 +9,6 @@ struct SidebarView: View, SidebarPieces {
     @ObservedObject var model: AppModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The back's text as it is typed: engraved once it is done, not letter by
-    /// letter.
-    @State private var backTextDraft = ""
     @FocusState private var typingBackText: Bool
 
     var body: some View {
@@ -162,9 +159,11 @@ struct SidebarView: View, SidebarPieces {
                 if model.backLogo != nil {
                     Button("Remove") { model.removeBackLogo() }
                         .controlSize(.small)
+                        .accessibilityLabel(Text("Remove the logo"))
                 }
                 Button("Choose…") { model.pickBackLogo() }
                     .controlSize(.small)
+                    .accessibilityLabel(Text("Choose a logo…"))
             }
             sliderRow(
                 "Logo size", value: $model.backLogoScale, in: 0.1...3, step: 0.1,
@@ -173,19 +172,21 @@ struct SidebarView: View, SidebarPieces {
             .disabled(model.backLogo == nil)
             HStack(spacing: 8) {
                 Text("Text").font(.system(size: 11))
-                TextField("Text", text: $backTextDraft, prompt: Text(verbatim: "2026.12.29"))
+                TextField("Text", text: $model.backTextTyped, prompt: Text(verbatim: "2026.12.29"))
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
                     // The window has none elsewhere; a field needs its ring.
                     .focusEffectDisabled(false)
                     .focused($typingBackText)
-                    .onSubmit(engraveBackText)
-                    .onChange(of: typingBackText) { if !typingBackText { engraveBackText() } }
+                    .onSubmit(model.finishBackText)
+                    .onChange(of: typingBackText) {
+                        if !typingBackText { model.finishBackText() }
+                    }
             }
             Group {
                 if let problem = model.backTextProblem {
-                    Text(verbatim: problem).foregroundStyle(.red)
+                    Text(verbatim: problem).foregroundStyle(Palette.error)
                 } else {
                     Text("Plain letters, digits, symbols and 年月日.")
                         .foregroundStyle(Palette.fileText)
@@ -215,11 +216,6 @@ struct SidebarView: View, SidebarPieces {
             .modifier(FillWidth())
             .disabled(model.backLogo == nil || model.backText.isEmpty)
         }
-    }
-
-    private func engraveBackText() {
-        backTextDraft = EngravedText.plain(backTextDraft)
-        model.setBackText(backTextDraft)
     }
 
     private static func times(_ value: Float) -> String {

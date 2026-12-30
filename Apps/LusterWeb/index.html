@@ -61,16 +61,16 @@
             <button class="reset" id="turn-over" data-text="turnOver"></button>
           </div>
           <div class="field">
-            <span data-text="backLogo"></span>
+            <span id="back-logo-title" data-text="backLogo"></span>
             <span class="picked" id="back-logo-name"></span>
-            <button class="reset" id="back-logo-remove" hidden data-text="remove"></button>
-            <button class="reset" id="back-logo-open" data-text="choose" aria-describedby="back-logo-name"></button>
+            <button class="reset" id="back-logo-remove" aria-labelledby="back-logo-title back-logo-remove" hidden data-text="remove"></button>
+            <button class="reset" id="back-logo-open" aria-labelledby="back-logo-title back-logo-open" data-text="choose" aria-describedby="back-logo-name"></button>
             <input type="file" id="back-logo-pick" accept=".svg,image/svg+xml" hidden>
           </div>
           <label class="slider" for="back-logo-scale"><span data-text="backLogoScale"></span><output id="back-logo-scale-value" for="back-logo-scale"></output></label>
           <input type="range" autocomplete="off" id="back-logo-scale" min="0.1" max="3" step="0.1" value="1">
           <label class="field" for="back-text"><span data-text="backText"></span>
-            <input type="text" id="back-text" maxlength="100" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="2026.12.29" aria-describedby="back-text-note"></label>
+            <input type="text" id="back-text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="2026.12.29" aria-describedby="back-text-note"></label>
           <p class="note" id="back-text-note" aria-live="polite"></p>
           <label class="slider" for="back-text-scale"><span data-text="backTextScale"></span><output id="back-text-scale-value" for="back-text-scale"></output></label>
           <input type="range" autocomplete="off" id="back-text-scale" min="0.1" max="3" step="0.1" value="1">
