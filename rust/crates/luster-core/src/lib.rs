@@ -49,7 +49,8 @@ pub use cancel::CancelToken;
 /// measure them.
 pub use kurbo;
 pub use badge::{
-    Arrangement, Badge, Material, MaterialRole, MintOptions, Reverse, Rgba, Scale, Submesh, mint, mint_with,
+    Arrangement, Badge, Mark, Material, MaterialRole, MintOptions, Reverse, ReversePart, Rgba, Scale, Submesh, mint,
+    mint_with,
 };
 
 /// The engine's version, as the bindings report it.

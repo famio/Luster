@@ -47,13 +47,20 @@ func run() async {
     func value(_ flag: String, _ fallback: Double) -> Double {
         string(flag).flatMap(Double.init) ?? fallback
     }
+    // In the order they are given.
+    let engraved = zip(arguments, arguments.dropFirst()).compactMap {
+        flag, given -> LusterReversePart? in
+        switch flag {
+        case "--reverse-logo":
+            .logo(.url(URL(fileURLWithPath: given)), scale: Float(value("--logo-scale", 1)))
+        case "--reverse-text": .text(given, scale: Float(value("--text-scale", 1)))
+        default: nil
+        }
+    }
     let options = LusterOptions(
         metalLines: arguments.contains("--metal-lines"),
         reverse: LusterReverse(
-            logo: string("--reverse-logo").map { .url(URL(fileURLWithPath: $0)) },
-            text: string("--reverse-text") ?? "",
-            logoScale: Float(value("--logo-scale", 1)),
-            textScale: Float(value("--text-scale", 1)),
+            engraved,
             arrangement: string("--arrangement").flatMap(LusterArrangement.init) ?? .automatic))
     var lighting: LusterLighting = arguments.contains("--off") ? .off : .showcase
     if let asked = string("--lighting") {

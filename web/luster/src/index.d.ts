@@ -34,23 +34,25 @@ export class LusterError extends Error {
 /** What is engraved on a badge's back: cut into the metal, its floor polished
  *  where the back is satin. */
 export interface LusterReverse {
-  /** An SVG, a source as the badge's own is. It is engraved wherever it
-   *  paints, whatever the colour, and what it leaves clear stays standing. */
-  logo?: LusterSource | null;
-  /** The date the badge was earned, say. Printable ASCII, spaces, line breaks
-   *  and 年月日: any other character fails with `unsupportedText`, and more
-   *  than 100 of them with `inputTooComplex`. */
-  text?: string | null;
-  /** How many times its usual size the logo is, 0.1 to 10. Where the badge
-   *  has no room for that, logo and text are made smaller together. */
-  logoScale?: number;
-  /** As `logoScale`, for the text. */
-  textScale?: number;
-  /** `vertical`, the logo over the text; `horizontal`, to the left of it; or
-   *  `automatic`, unless given: `vertical`, but `horizontal` on a badge so low
-   *  that they are much larger that way. */
+  /** In the order they are set: from the top, or from the left. At most 8,
+   *  with 100 characters in all; more fail with `inputTooComplex`. */
+  parts: LusterReversePart[];
+  /** `vertical`, one under another; `horizontal`, side by side from the left;
+   *  or `automatic`, unless given: `vertical`, but `horizontal` on a badge so
+   *  low that they are much larger that way. */
   arrangement?: LusterArrangement;
 }
+
+/** A logo or a text on a badge's back. Its `scale` is how many times its usual
+ *  size it is, 0.1 to 10; where the badge has no room for that, all the parts
+ *  are made smaller together. */
+export type LusterReversePart =
+  /** An SVG, a source as the badge's own is. It is engraved wherever it
+   *  paints, whatever the colour, and what it leaves clear stays standing. */
+  | { logo: LusterSource; text?: undefined; scale?: number }
+  /** The date the badge was earned, say. Printable ASCII, spaces, line breaks
+   *  and 年月日: any other character fails with `unsupportedText`. */
+  | { text: string; logo?: undefined; scale?: number };
 
 export type LusterArrangement = 'automatic' | 'vertical' | 'horizontal';
 

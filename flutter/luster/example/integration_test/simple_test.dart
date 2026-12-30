@@ -67,14 +67,17 @@ void main() {
     // engine has outlines for can be.
     Future<LusterBadge> engraved(LusterReverse reverse) =>
         Luster.mint(LusterSource.bytes(svg), options: LusterOptions(reverse: reverse));
-    final dated = await engraved(const LusterReverse(text: '2026年12月29日'));
+    final dated = await engraved(const LusterReverse([LusterReversePart.text('2026年12月29日')]));
     expect(dated.designKey, isNot(badge.designKey));
     final signed = await engraved(
-      LusterReverse(logo: LusterSource.bytes(svg), text: '2026年12月29日'),
+      LusterReverse([
+        LusterReversePart.logo(LusterSource.bytes(svg)),
+        const LusterReversePart.text('2026年12月29日'),
+      ]),
     );
     expect(signed.designKey, isNot(dated.designKey));
     await expectLater(
-      engraved(const LusterReverse(text: '山')),
+      engraved(const LusterReverse([LusterReversePart.text('山')])),
       throwsA(
         isA<LusterException>().having((e) => e.kind, 'kind', LusterErrorKind.unsupportedText),
       ),

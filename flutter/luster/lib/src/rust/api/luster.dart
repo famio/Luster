@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `sheet`, `split`, `studio_of`, `translate`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// The engine's version.
 String version() => RustLib.instance.api.crateApiLusterVersion();
@@ -109,16 +109,16 @@ abstract class Struck implements RustOpaqueInterface {
   Future<Uint8List> glb({required double scale, required Rgba metal});
 }
 
-/// How the reverse's logo and text are set.
+/// How the reverse's parts are set.
 enum Arrangement {
   /// `Vertical`, or `Horizontal` where the badge is so low that they are
   /// much larger that way.
   automatic,
 
-  /// The logo over the text.
+  /// One under another.
   vertical,
 
-  /// The logo on the text's left.
+  /// Side by side.
   horizontal,
 }
 
@@ -435,24 +435,14 @@ class MintOptions {
   final bool withoutHiddenFaces;
   final bool metalLines;
 
-  /// An SVG engraved on the reverse; empty for none.
-  final Uint8List reverseLogo;
-
-  /// The text engraved on the reverse; empty for none.
-  final String reverseText;
-
-  /// How many times the size the engine would make it each is, 0.1 to 10.
-  final double reverseLogoScale;
-  final double reverseTextScale;
+  /// What is engraved on the reverse, from the top or from the left.
+  final List<ReversePart> reverse;
   final Arrangement reverseArrangement;
 
   const MintOptions({
     required this.withoutHiddenFaces,
     required this.metalLines,
-    required this.reverseLogo,
-    required this.reverseText,
-    required this.reverseLogoScale,
-    required this.reverseTextScale,
+    required this.reverse,
     required this.reverseArrangement,
   });
 
@@ -460,10 +450,7 @@ class MintOptions {
   int get hashCode =>
       withoutHiddenFaces.hashCode ^
       metalLines.hashCode ^
-      reverseLogo.hashCode ^
-      reverseText.hashCode ^
-      reverseLogoScale.hashCode ^
-      reverseTextScale.hashCode ^
+      reverse.hashCode ^
       reverseArrangement.hashCode;
 
   @override
@@ -473,11 +460,32 @@ class MintOptions {
           runtimeType == other.runtimeType &&
           withoutHiddenFaces == other.withoutHiddenFaces &&
           metalLines == other.metalLines &&
-          reverseLogo == other.reverseLogo &&
-          reverseText == other.reverseText &&
-          reverseLogoScale == other.reverseLogoScale &&
-          reverseTextScale == other.reverseTextScale &&
+          reverse == other.reverse &&
           reverseArrangement == other.reverseArrangement;
+}
+
+/// A logo or a text on the reverse: the other is empty.
+class ReversePart {
+  /// An SVG.
+  final Uint8List logo;
+  final String text;
+
+  /// How many times the size the engine would make it, 0.1 to 10.
+  final double scale;
+
+  const ReversePart({required this.logo, required this.text, required this.scale});
+
+  @override
+  int get hashCode => logo.hashCode ^ text.hashCode ^ scale.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReversePart &&
+          runtimeType == other.runtimeType &&
+          logo == other.logo &&
+          text == other.text &&
+          scale == other.scale;
 }
 
 /// sRGB, straight alpha.

@@ -159,24 +159,35 @@ impl From<luster_core::Error> for LusterError {
 pub struct MintOptions {
     pub without_hidden_faces: bool,
     pub metal_lines: bool,
-    /// An SVG engraved on the reverse; empty for none.
-    pub reverse_logo: Vec<u8>,
-    /// The text engraved on the reverse; empty for none.
-    pub reverse_text: String,
-    /// How many times the size the engine would make it each is, 0.1 to 10.
-    pub reverse_logo_scale: f64,
-    pub reverse_text_scale: f64,
+    /// What is engraved on the reverse, from the top or from the left.
+    pub reverse: Vec<ReversePart>,
     pub reverse_arrangement: Arrangement,
 }
 
-/// How the reverse's logo and text are set.
+/// A logo or a text on the reverse: the other is empty.
+pub struct ReversePart {
+    /// An SVG.
+    pub logo: Vec<u8>,
+    pub text: String,
+    /// How many times the size the engine would make it, 0.1 to 10.
+    pub scale: f64,
+}
+
+impl From<ReversePart> for luster_core::ReversePart {
+    fn from(part: ReversePart) -> Self {
+        let scale = luster_core::Scale::new(part.scale as f32);
+        if part.logo.is_empty() { Self::text(part.text) } else { Self::logo(part.logo) }.scaled(scale)
+    }
+}
+
+/// How the reverse's parts are set.
 pub enum Arrangement {
     /// `Vertical`, or `Horizontal` where the badge is so low that they are
     /// much larger that way.
     Automatic,
-    /// The logo over the text.
+    /// One under another.
     Vertical,
-    /// The logo on the text's left.
+    /// Side by side.
     Horizontal,
 }
 
@@ -202,10 +213,7 @@ impl MintRequest {
             metal_lines: options.metal_lines,
             without_hidden_faces: options.without_hidden_faces,
             reverse: luster_core::Reverse {
-                logo: options.reverse_logo.into(),
-                text: options.reverse_text,
-                logo_scale: luster_core::Scale::new(options.reverse_logo_scale as f32),
-                text_scale: luster_core::Scale::new(options.reverse_text_scale as f32),
+                parts: options.reverse.into_iter().map(Into::into).collect(),
                 arrangement: options.reverse_arrangement.into(),
             },
         };

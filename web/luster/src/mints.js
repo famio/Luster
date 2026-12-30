@@ -4,7 +4,8 @@
 // holding the engine's badge for the GLB; ending the worker is how a mint is
 // given up, once everyone waiting for it has.
 
-/** @typedef {{ logo: Uint8Array, text: string, logoScale: number, textScale: number, arrangement: string }} Reverse */
+/** @typedef {{ logo?: Uint8Array, text?: string, scale: number }} Part */
+/** @typedef {{ parts: Part[], arrangement: string }} Reverse */
 /** @typedef {{ withoutHiddenFaces: boolean, metalLines: boolean, reverse: Reverse }} Options */
 
 export class Mints {
@@ -204,9 +205,10 @@ class Flight {
 function keyHash(svg, options) {
   let h = 0x811c9dc5;
   for (let i = 0; i < svg.length; i++) h = Math.imul(h ^ svg[i], 0x01000193);
-  const { logo, text } = options.reverse;
-  for (let i = 0; i < logo.length; i++) h = Math.imul(h ^ logo[i], 0x01000193);
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  for (const { logo = [], text = '' } of options.reverse.parts) {
+    for (let i = 0; i < logo.length; i++) h = Math.imul(h ^ logo[i], 0x01000193);
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  }
   h = Math.imul(h ^ (options.withoutHiddenFaces ? 1 : 0), 0x01000193);
   return Math.imul(h ^ (options.metalLines ? 1 : 0), 0x01000193) >>> 0;
 }
@@ -215,11 +217,20 @@ function sameKey(entry, svg, options) {
   if (
     entry.options.withoutHiddenFaces !== options.withoutHiddenFaces ||
     entry.options.metalLines !== options.metalLines ||
-    ['text', 'logoScale', 'textScale', 'arrangement'].some((part) => entry.options.reverse[part] !== options.reverse[part])
+    entry.options.reverse.arrangement !== options.reverse.arrangement ||
+    entry.options.reverse.parts.length !== options.reverse.parts.length
   ) {
     return false;
   }
-  return sameBytes(entry.svg, svg) && sameBytes(entry.options.reverse.logo, options.reverse.logo);
+  return (
+    sameBytes(entry.svg, svg) &&
+    entry.options.reverse.parts.every((part, i) => samePart(part, options.reverse.parts[i]))
+  );
+}
+
+function samePart(a, b) {
+  if (a.scale !== b.scale || a.text !== b.text || !a.logo !== !b.logo) return false;
+  return !a.logo || sameBytes(a.logo, b.logo);
 }
 
 function sameBytes(a, b) {

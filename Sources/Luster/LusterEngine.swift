@@ -21,19 +21,22 @@ public enum LusterEngine {
         _ source: LusterSource,
         options: LusterOptions = .init()
     ) async throws -> LusterBadge {
-        async let logo = options.reverse.logo?.load()
+        async let logos = load(options.reverse.parts)
         let data = try await source.load()
-        let reverseLogo = try await logo ?? Data()
+        let reverse = zip(options.reverse.parts, try await logos).map { part, logo in
+            switch part.mark {
+            case .logo: LusterCore.ReversePart(logo: logo, text: "", scale: part.scale)
+            case .text(let text):
+                LusterCore.ReversePart(logo: Data(), text: text, scale: part.scale)
+            }
+        }
         try Task.checkCancellation()
         let request = LusterCore.MintRequest(
             svg: data,
             options: .init(
                 withoutHiddenFaces: options.withoutHiddenFaces,
                 metalLines: options.metalLines,
-                reverseLogo: reverseLogo,
-                reverseText: options.reverse.text,
-                reverseLogoScale: options.reverse.logoScale,
-                reverseTextScale: options.reverse.textScale,
+                reverse: reverse,
                 reverseArrangement: .init(options.reverse.arrangement)))
         do {
             // The engine's future does not hear of a cancelled task: it is
@@ -48,6 +51,20 @@ public enum LusterEngine {
             throw CancellationError()
         } catch let error as LusterCore.LusterError {
             throw LusterError(error)
+        }
+    }
+
+    /// Each part's SVG, fetched together; empty for a text.
+    private static func load(_ parts: [LusterReversePart]) async throws -> [Data] {
+        try await withThrowingTaskGroup(of: (Int, Data).self) { group in
+            for (index, part) in parts.enumerated() {
+                if case .logo(let source) = part.mark {
+                    group.addTask { (index, try await source.load()) }
+                }
+            }
+            var loaded = [Data](repeating: Data(), count: parts.count)
+            for try await (index, data) in group { loaded[index] = data }
+            return loaded
         }
     }
 

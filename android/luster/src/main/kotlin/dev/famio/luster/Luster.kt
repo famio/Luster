@@ -4,6 +4,7 @@ import dev.famio.luster.core.Arrangement
 import dev.famio.luster.core.Entrance
 import dev.famio.luster.core.MintOptions
 import dev.famio.luster.core.MintRequest
+import dev.famio.luster.core.ReversePart
 import dev.famio.luster.core.Rgba
 import dev.famio.luster.core.copper
 import dev.famio.luster.core.defaultGold
@@ -12,8 +13,10 @@ import dev.famio.luster.core.version
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import java.util.Objects
 
 /** The metal's colour, sRGB 0…1. */
 data class LusterColor(val red: Float, val green: Float, val blue: Float) {
@@ -56,32 +59,59 @@ data class LusterOptions(
 /**
  * What is engraved on a badge's back: cut into the metal, its floor polished
  * where the back is satin.
+ *
+ * ```
+ * LusterReverse(listOf(LusterReversePart.logo(mark), LusterReversePart.text("2026.12.29", scale = 0.8f)))
+ * ```
  */
 data class LusterReverse(
     /**
-     * An SVG, engraved wherever it paints: its colours do not matter, and
-     * what it leaves clear stays standing.
-     */
-    val logo: LusterSource? = null,
-    /**
-     * The date the badge was earned, say. Printable ASCII, spaces, line breaks
-     * and 年月日: any other character fails with
-     * [LusterException.UnsupportedText], and more than 100 of them with
+     * In the order they are set: from the top, or from the left. At most 8,
+     * with 100 characters in all; more fail with
      * [LusterException.InputTooComplex].
      */
-    val text: String = "",
-    /**
-     * How many times its usual size the logo is, 0.1 to 10. Where the badge
-     * has no room for that, logo and text are made smaller together.
-     */
-    val logoScale: Float = 1f,
-    /** As [logoScale], for the text. */
-    val textScale: Float = 1f,
-    /** How the logo and the text are set. */
+    val parts: List<LusterReversePart> = emptyList(),
+    /** How they are set. */
     val arrangement: LusterArrangement = LusterArrangement.AUTOMATIC,
 )
 
-/** How the logo and the text on a badge's back are set. */
+/**
+ * A logo or a text on a badge's back. Its `scale` is how many times its usual
+ * size it is, 0.1 to 10; where the badge has no room for that, all the parts
+ * are made smaller together.
+ */
+class LusterReversePart private constructor(
+    private val logo: LusterSource?,
+    private val text: String,
+    private val scale: Float,
+) {
+    companion object {
+        /**
+         * An SVG, engraved wherever it paints: its colours do not matter, and
+         * what it leaves clear stays standing.
+         */
+        fun logo(source: LusterSource, scale: Float = 1f) = LusterReversePart(source, "", scale)
+
+        /**
+         * The date the badge was earned, say. Printable ASCII, spaces, line
+         * breaks and 年月日: any other character fails with
+         * [LusterException.UnsupportedText].
+         */
+        fun text(text: String, scale: Float = 1f) = LusterReversePart(null, text, scale)
+    }
+
+    /** As the engine takes it, a web logo fetched. */
+    internal suspend fun load() = ReversePart(logo?.load() ?: ByteArray(0), text, scale)
+
+    override fun equals(other: Any?) = other is LusterReversePart &&
+        logo == other.logo && text == other.text && scale.compareTo(other.scale) == 0
+
+    override fun hashCode() = Objects.hash(logo, text, scale)
+
+    override fun toString() = "LusterReversePart(${logo ?: text}, scale=$scale)"
+}
+
+/** How what is on a badge's back is set. */
 enum class LusterArrangement {
     /**
      * As [VERTICAL], or as [HORIZONTAL] on a badge so low that they are much
@@ -89,10 +119,10 @@ enum class LusterArrangement {
      */
     AUTOMATIC,
 
-    /** The logo over the text. */
+    /** One under another. */
     VERTICAL,
 
-    /** The logo to the left of the text. */
+    /** Side by side, from the left. */
     HORIZONTAL,
 }
 
@@ -180,17 +210,14 @@ object Luster {
      * @throws LusterException when the document, its source or the engine fails.
      */
     suspend fun mint(source: LusterSource, options: LusterOptions = LusterOptions()): LusterBadge {
-        val (svg, logo) = coroutineScope {
-            val logo = async { options.reverse.logo?.load() ?: ByteArray(0) }
-            source.load() to logo.await()
+        val (svg, reverse) = coroutineScope {
+            val parts = options.reverse.parts.map { async { it.load() } }
+            source.load() to parts.awaitAll()
         }
         val asked = MintOptions(
             withoutHiddenFaces = options.withoutHiddenFaces,
             metalLines = options.metalLines,
-            reverseLogo = logo,
-            reverseText = options.reverse.text,
-            reverseLogoScale = options.reverse.logoScale,
-            reverseTextScale = options.reverse.textScale,
+            reverse = reverse,
             reverseArrangement = options.reverse.arrangement.core(),
         )
         // Closing the request gives it up, if it has not come by then.

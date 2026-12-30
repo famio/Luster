@@ -84,32 +84,66 @@ pub struct MintOptions {
 }
 
 /// What is engraved on a badge's reverse: cut into the metal, its floor
-/// polished. Nothing, unless a logo or a text is given.
+/// polished. Nothing, unless a part holds something.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Reverse {
-    /// An SVG, engraved in one piece wherever it paints: its colours do not
-    /// matter, and what it leaves clear stays standing. Empty for none.
-    pub logo: Arc<[u8]>,
-    /// Printable ASCII, spaces, line breaks and 年月日, whose outlines the
-    /// engine carries. Anything else is `Error::UnsupportedText`.
-    pub text: String,
-    /// How large each is against what the engine would make it.
-    pub logo_scale: Scale,
-    pub text_scale: Scale,
-    /// How the two are set.
+    /// In the order they are set: from the top, or from the left.
+    pub parts: Vec<ReversePart>,
     pub arrangement: Arrangement,
 }
 
-/// How a logo and a text are set.
+/// A logo or a text.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ReversePart {
+    pub mark: Mark,
+    /// How large it is against what the engine would make it.
+    pub scale: Scale,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Mark {
+    /// An SVG, engraved in one piece wherever it paints: its colours do not
+    /// matter, and what it leaves clear stays standing. Empty for none.
+    Logo(Arc<[u8]>),
+    /// Printable ASCII, spaces, line breaks and 年月日, whose outlines the
+    /// engine carries. Anything else is `Error::UnsupportedText`.
+    Text(String),
+}
+
+impl Mark {
+    /// What it is made of, as bytes.
+    pub fn bytes(&self) -> &[u8] {
+        match self {
+            Mark::Logo(svg) => svg,
+            Mark::Text(text) => text.as_bytes(),
+        }
+    }
+}
+
+impl ReversePart {
+    pub fn logo(svg: impl Into<Arc<[u8]>>) -> ReversePart {
+        ReversePart { mark: Mark::Logo(svg.into()), scale: Scale::default() }
+    }
+
+    pub fn text(text: impl Into<String>) -> ReversePart {
+        ReversePart { mark: Mark::Text(text.into()), scale: Scale::default() }
+    }
+
+    pub fn scaled(self, scale: Scale) -> ReversePart {
+        ReversePart { scale, ..self }
+    }
+}
+
+/// How the parts are set.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Arrangement {
-    /// The logo over the text, or beside it where the badge is so low that
-    /// they are much larger that way.
+    /// One under another, or side by side where the badge is so low that they
+    /// are much larger that way.
     #[default]
     Automatic,
-    /// The logo over the text.
+    /// One under another.
     Vertical,
-    /// The logo on the text's left.
+    /// Side by side.
     Horizontal,
 }
 
@@ -143,6 +177,6 @@ impl std::fmt::Debug for Scale {
 
 impl Reverse {
     pub fn is_empty(&self) -> bool {
-        self.logo.is_empty() && self.text.is_empty()
+        self.parts.iter().all(|part| part.mark.bytes().is_empty())
     }
 }

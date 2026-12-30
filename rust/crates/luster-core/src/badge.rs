@@ -5,7 +5,10 @@ use crate::par::prelude::*;
 use crate::mesh::{MeshBuilder, dome, extrude_rolled, hollow};
 use crate::mint::{self as striking};
 use crate::{CancelToken, Error, design};
-pub use crate::model::{Arrangement, COPPER, ENAMEL_COLOR, GOLD, Material, MaterialRole, MintOptions, Reverse, Rgba, SILVER, Scale};
+pub use crate::model::{
+    Arrangement, COPPER, ENAMEL_COLOR, GOLD, Mark, Material, MaterialRole, MintOptions, Reverse, ReversePart, Rgba,
+    SILVER, Scale,
+};
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
@@ -277,15 +280,18 @@ fn submesh(name: &str, material: u32, mesh: MeshBuilder) -> Submesh {
 fn design_key(data: &[u8], options: &MintOptions) -> String {
     let flags = [options.metal_lines as u8, options.without_hidden_faces as u8];
     // Only where something is engraved, and each with its length before it, so
-    // that no logo and text run together into another pair.
+    // that no parts run together into others.
     let reverse = &options.reverse;
-    let set = [reverse.logo_scale.get().to_bits(), reverse.text_scale.get().to_bits(), reverse.arrangement as u64]
-        .map(u64::to_le_bytes)
-        .concat();
-    let engraved = [reverse.logo.as_ref(), reverse.text.as_bytes(), &set]
-        .into_iter()
-        .filter(|_| !reverse.is_empty())
-        .flat_map(|part| (part.len() as u64).to_le_bytes().into_iter().chain(part.iter().copied()));
+    let mut engraved = Vec::new();
+    if !reverse.is_empty() {
+        engraved.push(reverse.arrangement as u8);
+        for part in &reverse.parts {
+            engraved.push(matches!(part.mark, Mark::Logo(_)) as u8);
+            engraved.extend(part.scale.get().to_bits().to_le_bytes());
+            engraved.extend((part.mark.bytes().len() as u64).to_le_bytes());
+            engraved.extend(part.mark.bytes());
+        }
+    }
     let mut h: u64 = 0xcbf29ce484222325;
     for b in data.iter().copied().chain(flags).chain(engraved).chain(crate::version().bytes()) {
         h ^= b as u64;
@@ -341,7 +347,7 @@ mod tests {
     #[test]
     fn every_triangle_turns_the_way_its_normals_point() {
         for (metal_lines, text) in [(false, ""), (true, ""), (false, "No. 8\n2026.12.29")] {
-            let reverse = Reverse { text: text.into(), ..Reverse::default() };
+            let reverse = Reverse { parts: vec![ReversePart::text(text)], ..Reverse::default() };
             let badge = mint_with(
                 SQUARE_WITH_HOLE.as_bytes(),
                 &MintOptions { metal_lines, reverse, ..MintOptions::default() },
@@ -419,14 +425,17 @@ mod tests {
         assert_ne!(plain, dated("2026.12.29"));
         assert_ne!(dated("2026.12.29"), dated("2026.12.30"));
         let set = |reverse: Reverse| key(MintOptions { reverse, ..MintOptions::default() });
-        let larger = Reverse { text_scale: Scale::new(2.0), ..engraved("2026.12.29") };
+        let of = |parts: Vec<ReversePart>| Reverse { parts, ..Reverse::default() };
+        let larger = of(vec![ReversePart::text("2026.12.29").scaled(Scale::new(2.0))]);
         let beside = Reverse { arrangement: Arrangement::Horizontal, ..engraved("2026.12.29") };
+        let (one, two) = (ReversePart::text("1"), ReversePart::text("2"));
+        assert_ne!(set(of(vec![one.clone(), two.clone()])), set(of(vec![two, one])));
         assert_ne!(dated("2026.12.29"), set(larger));
         assert_ne!(dated("2026.12.29"), set(beside));
     }
 
     fn engraved(text: &str) -> Reverse {
-        Reverse { text: text.into(), ..Reverse::default() }
+        Reverse { parts: vec![ReversePart::text(text)], ..Reverse::default() }
     }
 
     /// The face is the same badge's, and every point of the hollows lies

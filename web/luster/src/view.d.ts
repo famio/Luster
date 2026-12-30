@@ -1,4 +1,4 @@
-import type { LusterArrangement, LusterBadge, LusterError, LusterLighting, LusterSource, Rgba } from './index.js';
+import type { LusterBadge, LusterError, LusterLighting, LusterReverse, LusterSource, Rgba } from './index.js';
 
 export type LusterViewState = 'idle' | 'minting' | 'ready' | 'failed';
 
@@ -62,19 +62,11 @@ export class LusterView extends HTMLElement {
   metalLines: boolean;
   /** Leave out the triangles no view can see. */
   withoutHiddenFaces: boolean;
-  /** The logo engraved on the badge's back, as SVG text, its bytes or a URL;
-   *  null for none. The `reverse-logo` attribute names it by its URL, and
-   *  whichever of the two was set last is the one engraved. */
-  get reverseLogo(): LusterSource | null;
-  set reverseLogo(value: LusterSource | null);
-  /** The text engraved on the badge's back: the date it was
-   *  earned, say. See `LusterReverse` for what it can hold. */
-  reverseText: string;
-  /** How many times its usual size each is, and how the two are set: see
-   *  `LusterReverse`. */
-  reverseLogoScale: number;
-  reverseTextScale: number;
-  reverseArrangement: LusterArrangement;
+  /** What is engraved on the badge's back, over the `reverse-…` attributes
+   *  until it is set to null. Set another object to change it: one changed in
+   *  place is not noticed. Not set, it is what the attributes say. */
+  get reverse(): LusterReverse | null;
+  set reverse(value: LusterReverse | null);
   /** Whether a flick keeps the badge turning; never while the system asks
    *  for reduced motion. */
   momentum: boolean;
