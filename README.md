@@ -255,7 +255,7 @@ LusterOptions(reverse: LusterReverse(logo: LusterSource.svg(mark), text: '2026.1
   clear stays standing. A background it paints is engraved as well, so leave it out, and
   keep its strokes bold: fine ones hardly show.
 - **How large they are** follows from the badge: capitals stand 6% of its longer side
-  tall, logos of any shape look as large as each other, and the two take up to 58% of it across
+  tall, logos of most shapes cover the same area, and the two take up to 58% of it across
   and down, a long text made smaller to fit. `logoScale` and `textScale` make either
   larger or smaller than that, 0.1 to 10 times. Where there is no room for what is asked,
   the two are made smaller together.

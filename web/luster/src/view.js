@@ -43,8 +43,10 @@ const TEMPLATE = `
 <div class="placeholder" part="placeholder"><slot></slot></div>
 `;
 
-/** The entrances a view knows; any other is none. */
+/** How a view can set the reverse's logo and text; any other is automatic. */
 const ARRANGEMENTS = ['vertical', 'horizontal'];
+
+/** The entrances a view knows; any other is none. */
 const ENTRANCES = ['spin-left', 'spin-right', 'flip-up', 'flip-down'];
 
 /** The slowest a frame may take while the badge turns before it is drawn

@@ -421,8 +421,9 @@ final class LusterReverse {
       other is LusterReverse &&
       other.logo == logo &&
       other.text == text &&
-      other.logoScale == logoScale &&
-      other.textScale == textScale &&
+      // Compared so that a NaN, which the engine takes for 1, is itself.
+      other.logoScale.compareTo(logoScale) == 0 &&
+      other.textScale.compareTo(textScale) == 0 &&
       other.arrangement == arrangement;
 
   @override
