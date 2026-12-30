@@ -396,10 +396,10 @@ view.addEventListener('statechange', ({ detail }) => {
   showEntrance();
 });
 
-/** Export writes the badge on stage, and none while another is being struck
- *  in its place. */
+/** Export is on while there is a badge; one being struck in its place is
+ *  waited for. */
 function settleExport() {
-  exportButton.disabled = !badge || exporting || view.state === 'minting';
+  exportButton.disabled = !badge || exporting;
 }
 
 function caption(name, failed) {

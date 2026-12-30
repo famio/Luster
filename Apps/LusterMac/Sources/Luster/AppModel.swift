@@ -31,8 +31,7 @@ final class AppModel: ObservableObject {
     @Published var lightingChoice = LightingChoice.showcase
     /// The custom studio and its editor.
     let studio = StudioEditor()
-    /// The badge's pose on screen while the studio is edited, for the map's
-    /// ring.
+    /// The badge's pose on screen, for the studio map's ring and Turn over.
     let pose = LivePose()
     private var studioChanges: AnyCancellable?
     /// The lines and the edge's top left in the metal rather than plated in
