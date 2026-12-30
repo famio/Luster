@@ -13,7 +13,7 @@ use kurbo::{Affine, BezPath, Point, Vec2};
 use crate::geom::boolean::{self, Rule};
 use crate::geom::islands;
 use crate::geom::path::{self, Contours};
-use crate::model::{Arrangement, Mark, Back, BackPart, Scale};
+use crate::model::{Arrangement, Back, BackPart, Mark, Scale};
 use crate::svg::read;
 use crate::{CancelToken, Error};
 
