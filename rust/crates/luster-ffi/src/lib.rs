@@ -594,7 +594,7 @@ pub struct Finish {
     /// material's own colour.
     pub plated: bool,
     /// What Filament is given in place of `roughness`: its image-based
-    /// light blurs a reflection more than RealityKit's at the same value.
+    /// light blurs the reverse more than RealityKit's at the same value.
     pub filament_roughness: f32,
 }
 
@@ -612,7 +612,8 @@ impl From<style::Finish> for Finish {
 
 /// The roughness Filament gives the reverse in place of its finish's, by
 /// how squarely it faces the camera, 1 head on and 0 edge on: its finish's
-/// `filament_roughness` head on, going over to its `roughness` edge on.
+/// `filament_roughness` head on, going over to one rougher than its
+/// `roughness` edge on.
 #[uniffi::export]
 pub fn filament_back_roughness(head_on: f32, edge_on: f32, facing: f32) -> f32 {
     style::reverse_roughness(head_on, edge_on, facing)

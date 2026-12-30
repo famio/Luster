@@ -962,7 +962,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_luster_ffi_checksum_func_field_of_view() and 0xFFFF) != 17032) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_luster_ffi_checksum_func_filament_back_roughness() and 0xFFFF) != 24491) {
+    if ((lib.uniffi_luster_ffi_checksum_func_filament_back_roughness() and 0xFFFF) != 39020) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_luster_ffi_checksum_func_filament_calibration() and 0xFFFF) != 46442) {
@@ -2325,7 +2325,7 @@ internal data class Finish (
     , 
     /**
      * What Filament is given in place of `roughness`: its image-based
-     * light blurs a reflection more than RealityKit's at the same value.
+     * light blurs the reverse more than RealityKit's at the same value.
      */
     var `filamentRoughness`: kotlin.Float
     
@@ -3889,7 +3889,8 @@ internal object FfiConverterSequenceTypeTexture: FfiConverterRustBuffer<List<Tex
         /**
          * The roughness Filament gives the reverse in place of its finish's, by
          * how squarely it faces the camera, 1 head on and 0 edge on: its finish's
-         * `filament_roughness` head on, going over to its `roughness` edge on.
+         * `filament_roughness` head on, going over to one rougher than its
+         * `roughness` edge on.
          */ internal fun `filamentBackRoughness`(`headOn`: kotlin.Float, `edgeOn`: kotlin.Float, `facing`: kotlin.Float): kotlin.Float {
             return FfiConverterFloat.lift(
     uniffiRustCall() { _status ->

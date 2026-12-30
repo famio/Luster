@@ -197,8 +197,8 @@ internal class BadgeModel(
                                       metal.red.linear(), metal.green.linear(), metal.blue.linear(), 1f)
             }
             instance.setParameter("metallicFactor", finish.metallic)
-            // Filament's own roughness: its image-based light blurs more
-            // than RealityKit's at the same value.
+            // Filament's own roughness: its image-based light blurs the
+            // reverse more than RealityKit's at the same value.
             instance.setParameter("roughnessFactor", finish.filamentRoughness)
             // Filament's reflectance is glass's 4% at 0.5 and goes as its
             // square; the engine's is a part of glass's.

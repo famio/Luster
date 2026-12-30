@@ -37,18 +37,19 @@ pub struct LightingPreset {
     pub filament_lux: f32,
     pub filament_environment_lux: f32,
     /// The roughness Filament is given for the metal and for the reverse.
-    /// At the same roughness its image-based light blurs a reflection far
-    /// more than RealityKit's does — the reverse's grit melts into a flat
-    /// sheen, and the rim's reflection into a wash — so where the panorama
-    /// does the lighting they were matched by drawing the reverse and the
-    /// rim both ways. Where the lamps do, they are the same.
+    /// At the same roughness its image-based light blurs the reverse's
+    /// reflection more than RealityKit's does, and its grit melts into a
+    /// flat sheen, so where the panorama does the lighting they were
+    /// matched by drawing the reverse and the rim both ways. In `off` they
+    /// are the same. A studio of polished surfaces takes the showcase's,
+    /// with lamps as well, though no lamp was there when they were matched.
     ///
     /// The reverse has little room either way: a little smoother, and each
     /// grain of its grit catches the panorama's lights on its own, and the
     /// reverse glitters in patches as RealityKit's and flutter_scene's never
-    /// do; a little rougher, and the grit is gone. It was set, turned over
-    /// on a phone, where the patches and the glints come to what those two
-    /// show.
+    /// do; a little rougher, and the grit is gone. It was set against
+    /// RealityKit's stills, for the blur of `prefilter.rs`: samples or levels
+    /// changed there ask for it to be set again.
     pub filament_gold_roughness: f32,
     pub filament_back_roughness: f32,
     /// And what they are worth to flutter_scene, whose own units are its
@@ -97,7 +98,7 @@ pub const SHOWCASE_CALIBRATION: LightingPreset = LightingPreset {
     // and burns out.
     gold_metalness: 1.0, gold_roughness: 0.10, enamel_roughness: 0.08, art_roughness: 0.08,
     back_roughness: 0.55,
-    filament_gold_roughness: 0.10, filament_back_roughness: 0.18,
+    filament_gold_roughness: 0.10, filament_back_roughness: 0.43,
     // Shot through a polarizer, as enamel pins are: half the
     // enamel's glare goes, and the metal, which a polarizer leaves
     // alone, can be lit bright without the enamel hazing over.
@@ -201,21 +202,21 @@ pub struct Finish {
 /// reflection blurs more than RealityKit's there; seen nearly edge on, that
 /// lobe is too narrow, and the reverse reflects the panorama's dark gaps
 /// between its lights and goes black where RealityKit's catches the lights
-/// round them. So the roughness goes over to RealityKit's own as the
-/// reverse turns away.
+/// round them. So the roughness goes over, as the reverse turns away, to one
+/// rougher than RealityKit's own `r`, `r * (2 - r)`: at `r` itself the reverse
+/// still darkens near edge on.
 ///
-/// A lighting whose two roughnesses agree is left as it is. One lit by lamps
-/// should keep them so: a lamp's highlight in Filament is already broader
-/// than in RealityKit, and a rougher reverse would spread it further.
+/// The matte surfaces, 1 in both, stay as they are.
 pub fn filament_back_roughness(preset: &LightingPreset, facing: f32) -> f32 {
     reverse_roughness(preset.filament_back_roughness, preset.back_roughness, facing)
 }
 
-/// The same from the reverse's two roughnesses, `Finish::filament_roughness`
-/// head on and `Finish::roughness` edge on.
+/// The same from the reverse's two roughnesses: `Finish::filament_roughness`,
+/// which it has head on, and `Finish::roughness`, which its roughness edge on
+/// comes from.
 pub fn reverse_roughness(head_on: f32, edge_on: f32, facing: f32) -> f32 {
     let away = 1.0 - facing.clamp(0.0, 1.0);
-    head_on + (edge_on - head_on) * away
+    head_on + (edge_on * (2.0 - edge_on) - head_on) * away
 }
 
 pub fn finish(role: MaterialRole, preset: &LightingPreset) -> Finish {
@@ -532,9 +533,10 @@ mod tests {
         let showcase = preset(Lighting::Showcase);
         let head_on = filament_back_roughness(&showcase, 1.0);
         assert_eq!(head_on, finish(MaterialRole::GoldBack, &showcase).filament_roughness);
-        assert!((filament_back_roughness(&showcase, 0.0) - showcase.back_roughness).abs() < 1e-6);
+        assert!((filament_back_roughness(&showcase, 0.0) - 0.7975).abs() < 1e-6);
+        assert!(filament_back_roughness(&showcase, 0.0) > showcase.back_roughness);
         assert!(filament_back_roughness(&showcase, 0.5) > head_on);
-        // The lamps' lighting gives both renderers one roughness, so it
+        // The lamps' lighting gives both renderers a roughness of 1, so it
         // stays put.
         let off = preset(Lighting::Off);
         assert_eq!(filament_back_roughness(&off, 0.0), off.filament_back_roughness);

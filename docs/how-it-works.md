@@ -148,12 +148,10 @@ numbers that expose them on that renderer.
   the renderer as that times its distance squared, so moving it changes the shading's
   direction and fall-off across the badge, not how bright the badge is. Its colour is
   linear on every renderer.
-- **Surfaces**: `polished` gives the finishes the showcase has always had; `matte`
-  gives `off`'s.
+- **Surfaces**: `polished` gives the showcase's finishes; `matte` gives `off`'s.
 
-The presets give exactly what they gave before studios existed: the tests compare their
-presets and finishes field by field, and their stills are byte-identical to the old
-build's on Apple and Android and pixel-identical on the web.
+The presets give exactly the calibrations in `style.rs`: the tests compare their presets
+and finishes field by field.
 
 ## Renderers
 
