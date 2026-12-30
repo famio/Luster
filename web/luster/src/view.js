@@ -704,8 +704,7 @@ export class LusterView extends HTMLElement {
       this.#asked(),
       this.metalLines,
       this.withoutHiddenFaces,
-      this.#reverse,
-      ...REVERSE.map((name) => this.getAttribute(name)),
+      ...(this.#reverse ? [this.#reverse] : REVERSE.map((name) => this.getAttribute(name))),
     ];
   }
 
@@ -771,7 +770,7 @@ export class LusterView extends HTMLElement {
       this.#report('failed', null, new LusterError('unreadableSource', `${src} is not a URL`));
       return;
     }
-    if (!this.reverseLogo && this.getAttribute('reverse-logo')) {
+    if (!this.#reverse && this.getAttribute('reverse-logo') && !this.#url('reverse-logo')) {
       const logo = this.getAttribute('reverse-logo');
       this.#report('failed', null, new LusterError('unreadableSource', `${logo} is not a URL`));
       return;
