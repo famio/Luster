@@ -27,12 +27,16 @@ enum Palette {
     static let titleText = adaptive(light: 0x707078, dark: 0x83838C)
     static let fileText = adaptive(light: 0x8E8E95, dark: 0x57575E)
 
+    static let error = adaptive(light: 0xB3261E, dark: 0xFF8A80)
+
     static let dropVeil = adaptive(
         light: NSColor(hex: 0xF2F1EE).withAlphaComponent(0.8),
         dark: NSColor(hex: 0x08080A).withAlphaComponent(0.74))
     static let dropText = adaptive(light: 0x7A5A22, dark: 0xE0CFAE)
 
-    static let sidebarWidth: CGFloat = 286
+    /// Room for the lighting's three segments, which at times ask for 256.5 pt:
+    /// any less and they push the whole column out as a field is clicked.
+    static let sidebarWidth: CGFloat = 294
     static let titleBarHeight: CGFloat = 44
 
     private static func adaptive(light: UInt32, dark: UInt32) -> Color {

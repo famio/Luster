@@ -621,7 +621,7 @@ rest.
 | `Examples/LusterDemo` | The iOS demos: open an SVG, pick the lines, the metal, the light and its exposure and rotation, how it turns on its own, the pose it opens on and how it comes on, save a GLB. Two apps, the same demo in each framework: `LusterDemo-SwiftUI` (`LusterView`) and `LusterDemo-UIKit` (`LusterUIView`). `xcodegen generate` first |
 | `android/sample` | The Android demos, the same two ways: Luster Compose and Luster View, the second with Views alone. `cd android && ./gradlew :sample:installComposeDebug` or `:sample:installViewsDebug` |
 | `flutter/luster/example` | The Flutter demo. `cd flutter/luster/example && fvm flutter run`, after `Scripts/build-flutter-xcframework.sh` for iOS and macOS |
-| `Apps/LusterMac` | A macOS app: drop an SVG, pick the metal and the lines, light it or edit a lighting of your own, set how it rests, turns and comes on, export a GLB. A notarized build is on each [release](https://github.com/famio/Luster/releases); `Apps/LusterMac/make-app.sh` builds one |
+| `Apps/LusterMac` | A macOS app: drop an SVG, pick the metal and the lines, light it or edit a lighting of your own, engrave a logo and a text on its back, set how it rests, turns and comes on, export a GLB. A notarized build is on each [release](https://github.com/famio/Luster/releases); `Apps/LusterMac/make-app.sh` builds one |
 | `Apps/LusterWeb` | The same app as a page, at [luster.famio.dev](https://luster.famio.dev): the badge is made in the browser, and the SVG never leaves it |
 
 [How it works](docs/how-it-works.md) describes how a badge is built and lit.

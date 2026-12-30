@@ -339,9 +339,8 @@ struct RoomMap: View {
     }
 }
 
-/// The badge's pose on screen, as the view tells it while the studio is
-/// edited. Watched by the ring alone, so the rest of the window is not drawn
-/// again each frame the badge turns.
+/// The badge's pose on screen, as the view tells it. Watched by the ring alone,
+/// so the rest of the window is not drawn again each frame the badge turns.
 @MainActor
 final class LivePose: ObservableObject {
     /// Tilt and spin, radians; nil until the view has told one.

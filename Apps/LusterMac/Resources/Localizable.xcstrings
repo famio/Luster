@@ -17,6 +17,16 @@
         }
       }
     },
+    "%@×": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 倍"
+          }
+        }
+      }
+    },
     "%lld s a turn": {
       "localizations": {
         "ja": {
@@ -47,6 +57,46 @@
         }
       }
     },
+    "Arrangement": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "並べ方"
+          }
+        }
+      }
+    },
+    "At most 100 characters.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "100 文字までにしてください。"
+          }
+        }
+      }
+    },
+    "Automatic": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動"
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裏面"
+          }
+        }
+      }
+    },
     "Badge": {
       "comment": "The badge view's accessibility label, from LusterUI",
       "localizations": {
@@ -58,12 +108,52 @@
         }
       }
     },
+    "Can’t engrave %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刻めない文字があります: %@"
+          }
+        }
+      }
+    },
+    "Choose a logo…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロゴを選ぶ…"
+          }
+        }
+      }
+    },
+    "Choose an SVG to engrave on the back": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裏面に刻む SVG を選んでください"
+          }
+        }
+      }
+    },
     "Choose an SVG to make into a 3D badge": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "3D バッジにする SVG を選んでください"
+          }
+        }
+      }
+    },
+    "Choose…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選ぶ…"
           }
         }
       }
@@ -84,6 +174,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "カッパー"
+          }
+        }
+      }
+    },
+    "Couldn’t Engrave the Logo": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロゴを刻めませんでした"
           }
         }
       }
@@ -278,6 +378,16 @@
         }
       }
     },
+    "Horizontal": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "横"
+          }
+        }
+      }
+    },
     "Lamps alone, nothing shines: for checking the shape.": {
       "localizations": {
         "ja": {
@@ -314,6 +424,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "線と縁のトップを金属に"
+          }
+        }
+      }
+    },
+    "Logo": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロゴ"
+          }
+        }
+      }
+    },
+    "Logo first": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロゴが先"
+          }
+        }
+      }
+    },
+    "Logo size": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロゴの大きさ"
           }
         }
       }
@@ -388,12 +528,52 @@
         }
       }
     },
+    "Order": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "順番"
+          }
+        }
+      }
+    },
+    "Plain letters, digits, symbols and 年月日.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英数字、記号、年月日を刻めます。"
+          }
+        }
+      }
+    },
     "Reduce Motion is on, so the badge won’t turn on its own or play an entrance.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "「視差効果を減らす」がオンのため、自動の回転と現れるときの動きは止まっています。"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外す"
+          }
+        }
+      }
+    },
+    "Remove the logo": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロゴを外す"
           }
         }
       }
@@ -478,6 +658,36 @@
         }
       }
     },
+    "Text": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字"
+          }
+        }
+      }
+    },
+    "Text first": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字が先"
+          }
+        }
+      }
+    },
+    "Text size": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字の大きさ"
+          }
+        }
+      }
+    },
     "The cause is unknown.": {
       "comment": "An error message; English for now"
     },
@@ -513,6 +723,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "自動で回す"
+          }
+        }
+      }
+    },
+    "Turn over": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裏返す"
+          }
+        }
+      }
+    },
+    "Vertical": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "縦"
           }
         }
       }

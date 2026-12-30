@@ -31,13 +31,33 @@ final class AppModel: ObservableObject {
     @Published var lightingChoice = LightingChoice.showcase
     /// The custom studio and its editor.
     let studio = StudioEditor()
-    /// The badge's pose on screen while the studio is edited, for the map's
-    /// ring.
+    /// The badge's pose on screen, for the studio map's ring and Turn over.
     let pose = LivePose()
     private var studioChanges: AnyCancellable?
     /// The lines and the edge's top left in the metal rather than plated in
     /// the art's colours.
     @Published var metalLines = false
+    /// The logo engraved on the badge's back, if any, and the text. Both have
+    /// been engraved once already (see `engrave`), so neither can keep the
+    /// badge from being struck.
+    @Published private(set) var backLogo: SVGDrop.Item?
+    @Published private(set) var backText = ""
+    /// How many times its usual size each is.
+    @Published var backLogoScale: Float = 1
+    @Published var backTextScale: Float = 1
+    /// Whether the text comes before the logo, and how the two are set.
+    @Published var backTextFirst = false
+    @Published var backArrangement = LusterArrangement.automatic
+    /// The text as it is typed.
+    @Published var backTextTyped = "" {
+        didSet { if backTextTyped != oldValue { waitForBackText() } }
+    }
+    /// Why the text last typed is not the one engraved, if it is not.
+    @Published private(set) var backTextProblem: String?
+    private var backTextTried = ""
+    private var backTextTyping: Task<Void, Never>?
+    private var backTextTrial: Task<Void, Never>?
+    private var backLogoTrial: Task<Void, Never>?
     /// The pose the badge rests at, radians: the engine's unless moved.
     @Published var restingTilt = LusterView.restingTilt
     @Published var restingSpin = LusterView.restingSpin
@@ -57,6 +77,7 @@ final class AppModel: ObservableObject {
     /// RealityKit view and the badge's scene struck again.
     @Published private(set) var playedEntrance = LusterEntrance.none
     private var replay: Task<Void, Never>?
+    private var turningOver: Task<Void, Never>?
     /// The stage caption.
     @Published private(set) var fileName: String = BadgeFileName.placeholder
     /// The source SVG bytes; nil until a file is loaded.
@@ -68,11 +89,15 @@ final class AppModel: ObservableObject {
     /// during a view update. Whether there is one is, a moment later.
     var badge: LusterBadge? {
         didSet {
+            failureTold = false
             let has = badge != nil
             guard has != hasBadge else { return }
             Task { @MainActor in self.hasBadge = self.badge != nil }
         }
     }
+    /// Whether the failure of the file on stage has been told: each setting
+    /// changed tries it again.
+    private var failureTold = false
     /// Whether there is a badge to export: Export is grey until there is.
     @Published private(set) var hasBadge = false
 
@@ -96,7 +121,17 @@ final class AppModel: ObservableObject {
 
     /// What the engine is asked for, from the sidebar's controls.
     var options: LusterOptions {
-        LusterOptions(metalLines: metalLines)
+        LusterOptions(metalLines: metalLines, back: back)
+    }
+
+    private var back: LusterBack {
+        var parts: [LusterBackPart] = []
+        if let backLogo { parts.append(.logo(.data(backLogo.data), scale: backLogoScale)) }
+        if !backText.isEmpty { parts.append(.text(backText, scale: backTextScale)) }
+        // Nothing to arrange: the badge is the one with a plain back.
+        guard !parts.isEmpty else { return LusterBack() }
+        if backTextFirst { parts.reverse() }
+        return LusterBack(parts, arrangement: backArrangement)
     }
 
     var appearance: LusterAppearance {
@@ -119,6 +154,24 @@ final class AppModel: ObservableObject {
         restingSpin = LusterView.restingSpin
     }
 
+    /// Rests the badge on the side that is not showing, whichever a drag or
+    /// its own turning has left it on.
+    func turnOver() {
+        turningOver?.cancel()
+        let resting = restingSpin
+        let isBack = { (spin: Float) in cos(spin) < 0 }
+        let showing = isBack(pose.pose?.y ?? resting)
+        restingSpin += resting > 0 ? -.pi : .pi
+        guard showing != isBack(resting) else { return }
+        // It rests on that side already, and only a new pose turns the badge:
+        // put back a frame later, so the view sees the other before it.
+        turningOver = Task {
+            try? await Task.sleep(for: .milliseconds(20))
+            guard !Task.isCancelled else { return }
+            restingSpin = resting
+        }
+    }
+
     func replayEntrance() {
         guard entrance != .none else { return }
         replay?.cancel()
@@ -129,6 +182,103 @@ final class AppModel: ObservableObject {
             guard let self, !Task.isCancelled else { return }
             playedEntrance = entrance
         }
+    }
+
+    // MARK: The back
+
+    func pickBackLogo() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.svg]
+        panel.allowsMultipleSelection = false
+        panel.message = String(localized: "Choose an SVG to engrave on the back")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        backLogoTrial?.cancel()
+        switch SVGDrop.read(contentsOf: url) {
+        case .success(let logo):
+            backLogoTrial = Task {
+                do {
+                    try await Self.engrave(.logo(.data(logo.data)))
+                    if !Task.isCancelled { backLogo = logo }
+                } catch {
+                    if !Task.isCancelled { reportBackLogo(error) }
+                }
+            }
+        case .failure(let failure):
+            reportBackLogo(failure)
+        }
+    }
+
+    func removeBackLogo() {
+        backLogoTrial?.cancel()
+        backLogo = nil
+    }
+
+    private func reportBackLogo(_ error: Error) {
+        alert = AppAlert(
+            title: String(localized: "Couldn’t Engrave the Logo"),
+            message: error.reason)
+    }
+
+    /// Engraves the text once the typing pauses, and not while a date in
+    /// Japanese is still letters to convert.
+    private func waitForBackText() {
+        backTextTyping?.cancel()
+        backTextTyping = Task {
+            repeat {
+                try? await Task.sleep(for: .milliseconds(600))
+                guard !Task.isCancelled else { return }
+            } while (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() == true
+            engraveBackText()
+        }
+    }
+
+    /// Engraves the text at once, the field tidied: as it is left, or Return
+    /// pressed.
+    func finishBackText() {
+        let text = EngravedText.plain(backTextTyped)
+        if backTextTyped != text { backTextTyped = text }
+        engraveBackText()
+    }
+
+    /// Engraves what is typed, or says why it cannot be and leaves what was
+    /// there.
+    private func engraveBackText() {
+        backTextTyping?.cancel()
+        let text = EngravedText.plain(backTextTyped)
+        guard text != backTextTried else { return }
+        backTextTried = text
+        backTextTrial?.cancel()
+        backTextTrial = Task {
+            let problem = await Self.problem(engraving: text)
+            guard !Task.isCancelled else { return }
+            backTextProblem = problem
+            if problem == nil { backText = text }
+        }
+    }
+
+    private static func problem(engraving text: String) async -> String? {
+        if text.isEmpty { return nil }
+        if text.unicodeScalars.count > 100 { return String(localized: "At most 100 characters.") }
+        do {
+            try await engrave(.text(text))
+            return nil
+        } catch LusterError.unsupportedText(let characters) {
+            let each = characters.map(String.init).joined(separator: " ")
+            return String(localized: "Can’t engrave \(each)")
+        } catch {
+            return error.reason
+        }
+    }
+
+    /// Tries `part` on a plain disc, so that what cannot be engraved is told
+    /// of beside its own control and never stands in the way of the badge.
+    private static func engrave(_ part: LusterBackPart) async throws {
+        let disc = LusterSource.svg(
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">\
+            <circle cx="5" cy="5" r="5"/></svg>
+            """)
+        _ = try await LusterEngine.mint(disc, options: LusterOptions(back: LusterBack([part])))
     }
 
     // MARK: Loading
@@ -161,6 +311,7 @@ final class AppModel: ObservableObject {
     private func apply(_ result: Result<SVGDrop.Item, SVGDrop.Failure>) {
         switch result {
         case .success(let item):
+            failureTold = false
             svgData = item.data
             fileName = item.name
             alert = nil
@@ -172,10 +323,12 @@ final class AppModel: ObservableObject {
     /// What the stage could not make of the document. The caption carries it
     /// and the last good badge stays on screen.
     func report(_ error: Error) {
+        guard !failureTold else { return }
+        failureTold = true
         fileName = BadgeFileName.failureCaption(for: fileName)
         alert = AppAlert(
             title: String(localized: "Couldn’t Make the Badge"),
-            message: error.localizedDescription)
+            message: error.reason)
     }
 
     private func report(_ failure: SVGDrop.Failure) {
@@ -205,9 +358,19 @@ final class AppModel: ObservableObject {
 
         isExporting = true
         Task {
+            // With the text just typed. Struck already, unless a setting has
+            // only now changed: then the stage's badge is a moment behind.
+            engraveBackText()
+            await backTextTrial?.value
+            var writing = badge
+            if let svgData,
+                let asked = try? await LusterEngine.mint(.data(svgData), options: options)
+            {
+                writing = asked
+            }
             // The engine writes the file's bytes off the main actor; only the
             // panels and the alert belong here.
-            let glb = await badge.glb(metal: metal)
+            let glb = await writing.glb(metal: metal)
             do {
                 try glb.write(to: url)
             } catch {
@@ -216,6 +379,24 @@ final class AppModel: ObservableObject {
                     message: error.localizedDescription)
             }
             isExporting = false
+        }
+    }
+}
+
+extension Error {
+    /// What went wrong, for a person to read. The engine's errors in English
+    /// for now.
+    var reason: String {
+        guard let error = self as? LusterError else { return localizedDescription }
+        switch error {
+        case .invalidSVG(let reason): return "Not an SVG: \(reason)"
+        case .inputTooComplex(let reason): return "Too complex: \(reason)"
+        case .nothingToMint: return "The SVG draws nothing to make a badge of."
+        case .unsupportedText(let characters): return "Can’t engrave \(characters)"
+        case .tooLarge(let bytes): return "Too large: \(bytes / 1024) KB."
+        case .unreadableSource(let reason): return "Couldn’t read it: \(reason)"
+        case .engineFailure(let reason): return "The engine went wrong: \(reason)"
+        case .invalidLighting(let reason): return "Not a lighting: \(reason)"
         }
     }
 }
