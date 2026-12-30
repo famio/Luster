@@ -132,6 +132,38 @@ struct SidebarView: View, SidebarPieces {
 
     // MARK: Back
 
+    /// A field with its own frame and ring: the window turns the system's focus
+    /// ring off for all it holds. Laid over the frame, so that what the field
+    /// asks for as it is typed in never moves the column.
+    private var backTextField: some View {
+        RoundedRectangle(cornerRadius: 6)
+            .fill(Color(nsColor: .textBackgroundColor))
+            .strokeBorder(Color(nsColor: .separatorColor))
+            .frame(height: 22)
+            .onTapGesture { typingBackText = true }
+            .overlay {
+                TextField("Text", text: $model.backTextTyped, prompt: Text(verbatim: "2026.12.29"))
+                    .labelsHidden()
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .autocorrectionDisabled()
+                    .focused($typingBackText)
+                    .onSubmit(model.finishBackText)
+                    .onChange(of: typingBackText) {
+                        if !typingBackText { model.finishBackText() }
+                    }
+                    .padding(.horizontal, 6)
+            }
+            .overlay {
+                if typingBackText {
+                    RoundedRectangle(cornerRadius: 7)
+                        .stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
+                        .padding(-1)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+
     /// A logo and a text engraved on the badge's back.
     private var backSection: some View {
         section {
@@ -172,17 +204,7 @@ struct SidebarView: View, SidebarPieces {
             .disabled(model.backLogo == nil)
             HStack(spacing: 8) {
                 Text("Text").font(.system(size: 11))
-                TextField("Text", text: $model.backTextTyped, prompt: Text(verbatim: "2026.12.29"))
-                    .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
-                    // The window has none elsewhere; a field needs its ring.
-                    .focusEffectDisabled(false)
-                    .focused($typingBackText)
-                    .onSubmit(model.finishBackText)
-                    .onChange(of: typingBackText) {
-                        if !typingBackText { model.finishBackText() }
-                    }
+                backTextField
             }
             Group {
                 if let problem = model.backTextProblem {
