@@ -118,7 +118,7 @@ pub fn strike(art: &Artwork, options: &MintOptions, cancel: &CancelToken) -> Res
 
     let plate = rings_of(&metal.plate);
     let engraving =
-        if options.reverse.is_empty() { Vec::new() } else { reverse::engraving(&plate, &options.reverse, cancel)? };
+        if options.back.is_empty() { Vec::new() } else { reverse::engraving(&plate, &options.back, cancel)? };
     body(&mut pieces, &metal, plate, &engraving, finish, flush);
     if let Some(face) = &metal.metal {
         face_metal(&mut pieces, &mut materials, face, metal.wall_top.as_ref(), &placed, finish, plated);

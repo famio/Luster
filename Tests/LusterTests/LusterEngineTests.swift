@@ -79,12 +79,12 @@ private func badge(_ mark: String = #function) throws -> LusterSource {
     #expect(keys.count == 2)
 }
 
-@Test func theReverseIsEngraved() async throws {
+@Test func theBackIsEngraved() async throws {
     let source = try badge()
     let logo = LusterSource.svg(
         #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0H9V9Z"/></svg>"#)
-    func key(_ reverse: LusterReverse) async throws -> String {
-        try await LusterEngine.mint(source, options: .init(reverse: reverse)).designKey
+    func key(_ back: LusterBack) async throws -> String {
+        try await LusterEngine.mint(source, options: .init(back: back)).designKey
     }
     let keys = [
         try await key(.init()),

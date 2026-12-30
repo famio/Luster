@@ -15,7 +15,7 @@ export const LusterSnapshot = {
    * `grayscale` of its colour taken out, 0 to 1.
    * Over `background`, a `#rrggbb` or `{ r, g, b }` colour, or with nothing
    * behind it: its alpha is then the badge's coverage. A source is struck
-   * with `metalLines`, `withoutHiddenFaces`, `reverse` and `signal`, as
+   * with `metalLines`, `withoutHiddenFaces`, `back` and `signal`, as
    * `Luster.mint` strikes it.
    */
   async image(of, options = {}) {
@@ -32,11 +32,11 @@ export const LusterSnapshot = {
   },
 };
 
-async function still(of, { metal, lighting, lightingExposure = 0, lightingRotation = 0, grayscale = 0, tilt, spin, pixelSize = 768, background, metalLines, withoutHiddenFaces, reverse, signal } = {}) {
+async function still(of, { metal, lighting, lightingExposure = 0, lightingRotation = 0, grayscale = 0, tilt, spin, pixelSize = 768, background, metalLines, withoutHiddenFaces, back, signal } = {}) {
   if (!Number.isInteger(pixelSize) || pixelSize <= 0) {
     throw new RangeError(`a still needs pixels: ${pixelSize}`);
   }
-  const badge = of instanceof LusterBadge ? of : await Luster.mint(of, { metalLines, withoutHiddenFaces, reverse, signal });
+  const badge = of instanceof LusterBadge ? of : await Luster.mint(of, { metalLines, withoutHiddenFaces, back, signal });
   signal?.throwIfAborted();
   const studio = await setUpStudio();
   const lit = studio.lighting(lightingSource(lighting), lightingExposure, lightingRotation);

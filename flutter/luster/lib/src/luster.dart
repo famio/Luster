@@ -103,11 +103,11 @@ final class Minting {
     }
   }
 
-  /// The document and the reverse's logos, fetched together.
-  Future<(Uint8List, List<rust.ReversePart>)> _load() async {
+  /// The document and the back's logos, fetched together.
+  Future<(Uint8List, List<rust.BackPart>)> _load() async {
     final svg = source.load();
     final parts = Future.wait([
-      for (final part in options.reverse.parts) part._load(),
+      for (final part in options.back.parts) part._load(),
     ], eagerError: true);
     await Future.wait<void>([svg, parts], eagerError: true);
     return (await svg, await parts);
@@ -236,7 +236,7 @@ enum LusterErrorKind {
   /// The SVG draws nothing a badge can be made of.
   nothingToMint,
 
-  /// The reverse's text has characters the engine has no outlines for.
+  /// The back's text has characters the engine has no outlines for.
   unsupportedText,
 
   /// The source is larger than [LusterSource.maximumBytes].
@@ -354,7 +354,7 @@ final class LusterOptions {
   const LusterOptions({
     this.metalLines = false,
     this.withoutHiddenFaces = false,
-    this.reverse = const LusterReverse([]),
+    this.back = const LusterBack([]),
   });
 
   /// Leave out the faces no view can see. Worth it for a badge being sent
@@ -367,13 +367,13 @@ final class LusterOptions {
   final bool metalLines;
 
   /// What is engraved on the badge's back: nothing unless given.
-  final LusterReverse reverse;
+  final LusterBack back;
 
-  rust.MintOptions _engine(List<rust.ReversePart> parts) => rust.MintOptions(
+  rust.MintOptions _engine(List<rust.BackPart> parts) => rust.MintOptions(
     withoutHiddenFaces: withoutHiddenFaces,
     metalLines: metalLines,
-    reverse: parts,
-    reverseArrangement: switch (reverse.arrangement) {
+    back: parts,
+    backArrangement: switch (back.arrangement) {
       LusterArrangement.automatic => rust.Arrangement.automatic,
       LusterArrangement.vertical => rust.Arrangement.vertical,
       LusterArrangement.horizontal => rust.Arrangement.horizontal,
@@ -385,32 +385,32 @@ final class LusterOptions {
       other is LusterOptions &&
       other.withoutHiddenFaces == withoutHiddenFaces &&
       other.metalLines == metalLines &&
-      other.reverse == reverse;
+      other.back == back;
 
   @override
-  int get hashCode => Object.hash(withoutHiddenFaces, metalLines, reverse);
+  int get hashCode => Object.hash(withoutHiddenFaces, metalLines, back);
 }
 
 /// What is engraved on a badge's back: cut into the metal, its floor polished
 /// where the back is satin.
 ///
 /// ```dart
-/// LusterReverse([LusterReversePart.logo(mark), LusterReversePart.text('2026.12.29', scale: 0.8)])
+/// LusterBack([LusterBackPart.logo(mark), LusterBackPart.text('2026.12.29', scale: 0.8)])
 /// ```
-final class LusterReverse {
-  const LusterReverse(this.parts, {this.arrangement = LusterArrangement.automatic});
+final class LusterBack {
+  const LusterBack(this.parts, {this.arrangement = LusterArrangement.automatic});
 
   /// In the order they are set: from the top, or from the left. At most 8,
   /// with 100 characters in all; more fail with
   /// [LusterErrorKind.inputTooComplex].
-  final List<LusterReversePart> parts;
+  final List<LusterBackPart> parts;
 
   /// How they are set.
   final LusterArrangement arrangement;
 
   @override
   bool operator ==(Object other) =>
-      other is LusterReverse && listEquals(other.parts, parts) && other.arrangement == arrangement;
+      other is LusterBack && listEquals(other.parts, parts) && other.arrangement == arrangement;
 
   @override
   int get hashCode => Object.hash(Object.hashAll(parts), arrangement);
@@ -419,27 +419,27 @@ final class LusterReverse {
 /// A logo or a text on a badge's back. Its `scale` is how many times its usual
 /// size it is, 0.1 to 10; where the badge has no room for that, all the parts
 /// are made smaller together.
-final class LusterReversePart {
+final class LusterBackPart {
   /// An SVG, engraved wherever it paints: its colours do not matter, and what
   /// it leaves clear stays standing.
-  const LusterReversePart.logo(LusterSource source, {this._scale = 1}) : _logo = source, _text = '';
+  const LusterBackPart.logo(LusterSource source, {this._scale = 1}) : _logo = source, _text = '';
 
   /// The date the badge was earned, say. Printable ASCII, spaces, line breaks
   /// and 年月日: any other character fails with
   /// [LusterErrorKind.unsupportedText].
-  const LusterReversePart.text(String text, {this._scale = 1}) : _logo = null, _text = text;
+  const LusterBackPart.text(String text, {this._scale = 1}) : _logo = null, _text = text;
 
   final LusterSource? _logo;
   final String _text;
   final double _scale;
 
   /// As the engine takes it, a web logo fetched.
-  Future<rust.ReversePart> _load() async =>
-      rust.ReversePart(logo: await _logo?.load() ?? Uint8List(0), text: _text, scale: _scale);
+  Future<rust.BackPart> _load() async =>
+      rust.BackPart(logo: await _logo?.load() ?? Uint8List(0), text: _text, scale: _scale);
 
   @override
   bool operator ==(Object other) =>
-      other is LusterReversePart &&
+      other is LusterBackPart &&
       other._logo == _logo &&
       other._text == _text &&
       // Compared so that a NaN, which the engine takes for 1, is itself.

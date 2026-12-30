@@ -95,7 +95,7 @@ work — because a badge someone actually draws is nothing like a test shape.
 **`Tools/LusterShot`** is a headless renderer:
 
 ```sh
-LusterShot out.png art.svg [--metal-lines] [--off] [--grayscale n] [--background hex|clear] [--size n] [--spin deg] [--tilt deg] [--reverse-logo logo.svg] [--reverse-text text] [--logo-scale n] [--text-scale n] [--arrangement vertical|horizontal]
+LusterShot out.png art.svg [--metal-lines] [--off] [--grayscale n] [--background hex|clear] [--size n] [--spin deg] [--tilt deg] [--back-logo logo.svg] [--back-text text] [--logo-scale n] [--text-scale n] [--arrangement vertical|horizontal]
 LusterShot --tone-table out.bin   # measures RealityKit's tone mapping for the Flutter view
 ```
 

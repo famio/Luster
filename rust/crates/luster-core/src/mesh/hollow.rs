@@ -1,4 +1,4 @@
-//! A hollow cut into the reverse.
+//! A hollow cut into the back.
 
 use crate::Error;
 use crate::geom::offset;

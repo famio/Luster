@@ -2028,6 +2028,58 @@ internal object FfiConverterTypeMintRequest: FfiConverter<MintRequest, Long> {
 
 
 
+/**
+ * A logo or a text on the back: the other is empty.
+ */
+internal data class BackPart (
+    /**
+     * An SVG.
+     */
+    var `logo`: kotlin.ByteArray
+    , 
+    var `text`: kotlin.String
+    , 
+    /**
+     * How many times the size the engine would make it, 0.1 to 10.
+     */
+    var `scale`: kotlin.Float
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+internal object FfiConverterTypeBackPart: FfiConverterRustBuffer<BackPart> {
+    override fun read(buf: ByteBuffer): BackPart {
+        return BackPart(
+            FfiConverterByteArray.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BackPart) = (
+            FfiConverterByteArray.allocationSize(value.`logo`) +
+            FfiConverterString.allocationSize(value.`text`) +
+            FfiConverterFloat.allocationSize(value.`scale`)
+    )
+
+    override fun write(value: BackPart, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`logo`, buf)
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterFloat.write(value.`scale`, buf)
+    }
+}
+
+
+
 internal data class Camera (
     /**
      * Vertical field of view, degrees.
@@ -2605,11 +2657,11 @@ internal data class MintOptions (
     var `metalLines`: kotlin.Boolean
     , 
     /**
-     * What is engraved on the reverse, from the top or from the left.
+     * What is engraved on the back, from the top or from the left.
      */
-    var `reverse`: List<ReversePart>
+    var `back`: List<BackPart>
     , 
-    var `reverseArrangement`: Arrangement
+    var `backArrangement`: Arrangement
     
 ){
     
@@ -2628,7 +2680,7 @@ internal object FfiConverterTypeMintOptions: FfiConverterRustBuffer<MintOptions>
         return MintOptions(
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
-            FfiConverterSequenceTypeReversePart.read(buf),
+            FfiConverterSequenceTypeBackPart.read(buf),
             FfiConverterTypeArrangement.read(buf),
         )
     }
@@ -2636,67 +2688,15 @@ internal object FfiConverterTypeMintOptions: FfiConverterRustBuffer<MintOptions>
     override fun allocationSize(value: MintOptions) = (
             FfiConverterBoolean.allocationSize(value.`withoutHiddenFaces`) +
             FfiConverterBoolean.allocationSize(value.`metalLines`) +
-            FfiConverterSequenceTypeReversePart.allocationSize(value.`reverse`) +
-            FfiConverterTypeArrangement.allocationSize(value.`reverseArrangement`)
+            FfiConverterSequenceTypeBackPart.allocationSize(value.`back`) +
+            FfiConverterTypeArrangement.allocationSize(value.`backArrangement`)
     )
 
     override fun write(value: MintOptions, buf: ByteBuffer) {
             FfiConverterBoolean.write(value.`withoutHiddenFaces`, buf)
             FfiConverterBoolean.write(value.`metalLines`, buf)
-            FfiConverterSequenceTypeReversePart.write(value.`reverse`, buf)
-            FfiConverterTypeArrangement.write(value.`reverseArrangement`, buf)
-    }
-}
-
-
-
-/**
- * A logo or a text on the reverse: the other is empty.
- */
-internal data class ReversePart (
-    /**
-     * An SVG.
-     */
-    var `logo`: kotlin.ByteArray
-    , 
-    var `text`: kotlin.String
-    , 
-    /**
-     * How many times the size the engine would make it, 0.1 to 10.
-     */
-    var `scale`: kotlin.Float
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-internal object FfiConverterTypeReversePart: FfiConverterRustBuffer<ReversePart> {
-    override fun read(buf: ByteBuffer): ReversePart {
-        return ReversePart(
-            FfiConverterByteArray.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterFloat.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: ReversePart) = (
-            FfiConverterByteArray.allocationSize(value.`logo`) +
-            FfiConverterString.allocationSize(value.`text`) +
-            FfiConverterFloat.allocationSize(value.`scale`)
-    )
-
-    override fun write(value: ReversePart, buf: ByteBuffer) {
-            FfiConverterByteArray.write(value.`logo`, buf)
-            FfiConverterString.write(value.`text`, buf)
-            FfiConverterFloat.write(value.`scale`, buf)
+            FfiConverterSequenceTypeBackPart.write(value.`back`, buf)
+            FfiConverterTypeArrangement.write(value.`backArrangement`, buf)
     }
 }
 
@@ -3264,7 +3264,7 @@ internal object FfiConverterTypeVertexLayout: FfiConverterRustBuffer<VertexLayou
 
 
 /**
- * How the reverse's parts are set.
+ * How the back's parts are set.
  */
 
 internal enum class Arrangement {
@@ -3413,7 +3413,7 @@ internal sealed class LusterException: kotlin.Exception() {
     }
     
     /**
-     * The reverse's text has characters the engine has no outlines for.
+     * The back's text has characters the engine has no outlines for.
      */
     class UnsupportedText(
         
@@ -3646,6 +3646,34 @@ internal object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
 /**
  * @suppress
  */
+internal object FfiConverterSequenceTypeBackPart: FfiConverterRustBuffer<List<BackPart>> {
+    override fun read(buf: ByteBuffer): List<BackPart> {
+        val len = buf.getInt()
+        return List<BackPart>(len) {
+            FfiConverterTypeBackPart.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<BackPart>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeBackPart.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<BackPart>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeBackPart.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 internal object FfiConverterSequenceTypeMaterial: FfiConverterRustBuffer<List<Material>> {
     override fun read(buf: ByteBuffer): List<Material> {
         val len = buf.getInt()
@@ -3664,34 +3692,6 @@ internal object FfiConverterSequenceTypeMaterial: FfiConverterRustBuffer<List<Ma
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeMaterial.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-internal object FfiConverterSequenceTypeReversePart: FfiConverterRustBuffer<List<ReversePart>> {
-    override fun read(buf: ByteBuffer): List<ReversePart> {
-        val len = buf.getInt()
-        return List<ReversePart>(len) {
-            FfiConverterTypeReversePart.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<ReversePart>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeReversePart.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<ReversePart>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeReversePart.write(it, buf)
         }
     }
 }

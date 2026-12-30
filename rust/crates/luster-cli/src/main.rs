@@ -3,7 +3,7 @@
 //!   luster mint <svg>…            what each file builds, and how long it took
 //!   luster export <glb> <svg>     writes the badge as a GLB
 //!                                 [--metal-lines] [--remove-hidden] [scale]
-//!                                 [--reverse-logo=<svg>]… [--reverse-text=<text>]…
+//!                                 [--back-logo=<svg>]… [--back-text=<text>]…
 //!                                 [--logo-scale=<n>] [--text-scale=<n>]
 //!                                 [--arrangement=vertical|horizontal]
 //!   luster artwork <svg>…         what the reader makes of each file, as JSON
@@ -30,7 +30,7 @@ fn main() {
         Some("golden") if args.len() > 2 => golden(&args[1], &args[2..]),
         _ => {
             println!(
-                "luster {}\nusage: luster mint <svg>…\n       luster export <glb> <svg> [--metal-lines] [--remove-hidden] [--reverse-logo=<svg>]… [--reverse-text=<text>]… [--logo-scale=<n>] [--text-scale=<n>] [--arrangement=vertical|horizontal] [scale]\n       luster artwork <svg>…\n       luster parity <golden dir> <svg>…\n       luster golden <golden dir> <svg>…",
+                "luster {}\nusage: luster mint <svg>…\n       luster export <glb> <svg> [--metal-lines] [--remove-hidden] [--back-logo=<svg>]… [--back-text=<text>]… [--logo-scale=<n>] [--text-scale=<n>] [--arrangement=vertical|horizontal] [scale]\n       luster artwork <svg>…\n       luster parity <golden dir> <svg>…\n       luster golden <golden dir> <svg>…",
                 luster_core::version()
             );
             0
@@ -82,15 +82,15 @@ fn export(args: &[String]) -> usize {
     let parts = flags
         .iter()
         .filter_map(|flag| {
-            if let Some(logo) = flag.strip_prefix("--reverse-logo=") {
-                return Some(luster_core::ReversePart::logo(read(logo)).scaled(times("--logo-scale=")));
+            if let Some(logo) = flag.strip_prefix("--back-logo=") {
+                return Some(luster_core::BackPart::logo(read(logo)).scaled(times("--logo-scale=")));
             }
-            let text = flag.strip_prefix("--reverse-text=")?;
-            Some(luster_core::ReversePart::text(text).scaled(times("--text-scale=")))
+            let text = flag.strip_prefix("--back-text=")?;
+            Some(luster_core::BackPart::text(text).scaled(times("--text-scale=")))
         })
         .collect();
     let options = luster_core::MintOptions {
-        reverse: luster_core::Reverse {
+        back: luster_core::Back {
             parts,
             arrangement: match given("--arrangement=") {
                 Some("vertical") => luster_core::Arrangement::Vertical,
@@ -316,10 +316,10 @@ fn dump(data: &[u8]) -> Result<Value, luster_core::Error> {
         let parts = if text.is_empty() {
             Vec::new()
         } else {
-            vec![luster_core::ReversePart::logo(data), luster_core::ReversePart::text(text)]
+            vec![luster_core::BackPart::logo(data), luster_core::BackPart::text(text)]
         };
-        let reverse = luster_core::Reverse { parts, ..luster_core::Reverse::default() };
-        let options = luster_core::MintOptions { metal_lines, without_hidden_faces, reverse };
+        let back = luster_core::Back { parts, ..luster_core::Back::default() };
+        let options = luster_core::MintOptions { metal_lines, without_hidden_faces, back };
         let badge = luster_core::mint_with(data, &options, &cancel)?;
         Ok(fnv(&luster_core::export::glb_generated_by(&badge, 1.0, luster_core::badge::GOLD, "Luster")))
     };

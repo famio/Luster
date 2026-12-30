@@ -289,10 +289,10 @@ export interface MintOptions {
   /** Leave the lines and the edge's top in the metal, rather than plate them
    *  in the colours the document paints on them. */
   metalLines?: boolean;
-  /** What is engraved on the reverse, from the top or from the left: SVGs'
+  /** What is engraved on the back, from the top or from the left: SVGs'
    *  bytes, and texts of printable ASCII, spaces, line breaks and 年月日, each
    *  so many times the size the engine would make it, 0.1 to 10. */
-  reverse?: {
+  back?: {
     parts: ({ logo: Uint8Array; scale?: number } | { text: string; scale?: number })[];
     arrangement?: "automatic" | "vertical" | "horizontal";
   };
@@ -317,23 +317,23 @@ fn flag(options: &JsValue, name: &str) -> bool {
     js_sys::Reflect::get(options, &JsValue::from_str(name)).is_ok_and(|v| v.as_bool() == Some(true))
 }
 
-/// What to engrave on the reverse, of what a page passed for it.
-fn reverse(options: &JsValue) -> badge::Reverse {
+/// What to engrave on the back, of what a page passed for it.
+fn back(options: &JsValue) -> badge::Back {
     let field = |of: &JsValue, name: &str| {
         js_sys::Reflect::get(of, &JsValue::from_str(name)).unwrap_or(JsValue::UNDEFINED)
     };
-    let given = field(options, "reverse");
+    let given = field(options, "back");
     if !given.is_object() {
-        return badge::Reverse::default();
+        return badge::Back::default();
     }
     let part = |part: JsValue| {
         let mark = match field(&part, "logo").dyn_ref::<js_sys::Uint8Array>() {
-            Some(logo) => badge::ReversePart::logo(logo.to_vec()),
-            None => badge::ReversePart::text(field(&part, "text").as_string().unwrap_or_default()),
+            Some(logo) => badge::BackPart::logo(logo.to_vec()),
+            None => badge::BackPart::text(field(&part, "text").as_string().unwrap_or_default()),
         };
         mark.scaled(field(&part, "scale").as_f64().map(|n| badge::Scale::new(n as f32)).unwrap_or_default())
     };
-    badge::Reverse {
+    badge::Back {
         parts: field(&given, "parts")
             .dyn_ref::<js_sys::Array>()
             .map(|parts| parts.iter().map(part).collect())
@@ -356,7 +356,7 @@ pub fn mint(svg: &[u8], options: Option<MintOptionsArg>) -> Result<LusterBadge, 
         badge::MintOptions {
             without_hidden_faces: flag(&options, "withoutHiddenFaces"),
             metal_lines: flag(&options, "metalLines"),
-            reverse: reverse(&options),
+            back: back(&options),
         }
     } else {
         badge::MintOptions::default()

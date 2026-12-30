@@ -49,7 +49,7 @@ pub use cancel::CancelToken;
 /// measure them.
 pub use kurbo;
 pub use badge::{
-    Arrangement, Badge, Mark, Material, MaterialRole, MintOptions, Reverse, ReversePart, Rgba, Scale, Submesh, mint,
+    Arrangement, Badge, Mark, Material, MaterialRole, MintOptions, Back, BackPart, Rgba, Scale, Submesh, mint,
     mint_with,
 };
 
@@ -67,9 +67,9 @@ pub enum Error {
     InputTooComplex(String),
     #[error("the SVG has nothing to mint")]
     NothingToMint,
-    /// The reverse's text holds these characters, which the engine has no
+    /// The back's text holds these characters, which the engine has no
     /// outlines for.
-    #[error("the reverse's text cannot be engraved: there are no outlines for {0:?}")]
+    #[error("the back's text cannot be engraved: there are no outlines for {0:?}")]
     UnsupportedText(String),
     #[error("cancelled")]
     Cancelled,

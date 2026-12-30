@@ -33,8 +33,8 @@ pub enum LusterError {
     InputTooComplex { reason: String },
     #[error("the SVG has nothing to mint")]
     NothingToMint,
-    /// The reverse's text has characters the engine has no outlines for.
-    #[error("the reverse's text cannot be engraved: {characters}")]
+    /// The back's text has characters the engine has no outlines for.
+    #[error("the back's text cannot be engraved: {characters}")]
     UnsupportedText { characters: String },
     #[error("cancelled")]
     Cancelled,
@@ -233,14 +233,14 @@ pub struct MintOptions {
     /// Leave the lines and the edge's top in the metal, rather than plate them
     /// in the colours the document paints on them.
     pub metal_lines: bool,
-    /// What is engraved on the reverse, from the top or from the left.
-    pub reverse: Vec<ReversePart>,
-    pub reverse_arrangement: Arrangement,
+    /// What is engraved on the back, from the top or from the left.
+    pub back: Vec<BackPart>,
+    pub back_arrangement: Arrangement,
 }
 
-/// A logo or a text on the reverse: the other is empty.
+/// A logo or a text on the back: the other is empty.
 #[derive(uniffi::Record)]
-pub struct ReversePart {
+pub struct BackPart {
     /// An SVG.
     pub logo: Vec<u8>,
     pub text: String,
@@ -248,14 +248,14 @@ pub struct ReversePart {
     pub scale: f32,
 }
 
-impl From<ReversePart> for luster_core::ReversePart {
-    fn from(part: ReversePart) -> Self {
+impl From<BackPart> for luster_core::BackPart {
+    fn from(part: BackPart) -> Self {
         let scale = luster_core::Scale::new(part.scale);
         if part.logo.is_empty() { Self::text(part.text) } else { Self::logo(part.logo) }.scaled(scale)
     }
 }
 
-/// How the reverse's parts are set.
+/// How the back's parts are set.
 #[derive(uniffi::Enum, Clone, Copy)]
 pub enum Arrangement {
     /// `Vertical`, or `Horizontal` where the badge is so low that they are
@@ -290,9 +290,9 @@ impl MintRequest {
         let options = luster_core::MintOptions {
             metal_lines: options.metal_lines,
             without_hidden_faces: options.without_hidden_faces,
-            reverse: luster_core::Reverse {
-                parts: options.reverse.into_iter().map(Into::into).collect(),
-                arrangement: options.reverse_arrangement.into(),
+            back: luster_core::Back {
+                parts: options.back.into_iter().map(Into::into).collect(),
+                arrangement: options.back_arrangement.into(),
             },
         };
         Arc::new(Self(luster_core::mints::request(svg, options)))

@@ -1,9 +1,9 @@
-//! The reverse's engraving: logos and texts cut into the plate.
+//! The back's engraving: logos and texts cut into the plate.
 //!
 //! A hollow with upright walls hardly shows: seen head-on, its floor faces the
 //! same way as the metal round it and shines the same. So the walls lean, to
 //! catch the light as the badge turns, and the floor is polished where the
-//! reverse is satin.
+//! back is satin.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -13,14 +13,14 @@ use kurbo::{Affine, BezPath, Point, Vec2};
 use crate::geom::boolean::{self, Rule};
 use crate::geom::islands;
 use crate::geom::path::{self, Contours};
-use crate::model::{Arrangement, Mark, Reverse, ReversePart, Scale};
+use crate::model::{Arrangement, Mark, Back, BackPart, Scale};
 use crate::svg::read;
 use crate::{CancelToken, Error};
 
 use super::consts::SPECKS;
 
 /// How deep the engraving goes. The enamel's sides reach down to 0.0065 over
-/// the reverse, and a floor any nearer would let them through.
+/// the back, and a floor any nearer would let them through.
 pub const DEPTH: f32 = 0.005;
 /// How far its walls lean in from top to floor, at most.
 const BEVEL: f64 = 0.0028;
@@ -58,7 +58,7 @@ const SPACE: f64 = 0.4;
 
 /// The most of the plate the engraving takes, across and down, and the
 /// tallest its capitals stand, in badge units, before either is scaled: a
-/// short word would otherwise fill the reverse.
+/// short word would otherwise fill the back.
 const LARGEST: f64 = 1.0 / GOLDEN;
 const TALLEST: f64 = 0.06;
 /// The most parts taken, and the most characters in them: more would be too
@@ -77,7 +77,7 @@ const MAX_POINTS: usize = 40_000;
 const THINNEST: f64 = 1e-3;
 const SMALLEST: f64 = 1e-5;
 
-/// A region cut into the reverse, and how far its walls lean in.
+/// A region cut into the back, and how far its walls lean in.
 #[derive(Clone, Debug)]
 pub struct Hollow {
     pub rings: Contours,
@@ -86,8 +86,8 @@ pub struct Hollow {
 
 /// What is cut into the plate of `plate`: nothing if there is nothing to cut
 /// or no room for it.
-pub fn engraving(plate: &Contours, reverse: &Reverse, cancel: &CancelToken) -> Result<Vec<Hollow>, Error> {
-    let items = read_parts(&reverse.parts, cancel)?;
+pub fn engraving(plate: &Contours, back: &Back, cancel: &CancelToken) -> Result<Vec<Hollow>, Error> {
+    let items = read_parts(&back.parts, cancel)?;
     // Seen from behind, the plate's left is its right.
     let mirror = Affine::scale_non_uniform(-1.0, 1.0);
     let room = boolean::inset(plate, MARGIN);
@@ -101,7 +101,7 @@ pub fn engraving(plate: &Contours, reverse: &Reverse, cancel: &CancelToken) -> R
         Some((block, size, center, scale))
     };
     let across = items.len() > 1
-        && match reverse.arrangement {
+        && match back.arrangement {
             Arrangement::Horizontal => true,
             Arrangement::Vertical => false,
             // One under another, unless the badge is so wide and low that side
@@ -115,7 +115,7 @@ pub fn engraving(plate: &Contours, reverse: &Reverse, cancel: &CancelToken) -> R
     // Each is as many times the size it would be on this badge, so what one is
     // asked to be does not move the others, unless there is no room for all.
     let usual = fitted(across, false, None);
-    let chosen = if reverse.parts.iter().all(|part| part.scale == Scale::default()) {
+    let chosen = if back.parts.iter().all(|part| part.scale == Scale::default()) {
         usual
     } else {
         usual.and_then(|(_, _, _, scale)| fitted(across, true, Some(scale)))
@@ -144,7 +144,7 @@ pub fn engraving(plate: &Contours, reverse: &Reverse, cancel: &CancelToken) -> R
         .collect())
 }
 
-/// A part of the reverse, read, and how many times its usual size it is.
+/// A part of the back, read, and how many times its usual size it is.
 struct Item {
     what: What,
     scale: f64,
@@ -156,16 +156,16 @@ enum What {
 }
 
 /// The parts that hold something.
-fn read_parts(parts: &[ReversePart], cancel: &CancelToken) -> Result<Vec<Item>, Error> {
+fn read_parts(parts: &[BackPart], cancel: &CancelToken) -> Result<Vec<Item>, Error> {
     if parts.len() > MAX_PARTS {
-        return Err(Error::InputTooComplex(format!("the reverse has more than {MAX_PARTS} parts")));
+        return Err(Error::InputTooComplex(format!("the back has more than {MAX_PARTS} parts")));
     }
     // The texts first: they are quick to refuse.
     let mut left = MAX_TEXT;
     for part in parts {
         if let Mark::Text(text) = &part.mark {
             left = left.checked_sub(text.chars().count()).ok_or_else(|| {
-                Error::InputTooComplex(format!("the reverse's text is longer than {MAX_TEXT} characters"))
+                Error::InputTooComplex(format!("the back's text is longer than {MAX_TEXT} characters"))
             })?;
         }
     }
@@ -184,7 +184,7 @@ fn read_parts(parts: &[ReversePart], cancel: &CancelToken) -> Result<Vec<Item>, 
                 let rings = logo(svg, cancel)?;
                 points += rings.iter().map(Vec::len).sum::<usize>();
                 if points > MAX_POINTS {
-                    let reason = format!("the reverse's logos have more than {MAX_POINTS} points");
+                    let reason = format!("the back's logos have more than {MAX_POINTS} points");
                     return Err(Error::InputTooComplex(reason));
                 }
                 path::bounds(&rings).map(|bounds| What::Logo(rings, bounds))
@@ -234,7 +234,7 @@ fn place(rings: &Contours, placement: Affine) -> Contours {
 /// Everything a logo paints, as one region: its colours do not matter, and
 /// what it leaves clear stays standing.
 fn logo(svg: &[u8], cancel: &CancelToken) -> Result<Contours, Error> {
-    let of_the_logo = |reason: String| format!("the reverse's logo: {reason}");
+    let of_the_logo = |reason: String| format!("the back's logo: {reason}");
     let document = read::read(svg, cancel).map_err(|e| match e {
         Error::InvalidSvg(reason) => Error::InvalidSvg(of_the_logo(reason)),
         Error::InputTooComplex(reason) => Error::InputTooComplex(of_the_logo(reason)),
@@ -526,17 +526,17 @@ mod tests {
     }
 
     /// A logo and then a text; an empty one is none.
-    fn both(logo: &str, text: &str) -> Reverse {
-        of(vec![ReversePart::logo(logo.as_bytes()), ReversePart::text(text)])
+    fn both(logo: &str, text: &str) -> Back {
+        of(vec![BackPart::logo(logo.as_bytes()), BackPart::text(text)])
     }
 
-    fn of(parts: Vec<ReversePart>) -> Reverse {
-        Reverse { parts, ..Reverse::default() }
+    fn of(parts: Vec<BackPart>) -> Back {
+        Back { parts, ..Back::default() }
     }
 
     fn cut(plate: &Contours, logo: &str, text: &str) -> Vec<Hollow> {
-        let reverse = both(logo, text);
-        engraving(plate, &reverse, &CancelToken::new()).expect("an engraving")
+        let back = both(logo, text);
+        engraving(plate, &back, &CancelToken::new()).expect("an engraving")
     }
 
     fn bounds(hollows: &[Hollow]) -> Rect {
@@ -592,11 +592,11 @@ mod tests {
 
     /// What `cut` leaves, asked for its own way: the logo's bounds, then the
     /// text's, on a disc.
-    fn set(logo: &str, ask: impl Fn(&mut Reverse)) -> (Rect, Rect) {
+    fn set(logo: &str, ask: impl Fn(&mut Back)) -> (Rect, Rect) {
         let svg = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">{logo}</svg>"##);
-        let mut reverse = both(&svg, "0123");
-        ask(&mut reverse);
-        let mut all = engraving(&disc(0.5), &reverse, &CancelToken::new()).expect("an engraving");
+        let mut back = both(&svg, "0123");
+        ask(&mut back);
+        let mut all = engraving(&disc(0.5), &back, &CancelToken::new()).expect("an engraving");
         let size = |h: &Hollow| path::bounds(&h.rings).unwrap().area();
         let at = (0..all.len()).max_by(|a, b| size(&all[*a]).total_cmp(&size(&all[*b]))).unwrap();
         let logo = all.remove(at);
@@ -646,9 +646,9 @@ mod tests {
         for (plate, text) in [(strip, "HHHH"), (disc(0.5), "HHHHHHHHHHHHHHHHHHHHHHHH")] {
             // The square's side, and a letter's height.
             let set = |logo: f32, letters: f32| {
-                let mut reverse = both(svg, text);
-                (reverse.parts[0].scale, reverse.parts[1].scale) = (Scale::new(logo), Scale::new(letters));
-                let mut tall: Vec<f64> = engraving(&plate, &reverse, &CancelToken::new())
+                let mut back = both(svg, text);
+                (back.parts[0].scale, back.parts[1].scale) = (Scale::new(logo), Scale::new(letters));
+                let mut tall: Vec<f64> = engraving(&plate, &back, &CancelToken::new())
                     .unwrap()
                     .iter()
                     .map(|h| path::bounds(&h.rings).unwrap().height())
@@ -684,8 +684,8 @@ mod tests {
             Point::new(0.5, 0.1),
             Point::new(-0.5, 0.1),
         ]];
-        let reverse = Reverse { arrangement: Arrangement::Vertical, ..both(LOGO, "0123") };
-        let hollows = engraving(&strip, &reverse, &CancelToken::new()).unwrap();
+        let back = Back { arrangement: Arrangement::Vertical, ..both(LOGO, "0123") };
+        let hollows = engraving(&strip, &back, &CancelToken::new()).unwrap();
         let logo = hollows.iter().map(|h| path::bounds(&h.rings).unwrap()).max_by(|a, b| a.area().total_cmp(&b.area())).unwrap();
         assert_eq!(hollows.iter().filter(|h| path::bounds(&h.rings).unwrap().y1 < logo.y0).count(), 4);
     }
@@ -709,13 +709,13 @@ mod tests {
     fn the_parts_are_set_in_their_order() {
         let square = || {
             let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0H9V9H0Z"/></svg>"##;
-            ReversePart::logo(svg.as_bytes())
+            BackPart::logo(svg.as_bytes())
         };
-        let text = || ReversePart::text("H");
+        let text = || BackPart::text("H");
         // Each kind down the badge, then from left to right as seen from
         // behind; a square is the wider, whatever its size.
-        let order = |parts: Vec<ReversePart>, arrangement| {
-            let hollows = engraving(&disc(0.5), &Reverse { parts, arrangement }, &CancelToken::new()).unwrap();
+        let order = |parts: Vec<BackPart>, arrangement| {
+            let hollows = engraving(&disc(0.5), &Back { parts, arrangement }, &CancelToken::new()).unwrap();
             let mut found: Vec<Rect> = hollows.iter().map(|h| path::bounds(&h.rings).unwrap()).collect();
             let along = |b: &Rect| if arrangement == Arrangement::Vertical { -b.center().y } else { -b.center().x };
             found.sort_by(|a, b| along(a).total_cmp(&along(b)));
@@ -731,8 +731,8 @@ mod tests {
 
     #[test]
     fn a_large_letters_tail_is_clear_of_what_is_under_it() {
-        let large = ReversePart::text("j").scaled(Scale::new(10.0));
-        for under in [ReversePart::text("-"), ReversePart::logo(LOGO.as_bytes())] {
+        let large = BackPart::text("j").scaled(Scale::new(10.0));
+        for under in [BackPart::text("-"), BackPart::logo(LOGO.as_bytes())] {
             let hollows = cut_all(&of(vec![large.clone(), under]));
             let mut found: Vec<Rect> = hollows.iter().map(|h| path::bounds(&h.rings).unwrap()).collect();
             found.sort_by(|a, b| b.y1.total_cmp(&a.y1));
@@ -743,17 +743,17 @@ mod tests {
 
     #[test]
     fn too_many_parts_or_characters_are_refused() {
-        let refused = |parts: Vec<ReversePart>| {
+        let refused = |parts: Vec<BackPart>| {
             engraving(&disc(0.4), &of(parts), &CancelToken::new()).unwrap_err()
         };
-        let parts = refused(vec![ReversePart::text("1"); MAX_PARTS + 1]);
+        let parts = refused(vec![BackPart::text("1"); MAX_PARTS + 1]);
         assert!(matches!(parts, Error::InputTooComplex(_)), "{parts:?}");
-        let long = refused(vec![ReversePart::text("1".repeat(MAX_TEXT / 2 + 1)); 2]);
+        let long = refused(vec![BackPart::text("1".repeat(MAX_TEXT / 2 + 1)); 2]);
         assert!(matches!(long, Error::InputTooComplex(_)), "{long:?}");
     }
 
-    fn cut_all(reverse: &Reverse) -> Vec<Hollow> {
-        engraving(&disc(0.5), reverse, &CancelToken::new()).expect("an engraving")
+    fn cut_all(back: &Back) -> Vec<Hollow> {
+        engraving(&disc(0.5), back, &CancelToken::new()).expect("an engraving")
     }
 
     #[test]
@@ -815,8 +815,8 @@ mod tests {
     fn a_logo_too_fine_or_too_dense_is_refused() {
         let refused = |art: &str| {
             let svg = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">{art}</svg>"##);
-            let reverse = both(&svg, "");
-            engraving(&disc(0.4), &reverse, &CancelToken::new()).unwrap_err()
+            let back = both(&svg, "");
+            engraving(&disc(0.4), &back, &CancelToken::new()).unwrap_err()
         };
         let hairline = refused(r##"<path d="M0 50H100" stroke="#000" stroke-width="0.01"/>"##);
         assert!(matches!(hairline, Error::InvalidSvg(_)), "{hairline:?}");
@@ -834,8 +834,8 @@ mod tests {
 
     #[test]
     fn a_character_with_no_outline_is_named() {
-        let reverse = both("", "田中 12");
-        let error = engraving(&disc(0.4), &reverse, &CancelToken::new()).unwrap_err();
+        let back = both("", "田中 12");
+        let error = engraving(&disc(0.4), &back, &CancelToken::new()).unwrap_err();
         assert_eq!(error, Error::UnsupportedText("田中".into()));
     }
 
@@ -854,8 +854,8 @@ mod tests {
 
     #[test]
     fn a_logo_that_is_none_says_whose_fault_it_is() {
-        let reverse = both("not svg", "");
-        match engraving(&disc(0.4), &reverse, &CancelToken::new()) {
+        let back = both("not svg", "");
+        match engraving(&disc(0.4), &back, &CancelToken::new()) {
             Err(Error::InvalidSvg(reason)) => assert!(reason.contains("logo"), "{reason}"),
             other => panic!("{other:?}"),
         }

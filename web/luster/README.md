@@ -33,7 +33,7 @@ const glb = await badge.glb({ scale: 0.04 });
 
 A source is SVG text, its bytes, or a `URL` object, fetched over http(s) with
 `Luster.loader`. `Luster.mint` takes
-`withoutHiddenFaces`, `metalLines`, `reverse` and an `AbortSignal`, and fails with a `LusterError`
+`withoutHiddenFaces`, `metalLines`, `back` and an `AbortSignal`, and fails with a `LusterError`
 whose `kind` says why. Two mints run at once across the page, the last eight badges are
 kept, and asking for a badge already being minted waits for that mint. `Luster.close()`
 ends the workers and lets go of their memory, which a WebAssembly module never gives
@@ -85,7 +85,7 @@ each named for the way the face moves (with a negative `auto-rotate-speed`, `spi
 carries on into the turning), and `entrance-duration` is how long that takes, in seconds (a second unless given). `metal` is `gold`, `silver`, `copper`
 or a `#rrggbb` colour, and `lighting` is `showcase` or `off` (or a studio of one's own,
 below); `metal-lines` and
-`without-hidden-faces` are the mint's options, `reverse-logo` (a URL) and `reverse-text`
+`without-hidden-faces` are the mint's options, `back-logo` (a URL) and `back-text`
 are [engraved on the back](#engraving-the-back), and the `source` property takes SVG
 text or bytes in place of `src`.
 
@@ -99,25 +99,25 @@ Logos and texts can be engraved on the badge's back: a service's mark and the da
 the badge was earned, say.
 
 ```html
-<luster-view src="badge.svg" reverse-logo="mark.svg" reverse-text="2026.12.29"></luster-view>
+<luster-view src="badge.svg" back-logo="mark.svg" back-text="2026.12.29"></luster-view>
 ```
 
 ```js
 const badge = await Luster.mint(svg, {
-  reverse: { parts: [{ logo: mark }, { text: '2026.12.29', scale: 0.8 }, { logo: ribbon }] },
+  back: { parts: [{ logo: mark }, { text: '2026.12.29', scale: 0.8 }, { logo: ribbon }] },
 });
 ```
 
 The attributes set one logo over one text. For any others, in any order, give the element's
-`reverse` property what `Luster.mint` takes: up to 8 parts, each a `logo`, a source as the
+`back` property what `Luster.mint` takes: up to 8 parts, each a `logo`, a source as the
 badge's own is (SVG text, its bytes or a `URL`), or a `text`. A logo is engraved wherever it
 paints, whatever the colour. The texts can hold ASCII letters, digits and symbols, spaces,
 line breaks and 年月日, and need no font; any other character fails with a `LusterError` of
 kind `unsupportedText`, and more than 100 of them in all with `inputTooComplex`.
 
-A part's `scale` (`reverse-logo-scale` and `reverse-text-scale`) makes it larger or smaller
+A part's `scale` (`back-logo-scale` and `back-text-scale`) makes it larger or smaller
 than usual, 0.1 to 10 times; where the badge has no room for that, all of them are made
-smaller together. `arrangement` (`reverse-arrangement`) is `vertical`, one under another,
+smaller together. `arrangement` (`back-arrangement`) is `vertical`, one under another,
 `horizontal`, side by side from the left, or `automatic`, unless given: `vertical`, but
 `horizontal` on a badge so low that they are much larger that way.
 

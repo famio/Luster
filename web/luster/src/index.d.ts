@@ -13,7 +13,7 @@ export type LusterErrorKind =
   | 'inputTooComplex'
   /** The SVG draws nothing a badge can be made of. */
   | 'nothingToMint'
-  /** The reverse's text has characters the engine has no outlines for. */
+  /** The back's text has characters the engine has no outlines for. */
   | 'unsupportedText'
   /** The source is larger than `Luster.maximumBytes`. */
   | 'tooLarge'
@@ -33,10 +33,10 @@ export class LusterError extends Error {
 
 /** What is engraved on a badge's back: cut into the metal, its floor polished
  *  where the back is satin. */
-export interface LusterReverse {
+export interface LusterBack {
   /** In the order they are set: from the top, or from the left. At most 8,
    *  with 100 characters in all; more fail with `inputTooComplex`. */
-  parts: LusterReversePart[];
+  parts: LusterBackPart[];
   /** `vertical`, one under another; `horizontal`, side by side from the left;
    *  or `automatic`, unless given: `vertical`, but `horizontal` on a badge so
    *  low that they are much larger that way. */
@@ -46,7 +46,7 @@ export interface LusterReverse {
 /** A logo or a text on a badge's back. Its `scale` is how many times its usual
  *  size it is, 0.1 to 10; where the badge has no room for that, all the parts
  *  are made smaller together. */
-export type LusterReversePart =
+export type LusterBackPart =
   /** An SVG, a source as the badge's own is. It is engraved wherever it
    *  paints, whatever the colour, and what it leaves clear stays standing. */
   | { logo: LusterSource; text?: undefined; scale?: number }
@@ -64,7 +64,7 @@ export interface MintOptions {
    *  in the colours the document paints on them. */
   metalLines?: boolean;
   /** What is engraved on the back: nothing unless given. */
-  reverse?: LusterReverse | null;
+  back?: LusterBack | null;
   /** Gives the badge up: the promise rejects with the signal's reason, and the
    *  mint stops once no one else is waiting for it. */
   signal?: AbortSignal;

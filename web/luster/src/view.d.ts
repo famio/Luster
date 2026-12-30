@@ -1,4 +1,4 @@
-import type { LusterBadge, LusterError, LusterLighting, LusterReverse, LusterSource, Rgba } from './index.js';
+import type { LusterBadge, LusterError, LusterLighting, LusterBack, LusterSource, Rgba } from './index.js';
 
 export type LusterViewState = 'idle' | 'minting' | 'ready' | 'failed';
 
@@ -22,9 +22,9 @@ export interface LusterStateChange {
  *
  * Attributes: `src`, `metal`, `lighting`, `lighting-exposure` (EV) and
  * `lighting-rotation` (radians), `grayscale` (0 to 1), `metal-lines`,
- * `without-hidden-faces`, `reverse-logo` (a URL) and `reverse-text`, engraved
- * on the badge's back, `reverse-logo-scale`, `reverse-text-scale` and
- * `reverse-arrangement` (`automatic`, `vertical` or `horizontal`), `resting-tilt` and `resting-spin` (radians),
+ * `without-hidden-faces`, `back-logo` (a URL) and `back-text`, engraved
+ * on the badge's back, `back-logo-scale`, `back-text-scale` and
+ * `back-arrangement` (`automatic`, `vertical` or `horizontal`), `resting-tilt` and `resting-spin` (radians),
  * `auto-rotate`, which is off unless there, `auto-rotate-speed` (radians a
  * second), `entrance` (`none`,
  * `spin-left`, `spin-right`, `flip-up` or `flip-down`) and `entrance-duration`
@@ -62,11 +62,11 @@ export class LusterView extends HTMLElement {
   metalLines: boolean;
   /** Leave out the triangles no view can see. */
   withoutHiddenFaces: boolean;
-  /** What is engraved on the badge's back, over the `reverse-…` attributes
+  /** What is engraved on the badge's back, over the `back-…` attributes
    *  until it is set to null. Set another object to change it: one changed in
    *  place is not noticed. Not set, it is what the attributes say. */
-  get reverse(): LusterReverse | null;
-  set reverse(value: LusterReverse | null);
+  get back(): LusterBack | null;
+  set back(value: LusterBack | null);
   /** Whether a flick keeps the badge turning; never while the system asks
    *  for reduced motion. */
   momentum: boolean;

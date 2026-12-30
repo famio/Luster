@@ -6,7 +6,7 @@ use crate::mesh::{MeshBuilder, dome, extrude_rolled, hollow};
 use crate::mint::{self as striking};
 use crate::{CancelToken, Error, design};
 pub use crate::model::{
-    Arrangement, COPPER, ENAMEL_COLOR, GOLD, Mark, Material, MaterialRole, MintOptions, Reverse, ReversePart, Rgba,
+    Arrangement, COPPER, ENAMEL_COLOR, GOLD, Mark, Material, MaterialRole, MintOptions, Back, BackPart, Rgba,
     SILVER, Scale,
 };
 use std::collections::HashMap;
@@ -103,7 +103,7 @@ fn struck_badge(data: &[u8], options: &MintOptions, cancel: &CancelToken) -> Res
     }
     // The engraving's own faces, all of them in sight: hidden ones are looked
     // for before, among pieces that are solid. Its walls are satin as the
-    // reverse is, and its floors polished as the badge's edge is.
+    // back is, and its floors polished as the badge's edge is.
     if !struck.engraving.is_empty() {
         let (mut walls, mut floors) = (MeshBuilder::new(), MeshBuilder::new());
         let back = -striking::consts::BADGE_DEPTH / 2.0;
@@ -281,11 +281,11 @@ fn design_key(data: &[u8], options: &MintOptions) -> String {
     let flags = [options.metal_lines as u8, options.without_hidden_faces as u8];
     // Only where something is engraved, and each with its length before it, so
     // that no parts run together into others.
-    let reverse = &options.reverse;
+    let back = &options.back;
     let mut engraved = Vec::new();
-    if !reverse.is_empty() {
-        engraved.push(reverse.arrangement as u8);
-        for part in &reverse.parts {
+    if !back.is_empty() {
+        engraved.push(back.arrangement as u8);
+        for part in &back.parts {
             engraved.push(matches!(part.mark, Mark::Logo(_)) as u8);
             engraved.extend(part.scale.get().to_bits().to_le_bytes());
             engraved.extend((part.mark.bytes().len() as u64).to_le_bytes());
@@ -347,10 +347,10 @@ mod tests {
     #[test]
     fn every_triangle_turns_the_way_its_normals_point() {
         for (metal_lines, text) in [(false, ""), (true, ""), (false, "No. 8\n2026.12.29")] {
-            let reverse = Reverse { parts: vec![ReversePart::text(text)], ..Reverse::default() };
+            let back = Back { parts: vec![BackPart::text(text)], ..Back::default() };
             let badge = mint_with(
                 SQUARE_WITH_HOLE.as_bytes(),
-                &MintOptions { metal_lines, reverse, ..MintOptions::default() },
+                &MintOptions { metal_lines, back, ..MintOptions::default() },
                 &CancelToken::new(),
             )
             .unwrap();
@@ -421,33 +421,33 @@ mod tests {
         assert_eq!(plain, key(MintOptions::default()));
         assert_ne!(plain, key(MintOptions { metal_lines: true, ..MintOptions::default() }));
         assert_ne!(plain, key(MintOptions { without_hidden_faces: true, ..MintOptions::default() }));
-        let dated = |text: &str| key(MintOptions { reverse: engraved(text), ..MintOptions::default() });
+        let dated = |text: &str| key(MintOptions { back: engraved(text), ..MintOptions::default() });
         assert_ne!(plain, dated("2026.12.29"));
         assert_ne!(dated("2026.12.29"), dated("2026.12.30"));
-        let set = |reverse: Reverse| key(MintOptions { reverse, ..MintOptions::default() });
-        let of = |parts: Vec<ReversePart>| Reverse { parts, ..Reverse::default() };
-        let larger = of(vec![ReversePart::text("2026.12.29").scaled(Scale::new(2.0))]);
-        let beside = Reverse { arrangement: Arrangement::Horizontal, ..engraved("2026.12.29") };
-        let (one, two) = (ReversePart::text("1"), ReversePart::text("2"));
+        let set = |back: Back| key(MintOptions { back, ..MintOptions::default() });
+        let of = |parts: Vec<BackPart>| Back { parts, ..Back::default() };
+        let larger = of(vec![BackPart::text("2026.12.29").scaled(Scale::new(2.0))]);
+        let beside = Back { arrangement: Arrangement::Horizontal, ..engraved("2026.12.29") };
+        let (one, two) = (BackPart::text("1"), BackPart::text("2"));
         assert_ne!(set(of(vec![one.clone(), two.clone()])), set(of(vec![two, one])));
         assert_ne!(dated("2026.12.29"), set(larger));
         assert_ne!(dated("2026.12.29"), set(beside));
     }
 
-    fn engraved(text: &str) -> Reverse {
-        Reverse { parts: vec![ReversePart::text(text)], ..Reverse::default() }
+    fn engraved(text: &str) -> Back {
+        Back { parts: vec![BackPart::text(text)], ..Back::default() }
     }
 
     /// The face is the same badge's, and every point of the hollows lies
-    /// between the reverse and the enamel's sides.
+    /// between the back and the enamel's sides.
     #[test]
-    fn an_engraving_is_cut_into_the_reverse_alone() {
+    fn an_engraving_is_cut_into_the_back_alone() {
         for without_hidden_faces in [false, true] {
-            let with = |reverse| {
-                let options = MintOptions { without_hidden_faces, reverse, ..MintOptions::default() };
+            let with = |back| {
+                let options = MintOptions { without_hidden_faces, back, ..MintOptions::default() };
                 mint_with(SQUARE_WITH_HOLE.as_bytes(), &options, &CancelToken::new()).unwrap()
             };
-            let (plain, dated) = (with(Reverse::default()), with(engraved("2026.12.29")));
+            let (plain, dated) = (with(Back::default()), with(engraved("2026.12.29")));
             assert_eq!(plain.submeshes.len(), dated.submeshes.len(), "no new materials to draw");
             for (a, b) in plain.submeshes.iter().zip(&dated.submeshes) {
                 assert_eq!((&a.name, a.min[2], a.max[2]), (&b.name, b.min[2], if b.name == "gold-back" { a.max[2] } else { b.max[2] }));

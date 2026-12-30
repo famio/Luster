@@ -21,13 +21,13 @@ public enum LusterEngine {
         _ source: LusterSource,
         options: LusterOptions = .init()
     ) async throws -> LusterBadge {
-        async let logos = load(options.reverse.parts)
+        async let logos = load(options.back.parts)
         let data = try await source.load()
-        let reverse = zip(options.reverse.parts, try await logos).map { part, logo in
+        let back = zip(options.back.parts, try await logos).map { part, logo in
             switch part.mark {
-            case .logo: LusterCore.ReversePart(logo: logo, text: "", scale: part.scale)
+            case .logo: LusterCore.BackPart(logo: logo, text: "", scale: part.scale)
             case .text(let text):
-                LusterCore.ReversePart(logo: Data(), text: text, scale: part.scale)
+                LusterCore.BackPart(logo: Data(), text: text, scale: part.scale)
             }
         }
         try Task.checkCancellation()
@@ -36,8 +36,8 @@ public enum LusterEngine {
             options: .init(
                 withoutHiddenFaces: options.withoutHiddenFaces,
                 metalLines: options.metalLines,
-                reverse: reverse,
-                reverseArrangement: .init(options.reverse.arrangement)))
+                back: back,
+                backArrangement: .init(options.back.arrangement)))
         do {
             // The engine's future does not hear of a cancelled task: it is
             // told.
@@ -55,7 +55,7 @@ public enum LusterEngine {
     }
 
     /// Each part's SVG, fetched together; empty for a text.
-    private static func load(_ parts: [LusterReversePart]) async throws -> [Data] {
+    private static func load(_ parts: [LusterBackPart]) async throws -> [Data] {
         try await withThrowingTaskGroup(of: (Int, Data).self) { group in
             for (index, part) in parts.enumerated() {
                 if case .logo(let source) = part.mark {

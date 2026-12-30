@@ -25,7 +25,7 @@ class FakeWorker {
 }
 
 const doc = (n) => new TextEncoder().encode(`<svg id="${n}"/>`);
-const plain = { withoutHiddenFaces: false, metalLines: false, reverse: { parts: [], arrangement: 'automatic' } };
+const plain = { withoutHiddenFaces: false, metalLines: false, back: { parts: [], arrangement: 'automatic' } };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const fresh = (how = {}) => {
   FakeWorker.all = [];
@@ -50,9 +50,9 @@ test('the options are part of the key', async () => {
   assert.equal(FakeWorker.all.length, 2);
 });
 
-test('what is engraved on the reverse is part of the key', async () => {
+test('what is engraved on the back is part of the key', async () => {
   const mints = fresh({ running: 9 });
-  const set = (parts, arrangement = 'automatic') => ({ ...plain, reverse: { parts, arrangement } });
+  const set = (parts, arrangement = 'automatic') => ({ ...plain, back: { parts, arrangement } });
   const text = (text, scale = 1) => ({ text, scale });
   const logo = (byte, scale = 1) => ({ logo: new Uint8Array([byte]), scale });
   const asked = [

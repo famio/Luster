@@ -74,6 +74,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Arrangement dco_decode_arrangement(dynamic raw);
 
   @protected
+  BackPart dco_decode_back_part(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
@@ -116,6 +119,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LightingPreset dco_decode_lighting_preset(dynamic raw);
 
   @protected
+  List<BackPart> dco_decode_list_back_part(dynamic raw);
+
+  @protected
   List<Uint8List> dco_decode_list_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -132,9 +138,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
-
-  @protected
-  List<ReversePart> dco_decode_list_reverse_part(dynamic raw);
 
   @protected
   List<RoleFinish> dco_decode_list_role_finish(dynamic raw);
@@ -171,9 +174,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
-
-  @protected
-  ReversePart dco_decode_reverse_part(dynamic raw);
 
   @protected
   Rgba dco_decode_rgba(dynamic raw);
@@ -262,6 +262,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Arrangement sse_decode_arrangement(SseDeserializer deserializer);
 
   @protected
+  BackPart sse_decode_back_part(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
@@ -304,6 +307,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LightingPreset sse_decode_lighting_preset(SseDeserializer deserializer);
 
   @protected
+  List<BackPart> sse_decode_list_back_part(SseDeserializer deserializer);
+
+  @protected
   List<Uint8List> sse_decode_list_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -320,9 +326,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
-
-  @protected
-  List<ReversePart> sse_decode_list_reverse_part(SseDeserializer deserializer);
 
   @protected
   List<RoleFinish> sse_decode_list_role_finish(SseDeserializer deserializer);
@@ -359,9 +362,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
-
-  @protected
-  ReversePart sse_decode_reverse_part(SseDeserializer deserializer);
 
   @protected
   Rgba sse_decode_rgba(SseDeserializer deserializer);
@@ -456,6 +456,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_arrangement(Arrangement self, SseSerializer serializer);
 
   @protected
+  void sse_encode_back_part(BackPart self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
@@ -498,6 +501,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_lighting_preset(LightingPreset self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_back_part(List<BackPart> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_list_prim_u_8_strict(List<Uint8List> self, SseSerializer serializer);
 
   @protected
@@ -514,9 +520,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_list_reverse_part(List<ReversePart> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_role_finish(List<RoleFinish> self, SseSerializer serializer);
@@ -553,9 +556,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_reverse_part(ReversePart self, SseSerializer serializer);
 
   @protected
   void sse_encode_rgba(Rgba self, SseSerializer serializer);

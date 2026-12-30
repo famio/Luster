@@ -134,7 +134,7 @@ LusterView(source: .url(url),
 | What | Swift | Kotlin | Dart |
 | --- | --- | --- | --- |
 | The document | `LusterSource.url(_:)` (a file or the web), `.data(_:)`, `.svg(_:)` | `LusterSource.url(…)`, `.bytes(…)`, `.svg(…)` | `LusterSource.url(…)`, `.bytes(…)`, `.svg(…)` |
-| What to strike | `LusterOptions(metalLines:withoutHiddenFaces:reverse:)` | `LusterOptions(metalLines, withoutHiddenFaces, reverse)` | `LusterOptions(metalLines:, withoutHiddenFaces:, reverse:)` |
+| What to strike | `LusterOptions(metalLines:withoutHiddenFaces:back:)` | `LusterOptions(metalLines, withoutHiddenFaces, back)` | `LusterOptions(metalLines:, withoutHiddenFaces:, back:)` |
 | How to light it | `LusterAppearance(metal:lighting:grayscale:)` | `LusterAppearance(metal, lighting, grayscale)` | `LusterAppearance(metal:, lighting:, grayscale:)` |
 | The metal | `.gold`, `.silver`, `.copper`, any `LusterColor` | `LusterColor.Gold`, `Silver`, `Copper`, … | `LusterColor.gold`, `silver`, `copper`, … |
 | The lighting | `.showcase`, `.off`, any `LusterLighting` | `LusterLighting.SHOWCASE`, `OFF`, … | `LusterLighting.showcase`, `off`, … |
@@ -146,7 +146,7 @@ LusterView(source: .url(url),
   gold walls round coloured enamel.
 - **`withoutHiddenFaces`** — Leaves out the faces no view can see. It costs more time
   than it saves on screen, so it suits GLB files made once and loaded many times.
-- **`reverse`** — Logos and texts to engrave on the badge's back:
+- **`back`** — Logos and texts to engrave on the badge's back:
   [see below](#engraving-the-back).
 - **`showcase`** lights the badge as a product photograph would; **`off`** shows its
   shape under plain lamps, with nothing that shines. An app can also bring either up or
@@ -227,30 +227,30 @@ not earned some other way as well, such as a lock or a word beside it.
 
 ### Engraving the back
 
-`reverse` engraves logos and texts on the badge's back, in the order they are given: a
+`back` engraves logos and texts on the badge's back, in the order they are given: a
 service's mark and the date the badge was earned, say. They are cut into the metal, so
 they catch the light as the badge turns, and a GLB has them too.
 
 ```swift
-LusterOptions(reverse: LusterReverse([.logo(.svg(mark)), .text("2026.12.29")]))
+LusterOptions(back: LusterBack([.logo(.svg(mark)), .text("2026.12.29")]))
 ```
 
 ```kotlin
-LusterOptions(reverse = LusterReverse(listOf(
-    LusterReversePart.logo(LusterSource.svg(mark)),
-    LusterReversePart.text("2026.12.29"),
+LusterOptions(back = LusterBack(listOf(
+    LusterBackPart.logo(LusterSource.svg(mark)),
+    LusterBackPart.text("2026.12.29"),
 )))
 ```
 
 ```dart
-LusterOptions(reverse: LusterReverse([
-  LusterReversePart.logo(LusterSource.svg(mark)),
-  LusterReversePart.text('2026.12.29'),
+LusterOptions(back: LusterBack([
+  LusterBackPart.logo(LusterSource.svg(mark)),
+  LusterBackPart.text('2026.12.29'),
 ]))
 ```
 
 ```html
-<luster-view src="badge.svg" reverse-logo="mark.svg" reverse-text="2026.12.29"></luster-view>
+<luster-view src="badge.svg" back-logo="mark.svg" back-text="2026.12.29"></luster-view>
 ```
 
 - **A text** can hold ASCII letters, digits and symbols, spaces, line breaks and
@@ -268,7 +268,7 @@ LusterOptions(reverse: LusterReverse([
 - **`arrangement`** is `vertical`, one under another, `horizontal`, side by side from the
   left, or `automatic`, the default: `vertical`, but `horizontal` on a badge so low that
   they are much larger that way.
-- **On the web** the attributes set one logo over one text; the element's `reverse`
+- **On the web** the attributes set one logo over one text; the element's `back`
   property takes the parts, `{ parts: [{ logo }, { text, scale }] }`.
 - **Where they go** follows from the badge too: in the middle if there is room, and
   otherwise where there is most, away from holes and the edge. A badge too narrow
@@ -607,8 +607,8 @@ See [the package's README](flutter/luster/README.md) for the setup.
 The engine runs in module workers and `<luster-view>` draws with three.js, which the
 page provides. Its settings are attributes: `src`, `metal`, `lighting`,
 `lighting-exposure` (EV), `lighting-rotation` (radians), `metal-lines` and
-`without-hidden-faces`; `reverse-logo` (a URL), `reverse-text`, `reverse-logo-scale`,
-`reverse-text-scale` and `reverse-arrangement`; `resting-tilt`, `resting-spin`, `auto-rotate` and
+`without-hidden-faces`; `back-logo` (a URL), `back-text`, `back-logo-scale`,
+`back-text-scale` and `back-arrangement`; `resting-tilt`, `resting-spin`, `auto-rotate` and
 `auto-rotate-speed`; `entrance` (`spin-left`, `spin-right`, `flip-up` or `flip-down`) and
 `entrance-duration` (seconds); and `momentum`, `zoomable` and `rotatable` (the apps'
 `rotationEnabled`), which are on unless set to `"false"`. See [the package's README](web/luster/README.md) for bundlers, CDNs and the
