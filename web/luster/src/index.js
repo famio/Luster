@@ -77,11 +77,12 @@ export const Luster = {
    * `Luster.close()` stops it with an `AbortError`. Fails with a `LusterError`
    * when the document, its source or the engine fails.
    *
-   * `reverse` is engraved on the badge's back, the `logo`, a source as
-   * `source` is, over the `text`.
+   * `reverse` is engraved on the badge's back: a `logo`, a source as `source`
+   * is, and a `text`, each `logoScale` and `textScale` times its usual size,
+   * set as `arrangement` says.
    *
    * @param {string | URL | Uint8Array | ArrayBuffer} source
-   * @param {{ withoutHiddenFaces?: boolean, metalLines?: boolean, reverse?: { logo?: string | URL | Uint8Array | ArrayBuffer | null, text?: string | null } | null, signal?: AbortSignal }} [options]
+   * @param {{ withoutHiddenFaces?: boolean, metalLines?: boolean, reverse?: { logo?: string | URL | Uint8Array | ArrayBuffer | null, text?: string | null, logoScale?: number, textScale?: number, arrangement?: 'automatic' | 'vertical' | 'horizontal' } | null, signal?: AbortSignal }} [options]
    */
   async mint(source, { withoutHiddenFaces = false, metalLines = false, reverse, signal } = {}) {
     const [svg, logo] = await Promise.all([load(source, signal), reverse?.logo ? load(reverse.logo, signal) : new Uint8Array()]);
@@ -89,7 +90,13 @@ export const Luster = {
       withoutHiddenFaces: withoutHiddenFaces === true,
       metalLines: metalLines === true,
       // A copy: the caller's bytes may change after.
-      reverse: { logo: logo.slice(), text: String(reverse?.text ?? '') },
+      reverse: {
+        logo: logo.slice(),
+        text: String(reverse?.text ?? ''),
+        logoScale: times(reverse?.logoScale),
+        textScale: times(reverse?.textScale),
+        arrangement: ['vertical', 'horizontal'].find((a) => a === reverse?.arrangement) ?? 'automatic',
+      },
     };
     return new LusterBadge(await strike(svg, options, signal));
   },
@@ -198,6 +205,11 @@ async function fetchBytes(url, signal) {
   const length = Number(response.headers.get('content-length'));
   if (length > MAXIMUM_BYTES) throw tooLarge(length);
   return new Uint8Array(await response.arrayBuffer());
+}
+
+/** A scale as given; 1 for none, or for what is no number. */
+function times(scale) {
+  return Number.isFinite(scale) ? scale : 1;
 }
 
 function tooLarge(size) {

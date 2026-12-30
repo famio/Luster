@@ -112,6 +112,12 @@ colour. The text can hold ASCII letters, digits and symbols, spaces, line breaks
 年月日, and needs no font; any other character fails with a `LusterError` of kind
 `unsupportedText`, and more than 100 of them with `inputTooComplex`.
 
+`reverse-logo-scale` and `reverse-text-scale` (`logoScale` and `textScale` in `reverse`)
+make either larger or smaller than usual, 0.1 to 10 times; where the badge has no room for
+that, the two are made smaller together. `reverse-arrangement` (`arrangement`) is `vertical`, the
+logo over the text, `horizontal`, to the left of it, or `automatic`, unless given:
+`vertical`, but `horizontal` on a badge so low that they are much larger that way.
+
 ### Badges not earned yet
 
 `grayscale` takes the colour out of the badge, from 0 (none) to 1, and leaves its gloss as

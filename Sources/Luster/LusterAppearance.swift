@@ -74,8 +74,8 @@ public struct LusterOptions: Sendable, Hashable {
     }
 }
 
-/// What is engraved on a badge's back, the logo over the text: cut into the
-/// metal, its floor polished where the back is satin.
+/// What is engraved on a badge's back: cut into the metal, its floor polished
+/// where the back is satin.
 public struct LusterReverse: Sendable, Hashable {
     /// An SVG, engraved wherever it paints: its colours do not matter, and
     /// what it leaves clear stays standing.
@@ -85,11 +85,35 @@ public struct LusterReverse: Sendable, Hashable {
     /// `LusterError.unsupportedText`, and more than 100 of them with
     /// `inputTooComplex`.
     public var text: String
+    /// How many times its usual size the logo is, 0.1 to 10. Where the badge
+    /// has no room for that, logo and text are made smaller together.
+    public var logoScale: Float
+    /// As `logoScale`, for the text.
+    public var textScale: Float
+    /// How the logo and the text are set.
+    public var arrangement: LusterArrangement
 
-    public init(logo: LusterSource? = nil, text: String = "") {
+    public init(
+        logo: LusterSource? = nil, text: String = "", logoScale: Float = 1, textScale: Float = 1,
+        arrangement: LusterArrangement = .automatic
+    ) {
         self.logo = logo
         self.text = text
+        self.logoScale = logoScale
+        self.textScale = textScale
+        self.arrangement = arrangement
     }
+}
+
+/// How the logo and the text on a badge's back are set.
+public enum LusterArrangement: String, Sendable, Hashable, CaseIterable {
+    /// As `vertical`, or as `horizontal` on a badge so low that they are much
+    /// larger that way.
+    case automatic
+    /// The logo over the text.
+    case vertical
+    /// The logo to the left of the text.
+    case horizontal
 }
 
 /// How a badge is shown. Changing it never rebuilds the badge's geometry.

@@ -1,4 +1,4 @@
-import type { LusterBadge, LusterError, LusterLighting, LusterSource, Rgba } from './index.js';
+import type { LusterArrangement, LusterBadge, LusterError, LusterLighting, LusterSource, Rgba } from './index.js';
 
 export type LusterViewState = 'idle' | 'minting' | 'ready' | 'failed';
 
@@ -23,7 +23,8 @@ export interface LusterStateChange {
  * Attributes: `src`, `metal`, `lighting`, `lighting-exposure` (EV) and
  * `lighting-rotation` (radians), `grayscale` (0 to 1), `metal-lines`,
  * `without-hidden-faces`, `reverse-logo` (a URL) and `reverse-text`, engraved
- * on the badge's back, `resting-tilt` and `resting-spin` (radians),
+ * on the badge's back, `reverse-logo-scale`, `reverse-text-scale` and
+ * `reverse-arrangement` (`automatic`, `vertical` or `horizontal`), `resting-tilt` and `resting-spin` (radians),
  * `auto-rotate`, which is off unless there, `auto-rotate-speed` (radians a
  * second), `entrance` (`none`,
  * `spin-left`, `spin-right`, `flip-up` or `flip-down`) and `entrance-duration`
@@ -66,9 +67,14 @@ export class LusterView extends HTMLElement {
    *  whichever of the two was set last is the one engraved. */
   get reverseLogo(): LusterSource | null;
   set reverseLogo(value: LusterSource | null);
-  /** The text engraved on the badge's back, under the logo: the date it was
+  /** The text engraved on the badge's back: the date it was
    *  earned, say. See `LusterReverse` for what it can hold. */
   reverseText: string;
+  /** How many times its usual size each is, and how the two are set: see
+   *  `LusterReverse`. */
+  reverseLogoScale: number;
+  reverseTextScale: number;
+  reverseArrangement: LusterArrangement;
   /** Whether a flick keeps the badge turning; never while the system asks
    *  for reduced motion. */
   momentum: boolean;

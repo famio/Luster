@@ -48,7 +48,9 @@ pub use cancel::CancelToken;
 /// The geometry crate the engine's paths are built with, for callers that
 /// measure them.
 pub use kurbo;
-pub use badge::{Badge, Material, MaterialRole, MintOptions, Reverse, Rgba, Submesh, mint, mint_with};
+pub use badge::{
+    Arrangement, Badge, Material, MaterialRole, MintOptions, Reverse, Rgba, Scale, Submesh, mint, mint_with,
+};
 
 /// The engine's version, as the bindings report it.
 pub fn version() -> &'static str {

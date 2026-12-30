@@ -92,6 +92,10 @@ private func badge(_ mark: String = #function) throws -> LusterSource {
         try await key(.init(text: "2026年12月29日")),
         try await key(.init(logo: logo)),
         try await key(.init(logo: logo, text: "2026.12.29")),
+        try await key(.init(logo: logo, text: "2026.12.29", logoScale: 1.5)),
+        try await key(.init(logo: logo, text: "2026.12.29", textScale: 1.5)),
+        try await key(.init(logo: logo, text: "2026.12.29", arrangement: .vertical)),
+        try await key(.init(logo: logo, text: "2026.12.29", arrangement: .horizontal)),
     ]
     #expect(Set(keys).count == keys.count)
     await #expect(throws: LusterError.unsupportedText("山")) { try await key(.init(text: "1山")) }

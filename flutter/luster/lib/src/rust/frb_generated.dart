@@ -707,6 +707,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Arrangement dco_decode_arrangement(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return Arrangement.values[raw as int];
+  }
+
+  @protected
   bool dco_decode_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as bool;
@@ -754,6 +760,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   double dco_decode_f_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
+  double dco_decode_f_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as double;
   }
@@ -939,12 +951,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MintOptions dco_decode_mint_options(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return MintOptions(
       withoutHiddenFaces: dco_decode_bool(arr[0]),
       metalLines: dco_decode_bool(arr[1]),
       reverseLogo: dco_decode_list_prim_u_8_strict(arr[2]),
       reverseText: dco_decode_String(arr[3]),
+      reverseLogoScale: dco_decode_f_64(arr[4]),
+      reverseTextScale: dco_decode_f_64(arr[5]),
+      reverseArrangement: dco_decode_arrangement(arr[6]),
     );
   }
 
@@ -1186,6 +1201,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Arrangement sse_decode_arrangement(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return Arrangement.values[inner];
+  }
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
@@ -1236,6 +1258,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   double sse_decode_f_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getFloat32();
+  }
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat64();
   }
 
   @protected
@@ -1474,11 +1502,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_metalLines = sse_decode_bool(deserializer);
     var var_reverseLogo = sse_decode_list_prim_u_8_strict(deserializer);
     var var_reverseText = sse_decode_String(deserializer);
+    var var_reverseLogoScale = sse_decode_f_64(deserializer);
+    var var_reverseTextScale = sse_decode_f_64(deserializer);
+    var var_reverseArrangement = sse_decode_arrangement(deserializer);
     return MintOptions(
       withoutHiddenFaces: var_withoutHiddenFaces,
       metalLines: var_metalLines,
       reverseLogo: var_reverseLogo,
       reverseText: var_reverseText,
+      reverseLogoScale: var_reverseLogoScale,
+      reverseTextScale: var_reverseTextScale,
+      reverseArrangement: var_reverseArrangement,
     );
   }
 
@@ -1713,6 +1747,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_arrangement(Arrangement self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
@@ -1760,6 +1800,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_f_32(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putFloat32(self);
+  }
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat64(self);
   }
 
   @protected
@@ -1943,6 +1989,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.metalLines, serializer);
     sse_encode_list_prim_u_8_strict(self.reverseLogo, serializer);
     sse_encode_String(self.reverseText, serializer);
+    sse_encode_f_64(self.reverseLogoScale, serializer);
+    sse_encode_f_64(self.reverseTextScale, serializer);
+    sse_encode_arrangement(self.reverseArrangement, serializer);
   }
 
   @protected

@@ -227,7 +227,7 @@ not earned some other way as well, such as a lock or a word beside it.
 
 ### Engraving the back
 
-`reverse` engraves a logo, a text or both on the badge's back, the logo over the text: a
+`reverse` engraves a logo, a text or both on the badge's back: a
 service's mark and the date the badge was earned, say. They are cut into the metal, so
 they catch the light as the badge turns, and a GLB has them too.
 
@@ -254,9 +254,17 @@ LusterOptions(reverse: LusterReverse(logo: LusterSource.svg(mark), text: '2026.1
 - **The logo** is an SVG, engraved wherever it paints, whatever the colour; what it leaves
   clear stays standing. A background it paints is engraved as well, so leave it out, and
   keep its strokes bold: fine ones hardly show.
-- **Where it goes** follows from the badge: in the middle if there is room, and otherwise
-  where there is most, away from holes and the edge. On a low, wide badge the logo stands
-  beside the text. A badge too narrow anywhere for them is left plain.
+- **How large they are** follows from the badge: capitals stand 6% of its longer side
+  tall, logos of any shape look as large as each other, and the two take up to 58% of it across
+  and down, a long text made smaller to fit. `logoScale` and `textScale` make either
+  larger or smaller than that, 0.1 to 10 times. Where there is no room for what is asked,
+  the two are made smaller together.
+- **`arrangement`** is `vertical`, the logo over the text, `horizontal`, to the left of
+  it, or `automatic`, the default: `vertical`, but `horizontal` on a badge so low that
+  they are much larger that way.
+- **Where they go** follows from the badge too: in the middle if there is room, and
+  otherwise where there is most, away from holes and the edge. A badge too narrow
+  anywhere for them is left plain.
 - It is part of what is struck, so a new text mints the badge again.
 
 ### Lighting
@@ -591,7 +599,8 @@ See [the package's README](flutter/luster/README.md) for the setup.
 The engine runs in module workers and `<luster-view>` draws with three.js, which the
 page provides. Its settings are attributes: `src`, `metal`, `lighting`,
 `lighting-exposure` (EV), `lighting-rotation` (radians), `metal-lines` and
-`without-hidden-faces`; `reverse-logo` (a URL) and `reverse-text`; `resting-tilt`, `resting-spin`, `auto-rotate` and
+`without-hidden-faces`; `reverse-logo` (a URL), `reverse-text`, `reverse-logo-scale`,
+`reverse-text-scale` and `reverse-arrangement`; `resting-tilt`, `resting-spin`, `auto-rotate` and
 `auto-rotate-speed`; `entrance` (`spin-left`, `spin-right`, `flip-up` or `flip-down`) and
 `entrance-duration` (seconds); and `momentum`, `zoomable` and `rotatable` (the apps'
 `rotationEnabled`), which are on unless set to `"false"`. See [the package's README](web/luster/README.md) for bundlers, CDNs and the

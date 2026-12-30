@@ -365,6 +365,13 @@ final class LusterOptions {
     metalLines: metalLines,
     reverseLogo: logo,
     reverseText: reverse.text,
+    reverseLogoScale: reverse.logoScale,
+    reverseTextScale: reverse.textScale,
+    reverseArrangement: switch (reverse.arrangement) {
+      LusterArrangement.automatic => rust.Arrangement.automatic,
+      LusterArrangement.vertical => rust.Arrangement.vertical,
+      LusterArrangement.horizontal => rust.Arrangement.horizontal,
+    },
   );
 
   @override
@@ -378,10 +385,16 @@ final class LusterOptions {
   int get hashCode => Object.hash(withoutHiddenFaces, metalLines, reverse);
 }
 
-/// What is engraved on a badge's back, the logo over the text: cut into the
-/// metal, its floor polished where the back is satin.
+/// What is engraved on a badge's back: cut into the metal, its floor polished
+/// where the back is satin.
 final class LusterReverse {
-  const LusterReverse({this.logo, this.text = ''});
+  const LusterReverse({
+    this.logo,
+    this.text = '',
+    this.logoScale = 1,
+    this.textScale = 1,
+    this.arrangement = LusterArrangement.automatic,
+  });
 
   /// An SVG, engraved wherever it paints: its colours do not matter, and what
   /// it leaves clear stays standing.
@@ -393,12 +406,40 @@ final class LusterReverse {
   /// [LusterErrorKind.inputTooComplex].
   final String text;
 
-  @override
-  bool operator ==(Object other) =>
-      other is LusterReverse && other.logo == logo && other.text == text;
+  /// How many times its usual size the logo is, 0.1 to 10. Where the badge has
+  /// no room for that, logo and text are made smaller together.
+  final double logoScale;
+
+  /// As [logoScale], for the text.
+  final double textScale;
+
+  /// How the logo and the text are set.
+  final LusterArrangement arrangement;
 
   @override
-  int get hashCode => Object.hash(logo, text);
+  bool operator ==(Object other) =>
+      other is LusterReverse &&
+      other.logo == logo &&
+      other.text == text &&
+      other.logoScale == logoScale &&
+      other.textScale == textScale &&
+      other.arrangement == arrangement;
+
+  @override
+  int get hashCode => Object.hash(logo, text, logoScale, textScale, arrangement);
+}
+
+/// How the logo and the text on a badge's back are set.
+enum LusterArrangement {
+  /// As [vertical], or as [horizontal] on a badge so low that they are much
+  /// larger that way.
+  automatic,
+
+  /// The logo over the text.
+  vertical,
+
+  /// The logo to the left of the text.
+  horizontal,
 }
 
 /// How the badge is lit and plated. Changing it re-lights and re-plates; it

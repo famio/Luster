@@ -31,8 +31,8 @@ export class LusterError extends Error {
   readonly kind: LusterErrorKind;
 }
 
-/** What is engraved on a badge's back, the logo over the text: cut into the
- *  metal, its floor polished where the back is satin. */
+/** What is engraved on a badge's back: cut into the metal, its floor polished
+ *  where the back is satin. */
 export interface LusterReverse {
   /** An SVG, a source as the badge's own is. It is engraved wherever it
    *  paints, whatever the colour, and what it leaves clear stays standing. */
@@ -41,7 +41,18 @@ export interface LusterReverse {
    *  and 年月日: any other character fails with `unsupportedText`, and more
    *  than 100 of them with `inputTooComplex`. */
   text?: string | null;
+  /** How many times its usual size the logo is, 0.1 to 10. Where the badge
+   *  has no room for that, logo and text are made smaller together. */
+  logoScale?: number;
+  /** As `logoScale`, for the text. */
+  textScale?: number;
+  /** `vertical`, the logo over the text; `horizontal`, to the left of it; or
+   *  `automatic`, unless given: `vertical`, but `horizontal` on a badge so low
+   *  that they are much larger that way. */
+  arrangement?: LusterArrangement;
 }
+
+export type LusterArrangement = 'automatic' | 'vertical' | 'horizontal';
 
 export interface MintOptions {
   /** Leave out the triangles no view can see: a smaller badge to send on, at

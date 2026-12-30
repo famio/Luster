@@ -159,10 +159,35 @@ impl From<luster_core::Error> for LusterError {
 pub struct MintOptions {
     pub without_hidden_faces: bool,
     pub metal_lines: bool,
-    /// An SVG engraved on the reverse, over the text; empty for none.
+    /// An SVG engraved on the reverse; empty for none.
     pub reverse_logo: Vec<u8>,
     /// The text engraved on the reverse; empty for none.
     pub reverse_text: String,
+    /// How many times the size the engine would make it each is, 0.1 to 10.
+    pub reverse_logo_scale: f64,
+    pub reverse_text_scale: f64,
+    pub reverse_arrangement: Arrangement,
+}
+
+/// How the reverse's logo and text are set.
+pub enum Arrangement {
+    /// `Vertical`, or `Horizontal` where the badge is so low that they are
+    /// much larger that way.
+    Automatic,
+    /// The logo over the text.
+    Vertical,
+    /// The logo on the text's left.
+    Horizontal,
+}
+
+impl From<Arrangement> for luster_core::Arrangement {
+    fn from(arrangement: Arrangement) -> Self {
+        match arrangement {
+            Arrangement::Automatic => Self::Automatic,
+            Arrangement::Vertical => Self::Vertical,
+            Arrangement::Horizontal => Self::Horizontal,
+        }
+    }
 }
 
 /// A badge asked for: struck on the engine's own threads, shared with anyone
@@ -179,6 +204,9 @@ impl MintRequest {
             reverse: luster_core::Reverse {
                 logo: options.reverse_logo.into(),
                 text: options.reverse_text,
+                logo_scale: luster_core::Scale::new(options.reverse_logo_scale as f32),
+                text_scale: luster_core::Scale::new(options.reverse_text_scale as f32),
+                arrangement: options.reverse_arrangement.into(),
             },
         };
         MintRequest(luster_core::mints::request(svg, options))

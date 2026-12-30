@@ -2605,7 +2605,7 @@ internal data class MintOptions (
     var `metalLines`: kotlin.Boolean
     , 
     /**
-     * An SVG engraved on the reverse, over the text; empty for none.
+     * An SVG engraved on the reverse; empty for none.
      */
     var `reverseLogo`: kotlin.ByteArray
     , 
@@ -2613,6 +2613,15 @@ internal data class MintOptions (
      * The text engraved on the reverse; empty for none.
      */
     var `reverseText`: kotlin.String
+    , 
+    /**
+     * How many times the size the engine would make it each is, 0.1 to 10.
+     */
+    var `reverseLogoScale`: kotlin.Float
+    , 
+    var `reverseTextScale`: kotlin.Float
+    , 
+    var `reverseArrangement`: Arrangement
     
 ){
     
@@ -2633,6 +2642,9 @@ internal object FfiConverterTypeMintOptions: FfiConverterRustBuffer<MintOptions>
             FfiConverterBoolean.read(buf),
             FfiConverterByteArray.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterTypeArrangement.read(buf),
         )
     }
 
@@ -2640,7 +2652,10 @@ internal object FfiConverterTypeMintOptions: FfiConverterRustBuffer<MintOptions>
             FfiConverterBoolean.allocationSize(value.`withoutHiddenFaces`) +
             FfiConverterBoolean.allocationSize(value.`metalLines`) +
             FfiConverterByteArray.allocationSize(value.`reverseLogo`) +
-            FfiConverterString.allocationSize(value.`reverseText`)
+            FfiConverterString.allocationSize(value.`reverseText`) +
+            FfiConverterFloat.allocationSize(value.`reverseLogoScale`) +
+            FfiConverterFloat.allocationSize(value.`reverseTextScale`) +
+            FfiConverterTypeArrangement.allocationSize(value.`reverseArrangement`)
     )
 
     override fun write(value: MintOptions, buf: ByteBuffer) {
@@ -2648,6 +2663,9 @@ internal object FfiConverterTypeMintOptions: FfiConverterRustBuffer<MintOptions>
             FfiConverterBoolean.write(value.`metalLines`, buf)
             FfiConverterByteArray.write(value.`reverseLogo`, buf)
             FfiConverterString.write(value.`reverseText`, buf)
+            FfiConverterFloat.write(value.`reverseLogoScale`, buf)
+            FfiConverterFloat.write(value.`reverseTextScale`, buf)
+            FfiConverterTypeArrangement.write(value.`reverseArrangement`, buf)
     }
 }
 
@@ -3211,6 +3229,54 @@ internal object FfiConverterTypeVertexLayout: FfiConverterRustBuffer<VertexLayou
             FfiConverterUInt.write(value.`tangent`, buf)
     }
 }
+
+
+
+/**
+ * How the reverse's logo and text are set.
+ */
+
+internal enum class Arrangement {
+    
+    /**
+     * `Vertical`, or `Horizontal` where the badge is so low that they are
+     * much larger that way.
+     */
+    AUTOMATIC,
+    /**
+     * The logo over the text.
+     */
+    VERTICAL,
+    /**
+     * The logo on the text's left.
+     */
+    HORIZONTAL;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+internal object FfiConverterTypeArrangement: FfiConverterRustBuffer<Arrangement> {
+    override fun read(buf: ByteBuffer) = try {
+        Arrangement.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: Arrangement) = 4UL
+
+    override fun write(value: Arrangement, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 

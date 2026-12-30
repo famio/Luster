@@ -1704,13 +1704,19 @@ public struct MintOptions: Equatable, Hashable {
      */
     public var metalLines: Bool
     /**
-     * An SVG engraved on the reverse, over the text; empty for none.
+     * An SVG engraved on the reverse; empty for none.
      */
     public var reverseLogo: Data
     /**
      * The text engraved on the reverse; empty for none.
      */
     public var reverseText: String
+    /**
+     * How many times the size the engine would make it each is, 0.1 to 10.
+     */
+    public var reverseLogoScale: Float
+    public var reverseTextScale: Float
+    public var reverseArrangement: Arrangement
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -1724,15 +1730,21 @@ public struct MintOptions: Equatable, Hashable {
          * in the colours the document paints on them.
          */metalLines: Bool, 
         /**
-         * An SVG engraved on the reverse, over the text; empty for none.
+         * An SVG engraved on the reverse; empty for none.
          */reverseLogo: Data, 
         /**
          * The text engraved on the reverse; empty for none.
-         */reverseText: String) {
+         */reverseText: String, 
+        /**
+         * How many times the size the engine would make it each is, 0.1 to 10.
+         */reverseLogoScale: Float, reverseTextScale: Float, reverseArrangement: Arrangement) {
         self.withoutHiddenFaces = withoutHiddenFaces
         self.metalLines = metalLines
         self.reverseLogo = reverseLogo
         self.reverseText = reverseText
+        self.reverseLogoScale = reverseLogoScale
+        self.reverseTextScale = reverseTextScale
+        self.reverseArrangement = reverseArrangement
     }
 
     
@@ -1754,7 +1766,10 @@ public struct FfiConverterTypeMintOptions: FfiConverterRustBuffer {
                 withoutHiddenFaces: FfiConverterBool.read(from: &buf), 
                 metalLines: FfiConverterBool.read(from: &buf), 
                 reverseLogo: FfiConverterData.read(from: &buf), 
-                reverseText: FfiConverterString.read(from: &buf)
+                reverseText: FfiConverterString.read(from: &buf), 
+                reverseLogoScale: FfiConverterFloat.read(from: &buf), 
+                reverseTextScale: FfiConverterFloat.read(from: &buf), 
+                reverseArrangement: FfiConverterTypeArrangement.read(from: &buf)
         )
     }
 
@@ -1763,6 +1778,9 @@ public struct FfiConverterTypeMintOptions: FfiConverterRustBuffer {
         FfiConverterBool.write(value.metalLines, into: &buf)
         FfiConverterData.write(value.reverseLogo, into: &buf)
         FfiConverterString.write(value.reverseText, into: &buf)
+        FfiConverterFloat.write(value.reverseLogoScale, into: &buf)
+        FfiConverterFloat.write(value.reverseTextScale, into: &buf)
+        FfiConverterTypeArrangement.write(value.reverseArrangement, into: &buf)
     }
 }
 
@@ -2506,6 +2524,92 @@ public func FfiConverterTypeVertexLayout_lift(_ buf: RustBuffer) throws -> Verte
 public func FfiConverterTypeVertexLayout_lower(_ value: VertexLayout) -> RustBuffer {
     return FfiConverterTypeVertexLayout.lower(value)
 }
+
+
+/**
+ * How the reverse's logo and text are set.
+ */
+
+public enum Arrangement: Equatable, Hashable {
+    
+    /**
+     * `Vertical`, or `Horizontal` where the badge is so low that they are
+     * much larger that way.
+     */
+    case automatic
+    /**
+     * The logo over the text.
+     */
+    case vertical
+    /**
+     * The logo on the text's left.
+     */
+    case horizontal
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Arrangement: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeArrangement: FfiConverterRustBuffer {
+    typealias SwiftType = Arrangement
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Arrangement {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .automatic
+        
+        case 2: return .vertical
+        
+        case 3: return .horizontal
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Arrangement, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .automatic:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .vertical:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .horizontal:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeArrangement_lift(_ buf: RustBuffer) throws -> Arrangement {
+    return try FfiConverterTypeArrangement.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeArrangement_lower(_ value: Arrangement) -> RustBuffer {
+    return FfiConverterTypeArrangement.lower(value)
+}
+
 
 
 /**
