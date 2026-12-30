@@ -103,7 +103,7 @@ fn struck_badge(data: &[u8], options: &MintOptions, cancel: &CancelToken) -> Res
     }
     // The engraving's own faces, all of them in sight: hidden ones are looked
     // for before, among pieces that are solid. Its walls are satin as the
-    // back is, and its floors polished as the badge's edge is.
+    // back is, though smooth, and its floors polished as the badge's edge is.
     if !struck.engraving.is_empty() {
         let (mut walls, mut floors) = (MeshBuilder::new(), MeshBuilder::new());
         let back = -striking::consts::BADGE_DEPTH / 2.0;
@@ -111,7 +111,7 @@ fn struck_badge(data: &[u8], options: &MintOptions, cancel: &CancelToken) -> Res
             cancel.check()?;
             hollow(&cut.rings, back, back + striking::reverse::DEPTH, cut.bevel, &mut walls, &mut floors)?;
         }
-        repeat_grit(&mut walls);
+        rest_on_smooth_grit(&mut walls);
         for (role, mesh) in [(MaterialRole::GoldBack, &walls), (MaterialRole::Plated, &floors)] {
             if let Some((_, metal)) =
                 meshes.iter_mut().find(|(material, _)| struck.materials[*material as usize].role == role)
@@ -250,14 +250,27 @@ fn lay_on_sheet(mesh: &mut MeshBuilder, tile: crate::texture::Tile) {
 ///
 /// The directions match the cap's own mapping, mirrored as seen from behind.
 fn repeat_grit(mesh: &mut MeshBuilder) {
-    let tile = crate::texture::GRIT_TILE;
+    map_by_position(mesh, 1.0 / crate::texture::GRIT_TILE, [0.0; 2]);
+}
+
+/// Maps an engraving's walls onto one smooth spot of the reverse's grit. They
+/// are a few pixels wide on screen, where grit reads as specks along the
+/// letters and not as satin.
+///
+/// The spot is not a single point: a renderer that works tangents out from the
+/// mapping needs one that runs somewhere.
+fn rest_on_smooth_grit(mesh: &mut MeshBuilder) {
+    map_by_position(mesh, 1.0 / 1024.0, crate::texture::SMOOTH_GRIT);
+}
+
+fn map_by_position(mesh: &mut MeshBuilder, scale: f32, origin: [f32; 2]) {
     let stride = crate::mesh::VERTEX_STRIDE;
     for vertex in mesh.vertices.chunks_exact_mut(stride) {
         for axis in 0..2 {
             let from = crate::mesh::POSITION_OFFSET + axis * 4;
             let position = f32::from_le_bytes(vertex[from..from + 4].try_into().unwrap());
             let at = crate::mesh::UV_OFFSET + axis * 4;
-            vertex[at..at + 4].copy_from_slice(&(-position / tile).to_le_bytes());
+            vertex[at..at + 4].copy_from_slice(&(origin[axis] - position * scale).to_le_bytes());
         }
     }
 }
@@ -459,6 +472,19 @@ mod tests {
                     "gold-back" => {
                         let floor = -striking::consts::BADGE_DEPTH / 2.0 + striking::reverse::DEPTH;
                         assert_eq!(b.max[2], floor, "the walls reach the floor");
+                        let mut walls = 0;
+                        for vertex in b.vertices.chunks_exact(crate::mesh::VERTEX_STRIDE) {
+                            let f = |at: usize| f32::from_le_bytes(vertex[at..at + 4].try_into().unwrap());
+                            if f(crate::mesh::NORMAL_OFFSET + 8) == -1.0 {
+                                continue;
+                            }
+                            walls += 1;
+                            for axis in 0..2 {
+                                let off = f(crate::mesh::UV_OFFSET + axis * 4) - crate::texture::SMOOTH_GRIT[axis];
+                                assert!(off.abs() < 0.25 / 256.0, "no grit on the walls: {off}");
+                            }
+                        }
+                        assert!(walls > 0);
                     }
                     _ => assert_eq!((&a.vertices, &a.indices), (&b.vertices, &b.indices)),
                 }
