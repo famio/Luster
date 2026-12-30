@@ -4,7 +4,7 @@ import dev.famio.luster.core.Arrangement
 import dev.famio.luster.core.Entrance
 import dev.famio.luster.core.MintOptions
 import dev.famio.luster.core.MintRequest
-import dev.famio.luster.core.ReversePart
+import dev.famio.luster.core.BackPart
 import dev.famio.luster.core.Rgba
 import dev.famio.luster.core.copper
 import dev.famio.luster.core.defaultGold
@@ -53,7 +53,7 @@ data class LusterOptions(
      */
     val withoutHiddenFaces: Boolean = false,
     /** What is engraved on the badge's back: nothing unless given. */
-    val reverse: LusterReverse = LusterReverse(),
+    val back: LusterBack = LusterBack(),
 )
 
 /**
@@ -61,16 +61,16 @@ data class LusterOptions(
  * where the back is satin.
  *
  * ```
- * LusterReverse(listOf(LusterReversePart.logo(mark), LusterReversePart.text("2026.12.29", scale = 0.8f)))
+ * LusterBack(listOf(LusterBackPart.logo(mark), LusterBackPart.text("2026.12.29", scale = 0.8f)))
  * ```
  */
-data class LusterReverse(
+data class LusterBack(
     /**
      * In the order they are set: from the top, or from the left. At most 8,
      * with 100 characters in all; more fail with
      * [LusterException.InputTooComplex].
      */
-    val parts: List<LusterReversePart> = emptyList(),
+    val parts: List<LusterBackPart> = emptyList(),
     /** How they are set. */
     val arrangement: LusterArrangement = LusterArrangement.AUTOMATIC,
 )
@@ -80,7 +80,7 @@ data class LusterReverse(
  * size it is, 0.1 to 10; where the badge has no room for that, all the parts
  * are made smaller together.
  */
-class LusterReversePart private constructor(
+class LusterBackPart private constructor(
     private val logo: LusterSource?,
     private val text: String,
     private val scale: Float,
@@ -90,25 +90,25 @@ class LusterReversePart private constructor(
          * An SVG, engraved wherever it paints: its colours do not matter, and
          * what it leaves clear stays standing.
          */
-        fun logo(source: LusterSource, scale: Float = 1f) = LusterReversePart(source, "", scale)
+        fun logo(source: LusterSource, scale: Float = 1f) = LusterBackPart(source, "", scale)
 
         /**
          * The date the badge was earned, say. Printable ASCII, spaces, line
          * breaks and 年月日: any other character fails with
          * [LusterException.UnsupportedText].
          */
-        fun text(text: String, scale: Float = 1f) = LusterReversePart(null, text, scale)
+        fun text(text: String, scale: Float = 1f) = LusterBackPart(null, text, scale)
     }
 
     /** As the engine takes it, a web logo fetched. */
-    internal suspend fun load() = ReversePart(logo?.load() ?: ByteArray(0), text, scale)
+    internal suspend fun load() = BackPart(logo?.load() ?: ByteArray(0), text, scale)
 
-    override fun equals(other: Any?) = other is LusterReversePart &&
+    override fun equals(other: Any?) = other is LusterBackPart &&
         logo == other.logo && text == other.text && scale.compareTo(other.scale) == 0
 
     override fun hashCode() = Objects.hash(logo, text, scale)
 
-    override fun toString() = "LusterReversePart(${logo ?: text}, scale=$scale)"
+    override fun toString() = "LusterBackPart(${logo ?: text}, scale=$scale)"
 }
 
 /** How what is on a badge's back is set. */
@@ -210,15 +210,15 @@ object Luster {
      * @throws LusterException when the document, its source or the engine fails.
      */
     suspend fun mint(source: LusterSource, options: LusterOptions = LusterOptions()): LusterBadge {
-        val (svg, reverse) = coroutineScope {
-            val parts = options.reverse.parts.map { async { it.load() } }
+        val (svg, back) = coroutineScope {
+            val parts = options.back.parts.map { async { it.load() } }
             source.load() to parts.awaitAll()
         }
         val asked = MintOptions(
             withoutHiddenFaces = options.withoutHiddenFaces,
             metalLines = options.metalLines,
-            reverse = reverse,
-            reverseArrangement = options.reverse.arrangement.core(),
+            back = back,
+            backArrangement = options.back.arrangement.core(),
         )
         // Closing the request gives it up, if it has not come by then.
         return MintRequest(svg, asked).use { request ->

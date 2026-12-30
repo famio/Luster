@@ -65,19 +65,19 @@ void main() {
 
     // What is engraved on the back is part of the badge, and only what the
     // engine has outlines for can be.
-    Future<LusterBadge> engraved(LusterReverse reverse) =>
-        Luster.mint(LusterSource.bytes(svg), options: LusterOptions(reverse: reverse));
-    final dated = await engraved(const LusterReverse([LusterReversePart.text('2026年12月29日')]));
+    Future<LusterBadge> engraved(LusterBack back) =>
+        Luster.mint(LusterSource.bytes(svg), options: LusterOptions(back: back));
+    final dated = await engraved(const LusterBack([LusterBackPart.text('2026年12月29日')]));
     expect(dated.designKey, isNot(badge.designKey));
     final signed = await engraved(
-      LusterReverse([
-        LusterReversePart.logo(LusterSource.bytes(svg)),
-        const LusterReversePart.text('2026年12月29日'),
+      LusterBack([
+        LusterBackPart.logo(LusterSource.bytes(svg)),
+        const LusterBackPart.text('2026年12月29日'),
       ]),
     );
     expect(signed.designKey, isNot(dated.designKey));
     await expectLater(
-      engraved(const LusterReverse([LusterReversePart.text('山')])),
+      engraved(const LusterBack([LusterBackPart.text('山')])),
       throwsA(
         isA<LusterException>().having((e) => e.kind, 'kind', LusterErrorKind.unsupportedText),
       ),

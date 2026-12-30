@@ -850,6 +850,20 @@ impl SseDecode for crate::api::luster::Arrangement {
     }
 }
 
+impl SseDecode for crate::api::luster::BackPart {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_logo = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_text = <String>::sse_decode(deserializer);
+        let mut var_scale = <f64>::sse_decode(deserializer);
+        return crate::api::luster::BackPart {
+            logo: var_logo,
+            text: var_text,
+            scale: var_scale,
+        };
+    }
+}
+
 impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -982,6 +996,18 @@ impl SseDecode for crate::api::luster::LightingPreset {
     }
 }
 
+impl SseDecode for Vec<crate::api::luster::BackPart> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::luster::BackPart>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<Vec<u8>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1037,18 +1063,6 @@ impl SseDecode for Vec<u8> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<u8>::sse_decode(deserializer));
-        }
-        return ans_;
-    }
-}
-
-impl SseDecode for Vec<crate::api::luster::ReversePart> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut len_ = <i32>::sse_decode(deserializer);
-        let mut ans_ = Vec::with_capacity(len_ as usize);
-        for idx_ in 0..len_ {
-            ans_.push(<crate::api::luster::ReversePart>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -1203,14 +1217,13 @@ impl SseDecode for crate::api::luster::MintOptions {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_withoutHiddenFaces = <bool>::sse_decode(deserializer);
         let mut var_metalLines = <bool>::sse_decode(deserializer);
-        let mut var_reverse = <Vec<crate::api::luster::ReversePart>>::sse_decode(deserializer);
-        let mut var_reverseArrangement =
-            <crate::api::luster::Arrangement>::sse_decode(deserializer);
+        let mut var_back = <Vec<crate::api::luster::BackPart>>::sse_decode(deserializer);
+        let mut var_backArrangement = <crate::api::luster::Arrangement>::sse_decode(deserializer);
         return crate::api::luster::MintOptions {
             without_hidden_faces: var_withoutHiddenFaces,
             metal_lines: var_metalLines,
-            reverse: var_reverse,
-            reverse_arrangement: var_reverseArrangement,
+            back: var_back,
+            back_arrangement: var_backArrangement,
         };
     }
 }
@@ -1223,20 +1236,6 @@ impl SseDecode for Option<u32> {
         } else {
             return None;
         }
-    }
-}
-
-impl SseDecode for crate::api::luster::ReversePart {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_logo = <Vec<u8>>::sse_decode(deserializer);
-        let mut var_text = <String>::sse_decode(deserializer);
-        let mut var_scale = <f64>::sse_decode(deserializer);
-        return crate::api::luster::ReversePart {
-            logo: var_logo,
-            text: var_text,
-            scale: var_scale,
-        };
     }
 }
 
@@ -1527,6 +1526,25 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::Arrangement>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::luster::BackPart {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.logo.into_into_dart().into_dart(),
+            self.text.into_into_dart().into_dart(),
+            self.scale.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::luster::BackPart {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::BackPart>
+    for crate::api::luster::BackPart
+{
+    fn into_into_dart(self) -> crate::api::luster::BackPart {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::luster::Camera {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1801,8 +1819,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::luster::MintOptions {
         [
             self.without_hidden_faces.into_into_dart().into_dart(),
             self.metal_lines.into_into_dart().into_dart(),
-            self.reverse.into_into_dart().into_dart(),
-            self.reverse_arrangement.into_into_dart().into_dart(),
+            self.back.into_into_dart().into_dart(),
+            self.back_arrangement.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1815,28 +1833,6 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::MintOptions>
     for crate::api::luster::MintOptions
 {
     fn into_into_dart(self) -> crate::api::luster::MintOptions {
-        self
-    }
-}
-// Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::luster::ReversePart {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [
-            self.logo.into_into_dart().into_dart(),
-            self.text.into_into_dart().into_dart(),
-            self.scale.into_into_dart().into_dart(),
-        ]
-        .into_dart()
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::luster::ReversePart
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::luster::ReversePart>
-    for crate::api::luster::ReversePart
-{
-    fn into_into_dart(self) -> crate::api::luster::ReversePart {
         self
     }
 }
@@ -2114,6 +2110,15 @@ impl SseEncode for crate::api::luster::Arrangement {
     }
 }
 
+impl SseEncode for crate::api::luster::BackPart {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<u8>>::sse_encode(self.logo, serializer);
+        <String>::sse_encode(self.text, serializer);
+        <f64>::sse_encode(self.scale, serializer);
+    }
+}
+
 impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2226,6 +2231,16 @@ impl SseEncode for crate::api::luster::LightingPreset {
     }
 }
 
+impl SseEncode for Vec<crate::api::luster::BackPart> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::luster::BackPart>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<Vec<u8>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2272,16 +2287,6 @@ impl SseEncode for Vec<u8> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <u8>::sse_encode(item, serializer);
-        }
-    }
-}
-
-impl SseEncode for Vec<crate::api::luster::ReversePart> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <i32>::sse_encode(self.len() as _, serializer);
-        for item in self {
-            <crate::api::luster::ReversePart>::sse_encode(item, serializer);
         }
     }
 }
@@ -2411,8 +2416,8 @@ impl SseEncode for crate::api::luster::MintOptions {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.without_hidden_faces, serializer);
         <bool>::sse_encode(self.metal_lines, serializer);
-        <Vec<crate::api::luster::ReversePart>>::sse_encode(self.reverse, serializer);
-        <crate::api::luster::Arrangement>::sse_encode(self.reverse_arrangement, serializer);
+        <Vec<crate::api::luster::BackPart>>::sse_encode(self.back, serializer);
+        <crate::api::luster::Arrangement>::sse_encode(self.back_arrangement, serializer);
     }
 }
 
@@ -2423,15 +2428,6 @@ impl SseEncode for Option<u32> {
         if let Some(value) = self {
             <u32>::sse_encode(value, serializer);
         }
-    }
-}
-
-impl SseEncode for crate::api::luster::ReversePart {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <Vec<u8>>::sse_encode(self.logo, serializer);
-        <String>::sse_encode(self.text, serializer);
-        <f64>::sse_encode(self.scale, serializer);
     }
 }
 

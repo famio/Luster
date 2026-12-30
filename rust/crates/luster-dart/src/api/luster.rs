@@ -123,7 +123,7 @@ pub enum LusterErrorKind {
     InvalidSvg,
     InputTooComplex,
     NothingToMint,
-    /// The reverse's text has characters the engine has no outlines for.
+    /// The back's text has characters the engine has no outlines for.
     UnsupportedText,
     Cancelled,
     /// Dart's `LusterErrorKind.engineFailure`.
@@ -159,13 +159,13 @@ impl From<luster_core::Error> for LusterError {
 pub struct MintOptions {
     pub without_hidden_faces: bool,
     pub metal_lines: bool,
-    /// What is engraved on the reverse, from the top or from the left.
-    pub reverse: Vec<ReversePart>,
-    pub reverse_arrangement: Arrangement,
+    /// What is engraved on the back, from the top or from the left.
+    pub back: Vec<BackPart>,
+    pub back_arrangement: Arrangement,
 }
 
-/// A logo or a text on the reverse: the other is empty.
-pub struct ReversePart {
+/// A logo or a text on the back: the other is empty.
+pub struct BackPart {
     /// An SVG.
     pub logo: Vec<u8>,
     pub text: String,
@@ -173,14 +173,14 @@ pub struct ReversePart {
     pub scale: f64,
 }
 
-impl From<ReversePart> for luster_core::ReversePart {
-    fn from(part: ReversePart) -> Self {
+impl From<BackPart> for luster_core::BackPart {
+    fn from(part: BackPart) -> Self {
         let scale = luster_core::Scale::new(part.scale as f32);
         if part.logo.is_empty() { Self::text(part.text) } else { Self::logo(part.logo) }.scaled(scale)
     }
 }
 
-/// How the reverse's parts are set.
+/// How the back's parts are set.
 pub enum Arrangement {
     /// `Vertical`, or `Horizontal` where the badge is so low that they are
     /// much larger that way.
@@ -212,9 +212,9 @@ impl MintRequest {
         let options = luster_core::MintOptions {
             metal_lines: options.metal_lines,
             without_hidden_faces: options.without_hidden_faces,
-            reverse: luster_core::Reverse {
-                parts: options.reverse.into_iter().map(Into::into).collect(),
-                arrangement: options.reverse_arrangement.into(),
+            back: luster_core::Back {
+                parts: options.back.into_iter().map(Into::into).collect(),
+                arrangement: options.back_arrangement.into(),
             },
         };
         MintRequest(luster_core::mints::request(svg, options))

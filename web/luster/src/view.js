@@ -43,8 +43,8 @@ const TEMPLATE = `
 <div class="placeholder" part="placeholder"><slot></slot></div>
 `;
 
-/** What is engraved on the badge's back, unless `reverse` is given. */
-const REVERSE = ['reverse-logo', 'reverse-text', 'reverse-logo-scale', 'reverse-text-scale', 'reverse-arrangement'];
+/** What is engraved on the badge's back, unless `back` is given. */
+const BACK = ['back-logo', 'back-text', 'back-logo-scale', 'back-text-scale', 'back-arrangement'];
 
 /** The entrances a view knows; any other is none. */
 const ENTRANCES = ['spin-left', 'spin-right', 'flip-up', 'flip-down'];
@@ -101,7 +101,7 @@ export class LusterView extends HTMLElement {
     'grayscale',
     'metal-lines',
     'without-hidden-faces',
-    ...REVERSE,
+    ...BACK,
     'zoomable',
     'rotatable',
     'resting-tilt',
@@ -118,8 +118,8 @@ export class LusterView extends HTMLElement {
   /** The source given as a property, over `src`. */
   #source = null;
   #sourceSet = false;
-  /** The reverse given as a property, over its attributes. */
-  #reverse = null;
+  /** The back given as a property, over its attributes. */
+  #back = null;
   /** @type {Stage | null} */
   #stage = null;
   #studio = null;
@@ -350,24 +350,24 @@ export class LusterView extends HTMLElement {
   }
 
   /** What is engraved on the badge's back, as `Luster.mint` takes it. Unless
-   *  given, a logo over a text, or whichever there is, of the `reverse-…`
+   *  given, a logo over a text, or whichever there is, of the `back-…`
    *  attributes: the logo's URL, the text, how many times its usual size each
    *  is, and the arrangement. */
-  get reverse() {
-    if (this.#reverse) return this.#reverse;
-    const logo = this.#url('reverse-logo');
-    const text = this.getAttribute('reverse-text');
+  get back() {
+    if (this.#back) return this.#back;
+    const logo = this.#url('back-logo');
+    const text = this.getAttribute('back-text');
     const parts = [];
-    if (logo) parts.push({ logo, scale: this.#number('reverse-logo-scale') ?? 1 });
-    if (text) parts.push({ text, scale: this.#number('reverse-text-scale') ?? 1 });
+    if (logo) parts.push({ logo, scale: this.#number('back-logo-scale') ?? 1 });
+    if (text) parts.push({ text, scale: this.#number('back-text-scale') ?? 1 });
     if (!parts.length) return null;
-    return { parts, arrangement: this.getAttribute('reverse-arrangement') ?? 'automatic' };
+    return { parts, arrangement: this.getAttribute('back-arrangement') ?? 'automatic' };
   }
 
-  set reverse(value) {
-    const reverse = value || null;
-    if (reverse === this.#reverse) return;
-    this.#reverse = reverse;
+  set back(value) {
+    const back = value || null;
+    if (back === this.#back) return;
+    this.#back = back;
     this.#load();
   }
 
@@ -518,8 +518,8 @@ export class LusterView extends HTMLElement {
     if (old === value) return;
     if (name === 'src') {
       if (!this.#sourceSet) this.#load();
-    } else if (name.startsWith('reverse-')) {
-      if (!this.#reverse) this.#load();
+    } else if (name.startsWith('back-')) {
+      if (!this.#back) this.#load();
     } else if (name === 'metal-lines' || name === 'without-hidden-faces') {
       this.#load();
     } else if (name === 'metal') {
@@ -584,7 +584,7 @@ export class LusterView extends HTMLElement {
       'grayscale',
       'metalLines',
       'withoutHiddenFaces',
-      'reverse',
+      'back',
       'momentum',
       'zoomable',
       'rotatable',
@@ -704,7 +704,7 @@ export class LusterView extends HTMLElement {
       this.#asked(),
       this.metalLines,
       this.withoutHiddenFaces,
-      ...(this.#reverse ? [this.#reverse] : REVERSE.map((name) => this.getAttribute(name))),
+      ...(this.#back ? [this.#back] : BACK.map((name) => this.getAttribute(name))),
     ];
   }
 
@@ -734,7 +734,7 @@ export class LusterView extends HTMLElement {
     return {
       metalLines: this.metalLines,
       withoutHiddenFaces: this.withoutHiddenFaces,
-      reverse: this.reverse,
+      back: this.back,
     };
   }
 
@@ -770,8 +770,8 @@ export class LusterView extends HTMLElement {
       this.#report('failed', null, new LusterError('unreadableSource', `${src} is not a URL`));
       return;
     }
-    if (!this.#reverse && this.getAttribute('reverse-logo') && !this.#url('reverse-logo')) {
-      const logo = this.getAttribute('reverse-logo');
+    if (!this.#back && this.getAttribute('back-logo') && !this.#url('back-logo')) {
+      const logo = this.getAttribute('back-logo');
       this.#report('failed', null, new LusterError('unreadableSource', `${logo} is not a URL`));
       return;
     }

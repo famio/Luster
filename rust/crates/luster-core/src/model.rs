@@ -79,22 +79,22 @@ pub struct MintOptions {
     /// Leave out the triangles no view can see: a smaller badge to send, at the
     /// cost of the work to find them.
     pub without_hidden_faces: bool,
-    /// What is engraved on the reverse.
-    pub reverse: Reverse,
+    /// What is engraved on the back.
+    pub back: Back,
 }
 
-/// What is engraved on a badge's reverse: cut into the metal, its floor
+/// What is engraved on a badge's back: cut into the metal, its floor
 /// polished. Nothing, unless a part holds something.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Reverse {
+pub struct Back {
     /// In the order they are set: from the top, or from the left.
-    pub parts: Vec<ReversePart>,
+    pub parts: Vec<BackPart>,
     pub arrangement: Arrangement,
 }
 
 /// A logo or a text.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ReversePart {
+pub struct BackPart {
     pub mark: Mark,
     /// How large it is against what the engine would make it.
     pub scale: Scale,
@@ -120,17 +120,17 @@ impl Mark {
     }
 }
 
-impl ReversePart {
-    pub fn logo(svg: impl Into<Arc<[u8]>>) -> ReversePart {
-        ReversePart { mark: Mark::Logo(svg.into()), scale: Scale::default() }
+impl BackPart {
+    pub fn logo(svg: impl Into<Arc<[u8]>>) -> BackPart {
+        BackPart { mark: Mark::Logo(svg.into()), scale: Scale::default() }
     }
 
-    pub fn text(text: impl Into<String>) -> ReversePart {
-        ReversePart { mark: Mark::Text(text.into()), scale: Scale::default() }
+    pub fn text(text: impl Into<String>) -> BackPart {
+        BackPart { mark: Mark::Text(text.into()), scale: Scale::default() }
     }
 
-    pub fn scaled(self, scale: Scale) -> ReversePart {
-        ReversePart { scale, ..self }
+    pub fn scaled(self, scale: Scale) -> BackPart {
+        BackPart { scale, ..self }
     }
 }
 
@@ -175,7 +175,7 @@ impl std::fmt::Debug for Scale {
     }
 }
 
-impl Reverse {
+impl Back {
     pub fn is_empty(&self) -> bool {
         self.parts.iter().all(|part| part.mark.bytes().is_empty())
     }

@@ -77,21 +77,21 @@ export const Luster = {
    * `Luster.close()` stops it with an `AbortError`. Fails with a `LusterError`
    * when the document, its source or the engine fails.
    *
-   * `reverse` is engraved on the badge's back: its `parts`, each a `logo`, a
+   * `back` is engraved on the badge's back: its `parts`, each a `logo`, a
    * source as `source` is, or a `text`, `scale` times its usual size, set in
    * their order as `arrangement` says.
    *
    * @param {string | URL | Uint8Array | ArrayBuffer} source
-   * @param {{ withoutHiddenFaces?: boolean, metalLines?: boolean, reverse?: import('./index.js').LusterReverse | null, signal?: AbortSignal }} [options]
+   * @param {{ withoutHiddenFaces?: boolean, metalLines?: boolean, back?: import('./index.js').LusterBack | null, signal?: AbortSignal }} [options]
    */
-  async mint(source, { withoutHiddenFaces = false, metalLines = false, reverse, signal } = {}) {
-    const [svg, ...parts] = await Promise.all([load(source, signal), ...[...(reverse?.parts ?? [])].map((part) => loadPart(part, signal))]);
+  async mint(source, { withoutHiddenFaces = false, metalLines = false, back, signal } = {}) {
+    const [svg, ...parts] = await Promise.all([load(source, signal), ...[...(back?.parts ?? [])].map((part) => loadPart(part, signal))]);
     const options = {
       withoutHiddenFaces: withoutHiddenFaces === true,
       metalLines: metalLines === true,
-      reverse: {
+      back: {
         parts,
-        arrangement: ['vertical', 'horizontal'].find((a) => a === reverse?.arrangement) ?? 'automatic',
+        arrangement: ['vertical', 'horizontal'].find((a) => a === back?.arrangement) ?? 'automatic',
       },
     };
     return new LusterBadge(await strike(svg, options, signal));
@@ -203,7 +203,7 @@ async function fetchBytes(url, signal) {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-/** A part of the reverse as the engine takes it, a web logo fetched. */
+/** A part of the back as the engine takes it, a web logo fetched. */
 async function loadPart({ logo, text, scale }, signal) {
   const times = typeof scale === 'number' && !Number.isNaN(scale) ? scale : 1;
   // A copy: the caller's bytes may change after.

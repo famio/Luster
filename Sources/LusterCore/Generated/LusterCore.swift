@@ -936,6 +936,79 @@ public func FfiConverterTypeMintRequest_lower(_ value: MintRequest) -> UInt64 {
 
 
 
+/**
+ * A logo or a text on the back: the other is empty.
+ */
+public struct BackPart: Equatable, Hashable {
+    /**
+     * An SVG.
+     */
+    public var logo: Data
+    public var text: String
+    /**
+     * How many times the size the engine would make it, 0.1 to 10.
+     */
+    public var scale: Float
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * An SVG.
+         */logo: Data, text: String, 
+        /**
+         * How many times the size the engine would make it, 0.1 to 10.
+         */scale: Float) {
+        self.logo = logo
+        self.text = text
+        self.scale = scale
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension BackPart: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBackPart: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> BackPart {
+        return
+            try BackPart(
+                logo: FfiConverterData.read(from: &buf), 
+                text: FfiConverterString.read(from: &buf), 
+                scale: FfiConverterFloat.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: BackPart, into buf: inout [UInt8]) {
+        FfiConverterData.write(value.logo, into: &buf)
+        FfiConverterString.write(value.text, into: &buf)
+        FfiConverterFloat.write(value.scale, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBackPart_lift(_ buf: RustBuffer) throws -> BackPart {
+    return try FfiConverterTypeBackPart.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBackPart_lower(_ value: BackPart) -> RustBuffer {
+    return FfiConverterTypeBackPart.lower(value)
+}
+
+
 public struct Camera: Equatable, Hashable {
     /**
      * Vertical field of view, degrees.
@@ -1704,10 +1777,10 @@ public struct MintOptions: Equatable, Hashable {
      */
     public var metalLines: Bool
     /**
-     * What is engraved on the reverse, from the top or from the left.
+     * What is engraved on the back, from the top or from the left.
      */
-    public var reverse: [ReversePart]
-    public var reverseArrangement: Arrangement
+    public var back: [BackPart]
+    public var backArrangement: Arrangement
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -1721,12 +1794,12 @@ public struct MintOptions: Equatable, Hashable {
          * in the colours the document paints on them.
          */metalLines: Bool, 
         /**
-         * What is engraved on the reverse, from the top or from the left.
-         */reverse: [ReversePart], reverseArrangement: Arrangement) {
+         * What is engraved on the back, from the top or from the left.
+         */back: [BackPart], backArrangement: Arrangement) {
         self.withoutHiddenFaces = withoutHiddenFaces
         self.metalLines = metalLines
-        self.reverse = reverse
-        self.reverseArrangement = reverseArrangement
+        self.back = back
+        self.backArrangement = backArrangement
     }
 
     
@@ -1747,16 +1820,16 @@ public struct FfiConverterTypeMintOptions: FfiConverterRustBuffer {
             try MintOptions(
                 withoutHiddenFaces: FfiConverterBool.read(from: &buf), 
                 metalLines: FfiConverterBool.read(from: &buf), 
-                reverse: FfiConverterSequenceTypeReversePart.read(from: &buf), 
-                reverseArrangement: FfiConverterTypeArrangement.read(from: &buf)
+                back: FfiConverterSequenceTypeBackPart.read(from: &buf), 
+                backArrangement: FfiConverterTypeArrangement.read(from: &buf)
         )
     }
 
     public static func write(_ value: MintOptions, into buf: inout [UInt8]) {
         FfiConverterBool.write(value.withoutHiddenFaces, into: &buf)
         FfiConverterBool.write(value.metalLines, into: &buf)
-        FfiConverterSequenceTypeReversePart.write(value.reverse, into: &buf)
-        FfiConverterTypeArrangement.write(value.reverseArrangement, into: &buf)
+        FfiConverterSequenceTypeBackPart.write(value.back, into: &buf)
+        FfiConverterTypeArrangement.write(value.backArrangement, into: &buf)
     }
 }
 
@@ -1773,79 +1846,6 @@ public func FfiConverterTypeMintOptions_lift(_ buf: RustBuffer) throws -> MintOp
 #endif
 public func FfiConverterTypeMintOptions_lower(_ value: MintOptions) -> RustBuffer {
     return FfiConverterTypeMintOptions.lower(value)
-}
-
-
-/**
- * A logo or a text on the reverse: the other is empty.
- */
-public struct ReversePart: Equatable, Hashable {
-    /**
-     * An SVG.
-     */
-    public var logo: Data
-    public var text: String
-    /**
-     * How many times the size the engine would make it, 0.1 to 10.
-     */
-    public var scale: Float
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * An SVG.
-         */logo: Data, text: String, 
-        /**
-         * How many times the size the engine would make it, 0.1 to 10.
-         */scale: Float) {
-        self.logo = logo
-        self.text = text
-        self.scale = scale
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ReversePart: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeReversePart: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ReversePart {
-        return
-            try ReversePart(
-                logo: FfiConverterData.read(from: &buf), 
-                text: FfiConverterString.read(from: &buf), 
-                scale: FfiConverterFloat.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ReversePart, into buf: inout [UInt8]) {
-        FfiConverterData.write(value.logo, into: &buf)
-        FfiConverterString.write(value.text, into: &buf)
-        FfiConverterFloat.write(value.scale, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeReversePart_lift(_ buf: RustBuffer) throws -> ReversePart {
-    return try FfiConverterTypeReversePart.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeReversePart_lower(_ value: ReversePart) -> RustBuffer {
-    return FfiConverterTypeReversePart.lower(value)
 }
 
 
@@ -2576,7 +2576,7 @@ public func FfiConverterTypeVertexLayout_lower(_ value: VertexLayout) -> RustBuf
 
 
 /**
- * How the reverse's parts are set.
+ * How the back's parts are set.
  */
 
 public enum Arrangement: Equatable, Hashable {
@@ -2835,7 +2835,7 @@ enum LusterError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
     )
     case NothingToMint
     /**
-     * The reverse's text has characters the engine has no outlines for.
+     * The back's text has characters the engine has no outlines for.
      */
     case UnsupportedText(characters: String
     )
@@ -3075,6 +3075,31 @@ fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeBackPart: FfiConverterRustBuffer {
+    typealias SwiftType = [BackPart]
+
+    public static func write(_ value: [BackPart], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeBackPart.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [BackPart] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [BackPart]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeBackPart.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeMaterial: FfiConverterRustBuffer {
     typealias SwiftType = [Material]
 
@@ -3092,31 +3117,6 @@ fileprivate struct FfiConverterSequenceTypeMaterial: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeMaterial.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeReversePart: FfiConverterRustBuffer {
-    typealias SwiftType = [ReversePart]
-
-    public static func write(_ value: [ReversePart], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeReversePart.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ReversePart] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [ReversePart]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeReversePart.read(from: &buf))
         }
         return seq
     }

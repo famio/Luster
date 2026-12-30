@@ -4,7 +4,7 @@ import Luster
 
 /// `LusterShot out.png art.svg [--metal-lines] [--off | --lighting showcase|off|studio.json]
 ///            [--grayscale 0] [--background 0b0b0c] [--size 768] [--spin -20] [--tilt 7]
-///            [--reverse-logo logo.svg] [--reverse-text 2026.12.29]
+///            [--back-logo logo.svg] [--back-text 2026.12.29]
 ///            [--logo-scale 1] [--text-scale 1] [--arrangement automatic]`
 ///
 /// Renders one badge with the Rust engine and writes a PNG, so that what it
@@ -49,17 +49,17 @@ func run() async {
     }
     // In the order they are given.
     let engraved = zip(arguments, arguments.dropFirst()).compactMap {
-        flag, given -> LusterReversePart? in
+        flag, given -> LusterBackPart? in
         switch flag {
-        case "--reverse-logo":
+        case "--back-logo":
             .logo(.url(URL(fileURLWithPath: given)), scale: Float(value("--logo-scale", 1)))
-        case "--reverse-text": .text(given, scale: Float(value("--text-scale", 1)))
+        case "--back-text": .text(given, scale: Float(value("--text-scale", 1)))
         default: nil
         }
     }
     let options = LusterOptions(
         metalLines: arguments.contains("--metal-lines"),
-        reverse: LusterReverse(
+        back: LusterBack(
             engraved,
             arrangement: string("--arrangement").flatMap(LusterArrangement.init) ?? .automatic))
     var lighting: LusterLighting = arguments.contains("--off") ? .off : .showcase

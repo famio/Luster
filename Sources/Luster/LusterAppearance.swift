@@ -62,31 +62,31 @@ public struct LusterOptions: Sendable, Hashable {
     /// stroke colour.
     public var metalLines: Bool
     /// What is engraved on the badge's back: nothing unless given.
-    public var reverse: LusterReverse
+    public var back: LusterBack
 
     public init(
         metalLines: Bool = false, withoutHiddenFaces: Bool = false,
-        reverse: LusterReverse = .init()
+        back: LusterBack = .init()
     ) {
         self.metalLines = metalLines
         self.withoutHiddenFaces = withoutHiddenFaces
-        self.reverse = reverse
+        self.back = back
     }
 }
 
 /// What is engraved on a badge's back: cut into the metal, its floor polished
 /// where the back is satin.
 ///
-///     LusterReverse([.logo(.svg(mark)), .text("2026.12.29", scale: 0.8)])
-public struct LusterReverse: Sendable, Hashable {
+///     LusterBack([.logo(.svg(mark)), .text("2026.12.29", scale: 0.8)])
+public struct LusterBack: Sendable, Hashable {
     /// In the order they are set: from the top, or from the left. At most 8,
     /// with 100 characters in all; more fail with
     /// `LusterError.inputTooComplex`.
-    public var parts: [LusterReversePart]
+    public var parts: [LusterBackPart]
     /// How they are set.
     public var arrangement: LusterArrangement
 
-    public init(_ parts: [LusterReversePart] = [], arrangement: LusterArrangement = .automatic) {
+    public init(_ parts: [LusterBackPart] = [], arrangement: LusterArrangement = .automatic) {
         self.parts = parts
         self.arrangement = arrangement
     }
@@ -95,7 +95,7 @@ public struct LusterReverse: Sendable, Hashable {
 /// A logo or a text on a badge's back. Its `scale` is how many times its usual
 /// size it is, 0.1 to 10; where the badge has no room for that, all the parts
 /// are made smaller together.
-public struct LusterReversePart: Sendable, Hashable {
+public struct LusterBackPart: Sendable, Hashable {
     enum Mark: Sendable, Hashable {
         case logo(LusterSource)
         case text(String)
@@ -112,14 +112,14 @@ public struct LusterReversePart: Sendable, Hashable {
 
     /// An SVG, engraved wherever it paints: its colours do not matter, and
     /// what it leaves clear stays standing.
-    public static func logo(_ source: LusterSource, scale: Float = 1) -> LusterReversePart {
+    public static func logo(_ source: LusterSource, scale: Float = 1) -> LusterBackPart {
         .init(.logo(source), scale)
     }
 
     /// The date the badge was earned, say. Printable ASCII, spaces, line
     /// breaks and 年月日: any other character fails with
     /// `LusterError.unsupportedText`.
-    public static func text(_ text: String, scale: Float = 1) -> LusterReversePart {
+    public static func text(_ text: String, scale: Float = 1) -> LusterBackPart {
         .init(.text(text), scale)
     }
 }

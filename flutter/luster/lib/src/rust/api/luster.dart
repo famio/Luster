@@ -109,7 +109,7 @@ abstract class Struck implements RustOpaqueInterface {
   Future<Uint8List> glb({required double scale, required Rgba metal});
 }
 
-/// How the reverse's parts are set.
+/// How the back's parts are set.
 enum Arrangement {
   /// `Vertical`, or `Horizontal` where the badge is so low that they are
   /// much larger that way.
@@ -120,6 +120,30 @@ enum Arrangement {
 
   /// Side by side.
   horizontal,
+}
+
+/// A logo or a text on the back: the other is empty.
+class BackPart {
+  /// An SVG.
+  final Uint8List logo;
+  final String text;
+
+  /// How many times the size the engine would make it, 0.1 to 10.
+  final double scale;
+
+  const BackPart({required this.logo, required this.text, required this.scale});
+
+  @override
+  int get hashCode => logo.hashCode ^ text.hashCode ^ scale.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BackPart &&
+          runtimeType == other.runtimeType &&
+          logo == other.logo &&
+          text == other.text &&
+          scale == other.scale;
 }
 
 /// Where the camera stands.
@@ -366,7 +390,7 @@ enum LusterErrorKind {
   inputTooComplex,
   nothingToMint,
 
-  /// The reverse's text has characters the engine has no outlines for.
+  /// The back's text has characters the engine has no outlines for.
   unsupportedText,
   cancelled,
 
@@ -435,23 +459,20 @@ class MintOptions {
   final bool withoutHiddenFaces;
   final bool metalLines;
 
-  /// What is engraved on the reverse, from the top or from the left.
-  final List<ReversePart> reverse;
-  final Arrangement reverseArrangement;
+  /// What is engraved on the back, from the top or from the left.
+  final List<BackPart> back;
+  final Arrangement backArrangement;
 
   const MintOptions({
     required this.withoutHiddenFaces,
     required this.metalLines,
-    required this.reverse,
-    required this.reverseArrangement,
+    required this.back,
+    required this.backArrangement,
   });
 
   @override
   int get hashCode =>
-      withoutHiddenFaces.hashCode ^
-      metalLines.hashCode ^
-      reverse.hashCode ^
-      reverseArrangement.hashCode;
+      withoutHiddenFaces.hashCode ^ metalLines.hashCode ^ back.hashCode ^ backArrangement.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -460,32 +481,8 @@ class MintOptions {
           runtimeType == other.runtimeType &&
           withoutHiddenFaces == other.withoutHiddenFaces &&
           metalLines == other.metalLines &&
-          reverse == other.reverse &&
-          reverseArrangement == other.reverseArrangement;
-}
-
-/// A logo or a text on the reverse: the other is empty.
-class ReversePart {
-  /// An SVG.
-  final Uint8List logo;
-  final String text;
-
-  /// How many times the size the engine would make it, 0.1 to 10.
-  final double scale;
-
-  const ReversePart({required this.logo, required this.text, required this.scale});
-
-  @override
-  int get hashCode => logo.hashCode ^ text.hashCode ^ scale.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ReversePart &&
-          runtimeType == other.runtimeType &&
-          logo == other.logo &&
-          text == other.text &&
-          scale == other.scale;
+          back == other.back &&
+          backArrangement == other.backArrangement;
 }
 
 /// sRGB, straight alpha.

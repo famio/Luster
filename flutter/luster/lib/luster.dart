@@ -30,7 +30,7 @@ export 'src/luster.dart'
         LusterMinting,
         LusterOptions,
         LusterReady,
-        LusterReverse,
-        LusterReversePart,
+        LusterBack,
+        LusterBackPart,
         LusterSource,
         LusterState;

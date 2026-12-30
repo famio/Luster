@@ -5,8 +5,8 @@
 // given up, once everyone waiting for it has.
 
 /** @typedef {{ logo?: Uint8Array, text?: string, scale: number }} Part */
-/** @typedef {{ parts: Part[], arrangement: string }} Reverse */
-/** @typedef {{ withoutHiddenFaces: boolean, metalLines: boolean, reverse: Reverse }} Options */
+/** @typedef {{ parts: Part[], arrangement: string }} Back */
+/** @typedef {{ withoutHiddenFaces: boolean, metalLines: boolean, back: Back }} Options */
 
 export class Mints {
   /**
@@ -205,7 +205,7 @@ class Flight {
 function keyHash(svg, options) {
   let h = 0x811c9dc5;
   for (let i = 0; i < svg.length; i++) h = Math.imul(h ^ svg[i], 0x01000193);
-  for (const { logo = [], text = '' } of options.reverse.parts) {
+  for (const { logo = [], text = '' } of options.back.parts) {
     for (let i = 0; i < logo.length; i++) h = Math.imul(h ^ logo[i], 0x01000193);
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   }
@@ -217,14 +217,14 @@ function sameKey(entry, svg, options) {
   if (
     entry.options.withoutHiddenFaces !== options.withoutHiddenFaces ||
     entry.options.metalLines !== options.metalLines ||
-    entry.options.reverse.arrangement !== options.reverse.arrangement ||
-    entry.options.reverse.parts.length !== options.reverse.parts.length
+    entry.options.back.arrangement !== options.back.arrangement ||
+    entry.options.back.parts.length !== options.back.parts.length
   ) {
     return false;
   }
   return (
     sameBytes(entry.svg, svg) &&
-    entry.options.reverse.parts.every((part, i) => samePart(part, options.reverse.parts[i]))
+    entry.options.back.parts.every((part, i) => samePart(part, options.back.parts[i]))
   );
 }
 
