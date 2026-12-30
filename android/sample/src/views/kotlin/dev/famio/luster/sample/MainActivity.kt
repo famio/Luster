@@ -5,6 +5,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -335,7 +336,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(margin, 0, margin, 0)
             addView(field)
         }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.back_text)
             .setMessage(R.string.back_text_hint)
             .setView(frame)
@@ -344,7 +345,11 @@ class MainActivity : AppCompatActivity() {
                 update()
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .create()
+        // Ready to type in.
+        field.requestFocus()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
     }
 
     /** [slider]'s SeekBar, with a stop for each of the Compose slider's. */

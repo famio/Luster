@@ -66,6 +66,7 @@ final class DemoViewController: UIViewController {
         table.delegate = self
         table.backgroundColor = .clear
         table.register(UITableViewCell.self, forCellReuseIdentifier: "row")
+        table.register(ValueCell.self, forCellReuseIdentifier: "value")
         table.register(MenuCell.self, forCellReuseIdentifier: "menu")
         table.register(SliderCell.self, forCellReuseIdentifier: "slider")
 
@@ -343,17 +344,9 @@ extension DemoViewController: UITableViewDataSource, UITableViewDelegate {
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         switch rows[indexPath.row] {
         case .open:
-            let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: indexPath)
-            var content = UIListContentConfiguration.valueCell()
-            content.image = UIImage(systemName: DemoMenu.openSymbol)
-            content.text = DemoMenu.openTitle
-            content.secondaryText = settings.sourceTitle
-            cell.contentConfiguration = content
-            cell.accessoryType = .disclosureIndicator
-            // The cell may have been the GLB's row, off until a badge is ready.
-            cell.isUserInteractionEnabled = true
-            cell.accessibilityIdentifier = DemoMenu.openTitle
-            cell.accessibilityTraits = .button
+            let cell = tableView.dequeueReusableCell(withIdentifier: "value", for: indexPath)
+            (cell as? ValueCell)?.show(
+                DemoMenu.openSymbol, DemoMenu.openTitle, settings.sourceTitle)
             return cell
         case .menu(let menu):
             let cell = tableView.dequeueReusableCell(withIdentifier: "menu", for: indexPath)
@@ -369,17 +362,9 @@ extension DemoViewController: UITableViewDataSource, UITableViewDelegate {
             }
             return cell
         case .backText:
-            let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: indexPath)
-            var content = UIListContentConfiguration.valueCell()
-            content.image = UIImage(systemName: DemoBackText.symbol)
-            content.text = DemoBackText.title
-            content.secondaryText = DemoBackText.current(settings)
-            content.secondaryTextProperties.numberOfLines = 1
-            cell.contentConfiguration = content
-            cell.accessoryType = .disclosureIndicator
-            cell.isUserInteractionEnabled = true
-            cell.accessibilityIdentifier = DemoBackText.title
-            cell.accessibilityTraits = .button
+            let cell = tableView.dequeueReusableCell(withIdentifier: "value", for: indexPath)
+            (cell as? ValueCell)?.show(
+                DemoBackText.symbol, DemoBackText.title, DemoBackText.current(settings))
             return cell
         case .export:
             let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: indexPath)
@@ -451,6 +436,52 @@ private final class FailureView: UIStackView {
     }
 }
 
+/// A row that opens something: its name, and at the end what is set and a
+/// chevron. A list's own value cell puts a long value on a line below the name.
+private final class ValueCell: UITableViewCell {
+    /// Only shows: the tap is the row's.
+    private let value = UIButton(configuration: .plain())
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        value.isUserInteractionEnabled = false
+        accessoryView = value
+        accessibilityTraits = .button
+    }
+
+    required init?(coder: NSCoder) { fatalError("made in code") }
+
+    func show(_ symbol: String, _ title: String, _ current: String) {
+        var content = UIListContentConfiguration.cell()
+        content.image = UIImage(systemName: symbol)
+        content.text = title
+        contentConfiguration = content
+        accessibilityIdentifier = title
+        value.showValue(current, symbol: "chevron.right", color: .secondaryLabel)
+    }
+}
+
+extension UIButton {
+    /// Shows a row's value with the mark of what a tap does, at the row's end
+    /// and no wider than leaves room for the name: a file's name can be long.
+    fileprivate func showValue(_ value: String, symbol: String, color: UIColor? = nil) {
+        // A whole configuration, so the size below is the new title's.
+        var configuration = UIButton.Configuration.plain()
+        configuration.title = value
+        configuration.titleLineBreakMode = .byTruncatingMiddle
+        configuration.baseForegroundColor = color
+        configuration.image = UIImage(
+            systemName: symbol,
+            withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote))
+        configuration.imagePlacement = .trailing
+        configuration.imagePadding = 4
+        configuration.contentInsets.trailing = 0
+        self.configuration = configuration
+        frame.size = intrinsicContentSize
+        frame.size.width = min(frame.width, 180)
+    }
+}
+
 /// A menu's row: its name, and a button at the end showing the choice that is
 /// set and offering the others.
 private final class MenuCell: UITableViewCell {
@@ -476,21 +507,8 @@ private final class MenuCell: UITableViewCell {
                     pick(item)
                 }
             })
-        // A whole configuration, so the size below is the new title's.
-        var configuration = UIButton.Configuration.plain()
-        configuration.title = menu.current(settings)
-        configuration.titleLineBreakMode = .byTruncatingMiddle
-        configuration.image = UIImage(
-            systemName: "chevron.up.chevron.down",
-            withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote))
-        configuration.imagePlacement = .trailing
-        configuration.imagePadding = 4
-        configuration.contentInsets.trailing = 0
-        button.configuration = configuration
+        button.showValue(menu.current(settings), symbol: "chevron.up.chevron.down")
         button.accessibilityIdentifier = menu.title
-        // A logo's file name can be longer than the row has room for.
-        button.frame.size = button.intrinsicContentSize
-        button.frame.size.width = min(button.frame.width, 180)
     }
 }
 

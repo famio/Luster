@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -56,7 +59,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -341,11 +346,13 @@ private fun RowDivider(dark: Boolean) {
 @Composable
 private fun BackTextRow(state: DemoState, foreground: Color) {
     /** The text as it is typed, while the dialog is open. */
-    var draft by remember { mutableStateOf<String?>(null) }
+    var draft by remember { mutableStateOf<TextFieldValue?>(null) }
     TableRow(stringResource(R.string.back_text), state.settings.backTextShown, R.drawable.ic_text, foreground, "›") {
-        draft = state.settings.backText
+        val text = state.settings.backText
+        draft = TextFieldValue(text, TextRange(text.length))
     }
-    draft?.let { text ->
+    draft?.let { typed ->
+        val focus = remember { FocusRequester() }
         AlertDialog(
             onDismissRequest = { draft = null },
             title = { Text(stringResource(R.string.back_text)) },
@@ -353,18 +360,20 @@ private fun BackTextRow(state: DemoState, foreground: Color) {
                 Column {
                     Text(stringResource(R.string.back_text_hint))
                     OutlinedTextField(
-                        value = text,
+                        value = typed,
                         onValueChange = { draft = it },
-                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp).focusRequester(focus),
                         placeholder = { Text(stringResource(R.string.back_text_example)) },
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                         singleLine = true,
                     )
+                    // Ready to type in.
+                    LaunchedEffect(focus) { focus.requestFocus() }
                 }
             },
             confirmButton = {
                 TextButton({
-                    state.settings = state.settings.copy(backText = text)
+                    state.settings = state.settings.copy(backText = typed.text)
                     draft = null
                 }) { Text(stringResource(android.R.string.ok)) }
             },
