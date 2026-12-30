@@ -390,6 +390,10 @@ fn look_up(panorama: &Texture, dir: [f32; 3]) -> [u8; 4] {
 /// How much of the badge, in badge units, one tile of [`sandblast`] covers.
 pub const GRIT_TILE: f32 = 0.125;
 
+/// Where [`sandblast`] is all but flat, in its own 0…1 coordinates: the corner
+/// its four flattest neighbouring texels share.
+pub const SMOOTH_GRIT: [f32; 2] = [3.0 / 256.0, 5.0 / 256.0];
+
 /// The badge's reverse: a tangent-space normal map of sandblasted metal, a
 /// fine even grit with nothing in it for the eye to pick out.
 ///
@@ -614,6 +618,17 @@ mod tests {
         let lean = |n: &[f32; 3]| (n[0] * n[0] + n[1] * n[1]).sqrt();
         assert!(normals.iter().any(|n| lean(n) > 0.2));
         assert!(normals.iter().all(|n| lean(n) < 0.7));
+    }
+
+    #[test]
+    fn the_smooth_spot_of_the_grit_is_flat() {
+        let grit = sandblast();
+        let corner = SMOOTH_GRIT.map(|at| (at * grit.width as f32) as usize);
+        for (dx, dy) in [(1, 1), (0, 1), (1, 0), (0, 0)] {
+            let at = ((corner[1] - dy) * grit.width as usize + corner[0] - dx) * 4;
+            let texel = &grit.rgba[at..at + 2];
+            assert!(texel.iter().all(|v| v.abs_diff(128) <= 3), "it leans: {texel:?}");
+        }
     }
 
     #[test]
