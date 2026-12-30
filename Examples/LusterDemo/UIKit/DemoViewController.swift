@@ -445,6 +445,8 @@ private final class ValueCell: UITableViewCell {
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         value.isUserInteractionEnabled = false
+        // Read with the row, as its value.
+        value.isAccessibilityElement = false
         accessoryView = value
         accessibilityTraits = .button
     }
@@ -457,6 +459,8 @@ private final class ValueCell: UITableViewCell {
         content.text = title
         contentConfiguration = content
         accessibilityIdentifier = title
+        accessibilityLabel = title
+        accessibilityValue = current
         value.showValue(current, symbol: "chevron.right", color: .secondaryLabel)
     }
 }
