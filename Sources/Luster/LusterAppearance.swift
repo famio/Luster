@@ -99,8 +99,9 @@ public struct LusterReverse: Sendable, Hashable {
     ) {
         self.logo = logo
         self.text = text
-        self.logoScale = logoScale
-        self.textScale = textScale
+        // As the engine takes them: a NaN would not equal itself.
+        self.logoScale = logoScale.isNaN ? 1 : logoScale
+        self.textScale = textScale.isNaN ? 1 : textScale
         self.arrangement = arrangement
     }
 }

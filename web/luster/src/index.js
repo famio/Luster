@@ -209,7 +209,7 @@ async function fetchBytes(url, signal) {
 
 /** A scale as given; 1 for none, or for what is no number. */
 function times(scale) {
-  return Number.isFinite(scale) ? scale : 1;
+  return typeof scale === 'number' && !Number.isNaN(scale) ? scale : 1;
 }
 
 function tooLarge(size) {

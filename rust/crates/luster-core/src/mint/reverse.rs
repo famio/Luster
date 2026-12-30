@@ -54,8 +54,8 @@ const LINE: f64 = 1.75;
 const TRACKING: f64 = 0.07;
 const SPACE: f64 = 0.4;
 
-/// The most of the plate the engraving takes, across and down, unless it is
-/// asked to be larger, and the tallest its capitals stand, in badge units: a
+/// The most of the plate the engraving takes, across and down, and the
+/// tallest its capitals stand, in badge units, before either is scaled: a
 /// short word would otherwise fill the reverse.
 const LARGEST: f64 = 1.0 / GOLDEN;
 const TALLEST: f64 = 0.06;
@@ -92,15 +92,10 @@ pub fn engraving(plate: &Contours, reverse: &Reverse, cancel: &CancelToken) -> R
     // Seen a little smaller than it is, for what a cell cannot tell.
     let cell = path::bounds(&room).map_or(0.0, |b| b.width().max(b.height())) / GRID as f64;
     let Some(room_seen) = Room::new(&place(&boolean::inset(&room, cell / 2.0), mirror)) else { return Ok(Vec::new()) };
-    let fitted = |beside: bool, scales: (f64, f64)| {
+    let fitted = |beside: bool, scales: (f64, f64), most: Option<f64>| {
         let block = lay_out(logo.as_ref(), &text, beside, scales);
         let size = path::bounds(&block.iter().flat_map(Part::bounds).collect())?;
-        // What is asked to be larger may take more of the plate.
-        let larger = [(logo.is_some(), scales.0), (!text.letters.is_empty(), scales.1)]
-            .into_iter()
-            .filter_map(|(there, scale)| there.then_some(scale))
-            .fold(1.0, f64::max);
-        let (center, scale) = room_seen.place_for(size.width(), size.height(), LARGEST * larger)?;
+        let (center, scale) = room_seen.place_for(size.width(), size.height(), most)?;
         Some((block, size, center, scale))
     };
     let beside = logo.is_some()
@@ -112,11 +107,19 @@ pub fn engraving(plate: &Contours, reverse: &Reverse, cancel: &CancelToken) -> R
             // it they are much larger: told at their own sizes, so that asking
             // for another does not turn one into the other.
             Arrangement::Automatic => {
-                let largest = |beside: bool| fitted(beside, (1.0, 1.0)).map_or(0.0, |(_, _, _, scale)| scale);
+                let largest = |beside: bool| fitted(beside, (1.0, 1.0), None).map_or(0.0, |(_, _, _, scale)| scale);
                 largest(true) > largest(false) * MUCH_LARGER
             }
         };
-    let chosen = fitted(beside, (reverse.logo_scale.get(), reverse.text_scale.get()));
+    // Each is as many times the size it would be on this badge, so what one is
+    // asked to be does not move the other, unless there is no room for both.
+    let usual = fitted(beside, (1.0, 1.0), None);
+    let scales = (reverse.logo_scale.get(), reverse.text_scale.get());
+    let chosen = if scales == (1.0, 1.0) {
+        usual
+    } else {
+        usual.and_then(|(_, _, _, scale)| fitted(beside, scales, Some(scale)))
+    };
     let Some((block, size, center, scale)) = chosen else { return Ok(Vec::new()) };
     let placement = mirror
         * Affine::translate(center.to_vec2())
@@ -364,14 +367,16 @@ impl Room {
     }
 
     /// Where a block `width` by `height` goes, and how much it is scaled: in
-    /// the middle if it can be its full size there, at most `largest` of the
-    /// plate, and otherwise where there is most room.
-    fn place_for(&self, width: f64, height: f64, largest: f64) -> Option<(Point, f64)> {
+    /// the middle if it can be its full size there, `most` where that is given,
+    /// and otherwise where there is most room.
+    fn place_for(&self, width: f64, height: f64, most: Option<f64>) -> Option<(Point, f64)> {
         if !(width > 0.0 && height > 0.0) {
             return None;
         }
         let frame = &self.frame;
-        let full = (largest * frame.width() / width).min(largest * frame.height() / height).min(TALLEST);
+        let full = most.unwrap_or_else(|| {
+            (LARGEST * frame.width() / width).min(LARGEST * frame.height() / height).min(TALLEST)
+        });
         let middle = frame.center();
         if self.fits(middle, width * full, height * full) {
             return Some((middle, full));
@@ -532,6 +537,45 @@ mod tests {
         let (large, small) = set(SQUARE, |r| r.logo_scale = Scale::new(8.0));
         near(large.width() / small.width(), 8.0 * logo.width() / text.width());
         assert!(large.width() < 0.8, "{large:?}");
+    }
+
+    /// Where it is the plate that keeps them small, too.
+    #[test]
+    fn each_is_scaled_alone_on_a_low_badge_and_with_a_long_text() {
+        let strip = vec![vec![
+            Point::new(-0.5, -0.09),
+            Point::new(0.5, -0.09),
+            Point::new(0.5, 0.09),
+            Point::new(-0.5, 0.09),
+        ]];
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0H9V9H0Z"/></svg>"##;
+        let near = |a: f64, b: f64| assert!((a / b - 1.0).abs() < 0.02, "{a} for {b}");
+        for (plate, text) in [(strip, "HHHH"), (disc(0.5), "HHHHHHHHHHHHHHHHHHHHHHHH")] {
+            // The square's side, and a letter's height.
+            let set = |logo: f32, letters: f32| {
+                let reverse = Reverse {
+                    logo: svg.as_bytes().into(),
+                    text: text.into(),
+                    logo_scale: Scale::new(logo),
+                    text_scale: Scale::new(letters),
+                    ..Reverse::default()
+                };
+                let mut tall: Vec<f64> = engraving(&plate, &reverse, &CancelToken::new())
+                    .unwrap()
+                    .iter()
+                    .map(|h| path::bounds(&h.rings).unwrap().height())
+                    .collect();
+                assert_eq!(tall.len(), text.len() + 1);
+                tall.sort_by(f64::total_cmp);
+                (tall[text.len()], tall[0])
+            };
+            let (logo, letter) = set(1.0, 1.0);
+            for (a, b) in [(0.5, 1.0), (1.0, 0.5), (0.5, 0.5)] {
+                let (found, found_letter) = set(a, b);
+                near(found, logo * f64::from(a));
+                near(found_letter, letter * f64::from(b));
+            }
+        }
     }
 
     #[test]
