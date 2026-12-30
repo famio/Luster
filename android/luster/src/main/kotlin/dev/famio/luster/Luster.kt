@@ -1,5 +1,6 @@
 package dev.famio.luster
 
+import dev.famio.luster.core.Arrangement
 import dev.famio.luster.core.Entrance
 import dev.famio.luster.core.MintOptions
 import dev.famio.luster.core.MintRequest
@@ -53,8 +54,8 @@ data class LusterOptions(
 )
 
 /**
- * What is engraved on a badge's back, the logo over the text: cut into the
- * metal, its floor polished where the back is satin.
+ * What is engraved on a badge's back: cut into the metal, its floor polished
+ * where the back is satin.
  */
 data class LusterReverse(
     /**
@@ -69,7 +70,37 @@ data class LusterReverse(
      * [LusterException.InputTooComplex].
      */
     val text: String = "",
+    /**
+     * How many times its usual size the logo is, 0.1 to 10. Where the badge
+     * has no room for that, logo and text are made smaller together.
+     */
+    val logoScale: Float = 1f,
+    /** As [logoScale], for the text. */
+    val textScale: Float = 1f,
+    /** How the logo and the text are set. */
+    val arrangement: LusterArrangement = LusterArrangement.AUTOMATIC,
 )
+
+/** How the logo and the text on a badge's back are set. */
+enum class LusterArrangement {
+    /**
+     * As [VERTICAL], or as [HORIZONTAL] on a badge so low that they are much
+     * larger that way.
+     */
+    AUTOMATIC,
+
+    /** The logo over the text. */
+    VERTICAL,
+
+    /** The logo to the left of the text. */
+    HORIZONTAL,
+}
+
+internal fun LusterArrangement.core() = when (this) {
+    LusterArrangement.AUTOMATIC -> Arrangement.AUTOMATIC
+    LusterArrangement.VERTICAL -> Arrangement.VERTICAL
+    LusterArrangement.HORIZONTAL -> Arrangement.HORIZONTAL
+}
 
 /**
  * How a view brings a new badge on. Each that turns is named for the way the
@@ -158,6 +189,9 @@ object Luster {
             metalLines = options.metalLines,
             reverseLogo = logo,
             reverseText = options.reverse.text,
+            reverseLogoScale = options.reverse.logoScale,
+            reverseTextScale = options.reverse.textScale,
+            reverseArrangement = options.reverse.arrangement.core(),
         )
         // Closing the request gives it up, if it has not come by then.
         return MintRequest(svg, asked).use { request ->

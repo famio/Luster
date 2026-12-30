@@ -289,9 +289,16 @@ export interface MintOptions {
   /** Leave the lines and the edge's top in the metal, rather than plate them
    *  in the colours the document paints on them. */
   metalLines?: boolean;
-  /** What is engraved on the reverse, the logo over the text: an SVG's
-   *  bytes, and printable ASCII, spaces, line breaks and 年月日. */
-  reverse?: { logo?: Uint8Array; text?: string };
+  /** What is engraved on the reverse: an SVG's bytes, and printable ASCII,
+   *  spaces, line breaks and 年月日; how many times the size the engine would
+   *  make it each is, 0.1 to 10; and how the two are set. */
+  reverse?: {
+    logo?: Uint8Array;
+    text?: string;
+    logoScale?: number;
+    textScale?: number;
+    arrangement?: "automatic" | "vertical" | "horizontal";
+  };
 }
 
 /** Why a badge could not be minted: what `mint` throws. A mint is given up
@@ -322,7 +329,15 @@ fn reverse(options: &JsValue) -> badge::Reverse {
     if !given.is_object() {
         return badge::Reverse::default();
     }
+    let scale = |name: &str| field(&given, name).as_f64().map(|n| badge::Scale::new(n as f32)).unwrap_or_default();
     badge::Reverse {
+        logo_scale: scale("logoScale"),
+        text_scale: scale("textScale"),
+        arrangement: match field(&given, "arrangement").as_string().as_deref() {
+            Some("vertical") => badge::Arrangement::Vertical,
+            Some("horizontal") => badge::Arrangement::Horizontal,
+            _ => badge::Arrangement::Automatic,
+        },
         logo: field(&given, "logo").dyn_ref::<js_sys::Uint8Array>().map(|logo| logo.to_vec().into()).unwrap_or_default(),
         text: field(&given, "text").as_string().unwrap_or_default(),
     }

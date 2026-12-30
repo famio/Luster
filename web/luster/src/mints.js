@@ -4,7 +4,8 @@
 // holding the engine's badge for the GLB; ending the worker is how a mint is
 // given up, once everyone waiting for it has.
 
-/** @typedef {{ withoutHiddenFaces: boolean, metalLines: boolean, reverse: { logo: Uint8Array, text: string } }} Options */
+/** @typedef {{ logo: Uint8Array, text: string, logoScale: number, textScale: number, arrangement: string }} Reverse */
+/** @typedef {{ withoutHiddenFaces: boolean, metalLines: boolean, reverse: Reverse }} Options */
 
 export class Mints {
   /**
@@ -214,7 +215,7 @@ function sameKey(entry, svg, options) {
   if (
     entry.options.withoutHiddenFaces !== options.withoutHiddenFaces ||
     entry.options.metalLines !== options.metalLines ||
-    entry.options.reverse.text !== options.reverse.text
+    ['text', 'logoScale', 'textScale', 'arrangement'].some((part) => entry.options.reverse[part] !== options.reverse[part])
   ) {
     return false;
   }

@@ -4,7 +4,8 @@ import Luster
 
 /// `LusterShot out.png art.svg [--metal-lines] [--off | --lighting showcase|off|studio.json]
 ///            [--grayscale 0] [--background 0b0b0c] [--size 768] [--spin -20] [--tilt 7]
-///            [--reverse-logo logo.svg] [--reverse-text 2026.12.29]`
+///            [--reverse-logo logo.svg] [--reverse-text 2026.12.29]
+///            [--logo-scale 1] [--text-scale 1] [--arrangement automatic]`
 ///
 /// Renders one badge with the Rust engine and writes a PNG, so that what it
 /// builds can be looked at, and compared, without opening a window. The
@@ -50,7 +51,10 @@ func run() async {
         metalLines: arguments.contains("--metal-lines"),
         reverse: LusterReverse(
             logo: string("--reverse-logo").map { .url(URL(fileURLWithPath: $0)) },
-            text: string("--reverse-text") ?? ""))
+            text: string("--reverse-text") ?? "",
+            logoScale: Float(value("--logo-scale", 1)),
+            textScale: Float(value("--text-scale", 1)),
+            arrangement: string("--arrangement").flatMap(LusterArrangement.init) ?? .automatic))
     var lighting: LusterLighting = arguments.contains("--off") ? .off : .showcase
     if let asked = string("--lighting") {
         do {

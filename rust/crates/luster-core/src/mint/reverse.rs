@@ -13,7 +13,7 @@ use kurbo::{Affine, BezPath, Point};
 use crate::geom::boolean::{self, Rule};
 use crate::geom::islands;
 use crate::geom::path::{self, Contours};
-use crate::model::Reverse;
+use crate::model::{Arrangement, Reverse};
 use crate::svg::read;
 use crate::{CancelToken, Error};
 
@@ -30,28 +30,34 @@ const BEVEL_SHARE: f64 = 0.22;
 /// How far the engraving keeps from the plate's edge.
 const MARGIN: f64 = 0.03;
 
-// The layout, in capitals' heights.
-/// The box a logo is fitted in: this wide, or this much of the text's width
-/// where that is more, and this tall against its width.
-const LOGO_WIDTH: f64 = 9.0;
-const LOGO_SHARE: f64 = 0.7;
-const LOGO_TALL: f64 = 0.62;
-const LOGO_GAP: f64 = 1.3;
+// The layout, in capitals' heights. Each part is to the next as the golden
+// ratio: the text's width to the logo's size, the gap to a capital, the logo's
+// height beside a line to that gap.
+const GOLDEN: f64 = 1.618;
+/// A logo's size, the side of the square as large as its bounds, so that a
+/// wide one, a tall one and a round one look as large: a date's width over
+/// `GOLDEN`, and a wider text's own.
+const LOGO: f64 = 8.4 / GOLDEN;
+/// The widest a logo is made for that, unless the text is wider, and the
+/// tallest against its size.
+const WIDEST: f64 = 9.6;
+const TALLER: f64 = 1.25;
+const LOGO_GAP: f64 = GOLDEN;
 /// How much larger the logo and the text have to come out side by side for
 /// that to be how they are set.
 const MUCH_LARGER: f64 = 1.4;
-/// Beside the text, the logo is this tall, and a line more for each after
+/// Beside the text, the logo is this large, and a line more for each after
 /// the first.
-const BESIDE_TALL: f64 = 1.9;
-const BESIDE_GAP: f64 = 0.9;
+const BESIDE: f64 = GOLDEN * GOLDEN;
+const BESIDE_GAP: f64 = 1.0;
 const LINE: f64 = 1.75;
 const TRACKING: f64 = 0.07;
 const SPACE: f64 = 0.4;
 
-/// The most of the plate the engraving takes, across and down, and the
-/// tallest its capitals stand, in badge units: a short word would otherwise
-/// fill the reverse.
-const LARGEST: (f64, f64) = (0.62, 0.62);
+/// The most of the plate the engraving takes, across and down, unless it is
+/// asked to be larger, and the tallest its capitals stand, in badge units: a
+/// short word would otherwise fill the reverse.
+const LARGEST: f64 = 1.0 / GOLDEN;
 const TALLEST: f64 = 0.06;
 /// The longest text taken: more would be too small to read.
 pub const MAX_TEXT: usize = 100;
@@ -86,18 +92,31 @@ pub fn engraving(plate: &Contours, reverse: &Reverse, cancel: &CancelToken) -> R
     // Seen a little smaller than it is, for what a cell cannot tell.
     let cell = path::bounds(&room).map_or(0.0, |b| b.width().max(b.height())) / GRID as f64;
     let Some(room_seen) = Room::new(&place(&boolean::inset(&room, cell / 2.0), mirror)) else { return Ok(Vec::new()) };
-    let fitted = |beside: bool| {
-        let block = lay_out(logo.as_ref(), &text, beside);
+    let fitted = |beside: bool, scales: (f64, f64)| {
+        let block = lay_out(logo.as_ref(), &text, beside, scales);
         let size = path::bounds(&block.iter().flat_map(Part::bounds).collect())?;
-        let (center, scale) = room_seen.place_for(size.width(), size.height())?;
+        // What is asked to be larger may take more of the plate.
+        let larger = [(logo.is_some(), scales.0), (!text.letters.is_empty(), scales.1)]
+            .into_iter()
+            .filter_map(|(there, scale)| there.then_some(scale))
+            .fold(1.0, f64::max);
+        let (center, scale) = room_seen.place_for(size.width(), size.height(), LARGEST * larger)?;
         Some((block, size, center, scale))
     };
-    // The logo over the text, unless the badge is so wide and low that beside
-    // it they are much larger.
-    let over = fitted(false);
-    let beside = if logo.is_some() && !text.letters.is_empty() { fitted(true) } else { None };
-    let largest = |fit: &Option<(_, _, _, f64)>| fit.as_ref().map_or(0.0, |(_, _, _, scale)| *scale);
-    let chosen = if largest(&beside) > largest(&over) * MUCH_LARGER { beside } else { over };
+    let beside = logo.is_some()
+        && !text.letters.is_empty()
+        && match reverse.arrangement {
+            Arrangement::Horizontal => true,
+            Arrangement::Vertical => false,
+            // Over the text, unless the badge is so wide and low that beside
+            // it they are much larger: told at their own sizes, so that asking
+            // for another does not turn one into the other.
+            Arrangement::Automatic => {
+                let largest = |beside: bool| fitted(beside, (1.0, 1.0)).map_or(0.0, |(_, _, _, scale)| scale);
+                largest(true) > largest(false) * MUCH_LARGER
+            }
+        };
+    let chosen = fitted(beside, (reverse.logo_scale.get(), reverse.text_scale.get()));
     let Some((block, size, center, scale)) = chosen else { return Ok(Vec::new()) };
     let placement = mirror
         * Affine::translate(center.to_vec2())
@@ -258,22 +277,22 @@ fn glyphs() -> &'static HashMap<char, (f64, BezPath)> {
 }
 
 /// The logo over the text, both centred on x = 0; or, `beside`, to the left of
-/// it and as tall as its lines.
-fn lay_out(logo: Option<&Contours>, text: &Text, beside: bool) -> Vec<Part> {
+/// it. Each is `scales` times the size it would be, the logo first.
+fn lay_out(logo: Option<&Contours>, text: &Text, beside: bool, scales: (f64, f64)) -> Vec<Part> {
     let mut parts: Vec<Part> = Vec::new();
     if let Some((rings, b)) = logo.and_then(|rings| path::bounds(rings).map(|b| (rings, b))) {
-        let (width, tall) = if beside {
-            (LOGO_WIDTH, BESIDE_TALL + text.drop)
+        let (size, widest) = if beside {
+            (BESIDE + text.drop, WIDEST)
         } else {
-            let width = LOGO_WIDTH.max(LOGO_SHARE * text.width);
-            (width, width * LOGO_TALL)
+            (LOGO.max(text.width / GOLDEN), WIDEST.max(text.width))
         };
-        let scale = (width / b.width()).min(tall / b.height());
+        let scale = scales.0
+            * (size / (b.width() * b.height()).sqrt()).min(widest / b.width()).min(TALLER * size / b.height());
         let middle = if beside {
             let half = b.width() * scale / 2.0;
-            Point::new(-text.width / 2.0 - BESIDE_GAP - half, (1.0 - text.drop) / 2.0)
+            Point::new(-text.width * scales.1 / 2.0 - BESIDE_GAP - half, (1.0 - text.drop) * scales.1 / 2.0)
         } else {
-            Point::new(0.0, 1.0 + LOGO_GAP + b.height() * scale / 2.0)
+            Point::new(0.0, scales.1 + LOGO_GAP + b.height() * scale / 2.0)
         };
         // A document's y runs down.
         let placement = Affine::translate(middle.to_vec2())
@@ -281,7 +300,7 @@ fn lay_out(logo: Option<&Contours>, text: &Text, beside: bool) -> Vec<Part> {
             * Affine::translate(-b.center().to_vec2());
         parts.push(Part::Logo(place(rings, placement)));
     }
-    parts.extend(text.letters.iter().cloned().map(Part::Letter));
+    parts.extend(text.letters.iter().map(|letter| Part::Letter(Affine::scale(scales.1) * letter.clone())));
     parts
 }
 
@@ -345,14 +364,14 @@ impl Room {
     }
 
     /// Where a block `width` by `height` goes, and how much it is scaled: in
-    /// the middle if it can be its full size there, and otherwise where there
-    /// is most room.
-    fn place_for(&self, width: f64, height: f64) -> Option<(Point, f64)> {
+    /// the middle if it can be its full size there, at most `largest` of the
+    /// plate, and otherwise where there is most room.
+    fn place_for(&self, width: f64, height: f64, largest: f64) -> Option<(Point, f64)> {
         if !(width > 0.0 && height > 0.0) {
             return None;
         }
         let frame = &self.frame;
-        let full = (LARGEST.0 * frame.width() / width).min(LARGEST.1 * frame.height() / height).min(TALLEST);
+        let full = (largest * frame.width() / width).min(largest * frame.height() / height).min(TALLEST);
         let middle = frame.center();
         if self.fits(middle, width * full, height * full) {
             return Some((middle, full));
@@ -409,6 +428,7 @@ fn mean_width(rings: &Contours) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::Scale;
     use kurbo::Rect;
 
     fn disc(radius: f64) -> Contours {
@@ -417,7 +437,7 @@ mod tests {
     }
 
     fn cut(plate: &Contours, logo: &str, text: &str) -> Vec<Hollow> {
-        let reverse = Reverse { logo: logo.as_bytes().into(), text: text.into() };
+        let reverse = Reverse { logo: logo.as_bytes().into(), text: text.into(), ..Reverse::default() };
         engraving(plate, &reverse, &CancelToken::new()).expect("an engraving")
     }
 
@@ -470,6 +490,77 @@ mod tests {
         let logo = both.iter().map(|h| path::bounds(&h.rings).unwrap()).max_by(|a, b| a.area().total_cmp(&b.area())).unwrap();
         let rest = both.iter().map(|h| path::bounds(&h.rings).unwrap()).filter(|b| b.y1 < logo.y0).count();
         assert_eq!(rest, 4, "each digit is under the logo");
+    }
+
+    /// What `cut` leaves, asked for its own way: the logo's bounds, then the
+    /// text's, on a disc.
+    fn set(logo: &str, ask: impl Fn(&mut Reverse)) -> (Rect, Rect) {
+        let svg = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">{logo}</svg>"##);
+        let mut reverse = Reverse { logo: svg.into_bytes().into(), text: "0123".into(), ..Reverse::default() };
+        ask(&mut reverse);
+        let mut all = engraving(&disc(0.5), &reverse, &CancelToken::new()).expect("an engraving");
+        let size = |h: &Hollow| path::bounds(&h.rings).unwrap().area();
+        let at = (0..all.len()).max_by(|a, b| size(&all[*a]).total_cmp(&size(&all[*b]))).unwrap();
+        let logo = all.remove(at);
+        assert_eq!(all.len(), 4);
+        (bounds(&[logo]), bounds(&all))
+    }
+
+    const SQUARE: &str = r##"<path d="M0 0H100V100H0Z"/>"##;
+
+    #[test]
+    fn logos_of_any_shape_are_as_large() {
+        let area = |logo: &str| set(logo, |_| ()).0.area();
+        let square = area(SQUARE);
+        for shape in ["M0 0H150V60H0Z", "M0 0H70V100H0Z"] {
+            let found = area(&format!(r##"<path d="{shape}"/>"##));
+            assert!((found / square - 1.0).abs() < 0.01, "{shape}: {found} for {square}");
+        }
+    }
+
+    #[test]
+    fn each_is_scaled_alone() {
+        let (logo, text) = set(SQUARE, |_| ());
+        let near = |a: f64, b: f64| assert!((a / b - 1.0).abs() < 0.01, "{a} for {b}");
+        let (larger, same) = set(SQUARE, |r| r.logo_scale = Scale::new(1.5));
+        near(larger.width(), 1.5 * logo.width());
+        near(same.width(), text.width());
+        let (same, larger) = set(SQUARE, |r| r.text_scale = Scale::new(1.5));
+        near(same.width(), logo.width());
+        near(larger.width(), 1.5 * text.width());
+        // Past the room there is, only what they are to each other changes.
+        let (large, small) = set(SQUARE, |r| r.logo_scale = Scale::new(8.0));
+        near(large.width() / small.width(), 8.0 * logo.width() / text.width());
+        assert!(large.width() < 0.8, "{large:?}");
+    }
+
+    #[test]
+    fn a_scale_is_kept_to_what_makes_sense() {
+        let kept = |times: f32| Scale::new(times).get();
+        assert_eq!([kept(f32::NAN), kept(-2.0), kept(0.0), kept(f32::INFINITY)], [1.0, f64::from(0.1f32), f64::from(0.1f32), 10.0]);
+        assert_eq!(Scale::default(), Scale::new(1.0));
+    }
+
+    #[test]
+    fn the_logo_stands_where_it_is_asked_to() {
+        let (logo, text) = set(SQUARE, |r| r.arrangement = Arrangement::Horizontal);
+        assert!(text.x1 < logo.x0, "on the left as seen from behind");
+        assert!((logo.center().y - text.center().y).abs() < 1e-3);
+        let strip = vec![vec![
+            Point::new(-0.5, -0.1),
+            Point::new(0.5, -0.1),
+            Point::new(0.5, 0.1),
+            Point::new(-0.5, 0.1),
+        ]];
+        let reverse = Reverse {
+            logo: LOGO.as_bytes().into(),
+            text: "0123".into(),
+            arrangement: Arrangement::Vertical,
+            ..Reverse::default()
+        };
+        let hollows = engraving(&strip, &reverse, &CancelToken::new()).unwrap();
+        let logo = hollows.iter().map(|h| path::bounds(&h.rings).unwrap()).max_by(|a, b| a.area().total_cmp(&b.area())).unwrap();
+        assert_eq!(hollows.iter().filter(|h| path::bounds(&h.rings).unwrap().y1 < logo.y0).count(), 4);
     }
 
     #[test]
@@ -546,7 +637,7 @@ mod tests {
     fn a_logo_too_fine_or_too_dense_is_refused() {
         let refused = |art: &str| {
             let svg = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">{art}</svg>"##);
-            let reverse = Reverse { logo: svg.into_bytes().into(), text: String::new() };
+            let reverse = Reverse { logo: svg.into_bytes().into(), ..Reverse::default() };
             engraving(&disc(0.4), &reverse, &CancelToken::new()).unwrap_err()
         };
         let hairline = refused(r##"<path d="M0 50H100" stroke="#000" stroke-width="0.01"/>"##);
@@ -565,7 +656,7 @@ mod tests {
 
     #[test]
     fn a_character_with_no_outline_is_named() {
-        let reverse = Reverse { logo: Default::default(), text: "田中 12".into() };
+        let reverse = Reverse { logo: Default::default(), text: "田中 12".into(), ..Reverse::default() };
         let error = engraving(&disc(0.4), &reverse, &CancelToken::new()).unwrap_err();
         assert_eq!(error, Error::UnsupportedText("田中".into()));
     }
@@ -585,7 +676,7 @@ mod tests {
 
     #[test]
     fn a_logo_that_is_none_says_whose_fault_it_is() {
-        let reverse = Reverse { logo: b"not svg"[..].into(), text: String::new() };
+        let reverse = Reverse { logo: b"not svg"[..].into(), ..Reverse::default() };
         match engraving(&disc(0.4), &reverse, &CancelToken::new()) {
             Err(Error::InvalidSvg(reason)) => assert!(reason.contains("logo"), "{reason}"),
             other => panic!("{other:?}"),

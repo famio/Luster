@@ -31,7 +31,10 @@ public enum LusterEngine {
                 withoutHiddenFaces: options.withoutHiddenFaces,
                 metalLines: options.metalLines,
                 reverseLogo: reverseLogo,
-                reverseText: options.reverse.text))
+                reverseText: options.reverse.text,
+                reverseLogoScale: options.reverse.logoScale,
+                reverseTextScale: options.reverse.textScale,
+                reverseArrangement: .init(options.reverse.arrangement)))
         do {
             // The engine's future does not hear of a cancelled task: it is
             // told.
@@ -55,5 +58,15 @@ public enum LusterEngine {
     /// early, e.g. at launch, has them ready sooner still.
     public static func prewarm() {
         Task { await LusterScene.prewarm() }
+    }
+}
+
+extension LusterCore.Arrangement {
+    fileprivate init(_ arrangement: LusterArrangement) {
+        switch arrangement {
+        case .automatic: self = .automatic
+        case .vertical: self = .vertical
+        case .horizontal: self = .horizontal
+        }
     }
 }

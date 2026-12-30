@@ -5,7 +5,7 @@ use crate::par::prelude::*;
 use crate::mesh::{MeshBuilder, dome, extrude_rolled, hollow};
 use crate::mint::{self as striking};
 use crate::{CancelToken, Error, design};
-pub use crate::model::{COPPER, ENAMEL_COLOR, GOLD, Material, MaterialRole, MintOptions, Reverse, Rgba, SILVER};
+pub use crate::model::{Arrangement, COPPER, ENAMEL_COLOR, GOLD, Material, MaterialRole, MintOptions, Reverse, Rgba, SILVER, Scale};
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
@@ -279,7 +279,10 @@ fn design_key(data: &[u8], options: &MintOptions) -> String {
     // Only where something is engraved, and each with its length before it, so
     // that no logo and text run together into another pair.
     let reverse = &options.reverse;
-    let engraved = [reverse.logo.as_ref(), reverse.text.as_bytes()]
+    let set = [reverse.logo_scale.get().to_bits(), reverse.text_scale.get().to_bits(), reverse.arrangement as u64]
+        .map(u64::to_le_bytes)
+        .concat();
+    let engraved = [reverse.logo.as_ref(), reverse.text.as_bytes(), &set]
         .into_iter()
         .filter(|_| !reverse.is_empty())
         .flat_map(|part| (part.len() as u64).to_le_bytes().into_iter().chain(part.iter().copied()));
@@ -415,6 +418,11 @@ mod tests {
         let dated = |text: &str| key(MintOptions { reverse: engraved(text), ..MintOptions::default() });
         assert_ne!(plain, dated("2026.12.29"));
         assert_ne!(dated("2026.12.29"), dated("2026.12.30"));
+        let set = |reverse: Reverse| key(MintOptions { reverse, ..MintOptions::default() });
+        let larger = Reverse { text_scale: Scale::new(2.0), ..engraved("2026.12.29") };
+        let beside = Reverse { arrangement: Arrangement::Horizontal, ..engraved("2026.12.29") };
+        assert_ne!(dated("2026.12.29"), set(larger));
+        assert_ne!(dated("2026.12.29"), set(beside));
     }
 
     fn engraved(text: &str) -> Reverse {

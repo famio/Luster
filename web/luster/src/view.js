@@ -44,6 +44,7 @@ const TEMPLATE = `
 `;
 
 /** The entrances a view knows; any other is none. */
+const ARRANGEMENTS = ['vertical', 'horizontal'];
 const ENTRANCES = ['spin-left', 'spin-right', 'flip-up', 'flip-down'];
 
 /** The slowest a frame may take while the badge turns before it is drawn
@@ -100,6 +101,9 @@ export class LusterView extends HTMLElement {
     'without-hidden-faces',
     'reverse-logo',
     'reverse-text',
+    'reverse-logo-scale',
+    'reverse-text-scale',
+    'reverse-arrangement',
     'zoomable',
     'rotatable',
     'resting-tilt',
@@ -363,7 +367,7 @@ export class LusterView extends HTMLElement {
     else this.#load();
   }
 
-  /** The text engraved on the badge's back, under the logo. */
+  /** The text engraved on the badge's back. */
   get reverseText() {
     return this.getAttribute('reverse-text') ?? '';
   }
@@ -371,6 +375,35 @@ export class LusterView extends HTMLElement {
   set reverseText(value) {
     if (value === null || value === undefined || value === '') this.removeAttribute('reverse-text');
     else this.setAttribute('reverse-text', value);
+  }
+
+  /** How many times its usual size the logo is. */
+  get reverseLogoScale() {
+    return this.#number('reverse-logo-scale') ?? 1;
+  }
+
+  set reverseLogoScale(value) {
+    this.#setNumber('reverse-logo-scale', value);
+  }
+
+  /** How many times its usual size the text is. */
+  get reverseTextScale() {
+    return this.#number('reverse-text-scale') ?? 1;
+  }
+
+  set reverseTextScale(value) {
+    this.#setNumber('reverse-text-scale', value);
+  }
+
+  /** How the two are set: `vertical`, the logo over the text; `horizontal`,
+   *  to the left of it; or `automatic`, as the badge has room. */
+  get reverseArrangement() {
+    const value = this.getAttribute('reverse-arrangement');
+    return ARRANGEMENTS.includes(value) ? value : 'automatic';
+  }
+
+  set reverseArrangement(value) {
+    this.setAttribute('reverse-arrangement', value);
   }
 
   // On unless the attribute says "false", as `draggable` and `spellcheck`
@@ -524,7 +557,7 @@ export class LusterView extends HTMLElement {
       // The attribute set over a logo given as a source takes its place.
       if (value !== null) this.#reverseLogo = null;
       this.#load();
-    } else if (name === 'metal-lines' || name === 'without-hidden-faces' || name === 'reverse-text') {
+    } else if (name === 'metal-lines' || name === 'without-hidden-faces' || name.startsWith('reverse-')) {
       this.#load();
     } else if (name === 'metal') {
       // The attribute set over a colour given as an object takes its place.
@@ -590,6 +623,9 @@ export class LusterView extends HTMLElement {
       'withoutHiddenFaces',
       'reverseLogo',
       'reverseText',
+      'reverseLogoScale',
+      'reverseTextScale',
+      'reverseArrangement',
       'momentum',
       'zoomable',
       'rotatable',
@@ -711,6 +747,9 @@ export class LusterView extends HTMLElement {
       this.withoutHiddenFaces,
       this.#reverseLogo ?? this.getAttribute('reverse-logo'),
       this.reverseText,
+      this.reverseLogoScale,
+      this.reverseTextScale,
+      this.reverseArrangement,
     ];
   }
 
@@ -740,7 +779,13 @@ export class LusterView extends HTMLElement {
     return {
       metalLines: this.metalLines,
       withoutHiddenFaces: this.withoutHiddenFaces,
-      reverse: { logo: this.reverseLogo, text: this.reverseText },
+      reverse: {
+        logo: this.reverseLogo,
+        text: this.reverseText,
+        logoScale: this.reverseLogoScale,
+        textScale: this.reverseTextScale,
+        arrangement: this.reverseArrangement,
+      },
     };
   }
 

@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `sheet`, `split`, `studio_of`, `translate`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// The engine's version.
 String version() => RustLib.instance.api.crateApiLusterVersion();
@@ -107,6 +107,19 @@ abstract class MintRequest implements RustOpaqueInterface {
 abstract class Struck implements RustOpaqueInterface {
   /// The badge as a glTF binary: see `LusterBadge.glb` in Dart.
   Future<Uint8List> glb({required double scale, required Rgba metal});
+}
+
+/// How the reverse's logo and text are set.
+enum Arrangement {
+  /// `Vertical`, or `Horizontal` where the badge is so low that they are
+  /// much larger that way.
+  automatic,
+
+  /// The logo over the text.
+  vertical,
+
+  /// The logo on the text's left.
+  horizontal,
 }
 
 /// Where the camera stands.
@@ -422,17 +435,25 @@ class MintOptions {
   final bool withoutHiddenFaces;
   final bool metalLines;
 
-  /// An SVG engraved on the reverse, over the text; empty for none.
+  /// An SVG engraved on the reverse; empty for none.
   final Uint8List reverseLogo;
 
   /// The text engraved on the reverse; empty for none.
   final String reverseText;
+
+  /// How many times the size the engine would make it each is, 0.1 to 10.
+  final double reverseLogoScale;
+  final double reverseTextScale;
+  final Arrangement reverseArrangement;
 
   const MintOptions({
     required this.withoutHiddenFaces,
     required this.metalLines,
     required this.reverseLogo,
     required this.reverseText,
+    required this.reverseLogoScale,
+    required this.reverseTextScale,
+    required this.reverseArrangement,
   });
 
   @override
@@ -440,7 +461,10 @@ class MintOptions {
       withoutHiddenFaces.hashCode ^
       metalLines.hashCode ^
       reverseLogo.hashCode ^
-      reverseText.hashCode;
+      reverseText.hashCode ^
+      reverseLogoScale.hashCode ^
+      reverseTextScale.hashCode ^
+      reverseArrangement.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -450,7 +474,10 @@ class MintOptions {
           withoutHiddenFaces == other.withoutHiddenFaces &&
           metalLines == other.metalLines &&
           reverseLogo == other.reverseLogo &&
-          reverseText == other.reverseText;
+          reverseText == other.reverseText &&
+          reverseLogoScale == other.reverseLogoScale &&
+          reverseTextScale == other.reverseTextScale &&
+          reverseArrangement == other.reverseArrangement;
 }
 
 /// sRGB, straight alpha.

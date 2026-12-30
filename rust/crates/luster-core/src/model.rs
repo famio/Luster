@@ -83,8 +83,8 @@ pub struct MintOptions {
     pub reverse: Reverse,
 }
 
-/// What is engraved on a badge's reverse, the logo over the text: cut into the
-/// metal, its floor polished. Nothing, unless one of them is given.
+/// What is engraved on a badge's reverse: cut into the metal, its floor
+/// polished. Nothing, unless a logo or a text is given.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Reverse {
     /// An SVG, engraved in one piece wherever it paints: its colours do not
@@ -93,6 +93,52 @@ pub struct Reverse {
     /// Printable ASCII, spaces, line breaks and 年月日, whose outlines the
     /// engine carries. Anything else is `Error::UnsupportedText`.
     pub text: String,
+    /// How large each is against what the engine would make it.
+    pub logo_scale: Scale,
+    pub text_scale: Scale,
+    /// How the two are set.
+    pub arrangement: Arrangement,
+}
+
+/// How a logo and a text are set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Arrangement {
+    /// The logo over the text, or beside it where the badge is so low that
+    /// they are much larger that way.
+    #[default]
+    Automatic,
+    /// The logo over the text.
+    Vertical,
+    /// The logo on the text's left.
+    Horizontal,
+}
+
+/// How many times its own size something is: 0.1 to 10, and 1 for what is no
+/// number. Single, so that a platform that hands over a double gets the badge
+/// one that hands over a float does; and its bits, to be compared as a key.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Scale(u32);
+
+impl Scale {
+    pub fn new(times: f32) -> Scale {
+        Scale(if times.is_nan() { 1.0 } else { times.clamp(0.1, 10.0) }.to_bits())
+    }
+
+    pub fn get(self) -> f64 {
+        f64::from(f32::from_bits(self.0))
+    }
+}
+
+impl Default for Scale {
+    fn default() -> Scale {
+        Scale::new(1.0)
+    }
+}
+
+impl std::fmt::Debug for Scale {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}x", self.get())
+    }
 }
 
 impl Reverse {
