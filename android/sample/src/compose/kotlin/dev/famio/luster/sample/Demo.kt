@@ -17,21 +17,27 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -51,7 +59,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,10 +78,11 @@ import kotlinx.coroutines.launch
  * The demo: the badge above, and below it a table of rows that open another
  * source, set the metal lines, the metal, the lighting and its exposure and
  * rotation, the resting tilt and spin, the auto rotation speed, the entrance
- * and how long it takes, and export the badge as a GLB. Picking an entrance
- * makes the badge view again, so it brings the badge on from the resting pose
- * as a new view does. A badge that cannot be made says why where it would be.
- * The table scrolls down to the window's bottom edge, under the navigation bar.
+ * and how long it takes, engrave a logo and a text on the back, and export the
+ * badge as a GLB. Picking an entrance makes the badge view again, so it brings
+ * the badge on from the resting pose as a new view does. A badge that cannot be
+ * made says why where it would be, or in a toast while another is there. The
+ * table scrolls down to the window's bottom edge, under the navigation bar.
  * With [showStatus], a status line under the table says what the badge reports,
  * and how long a mint took.
  */
@@ -82,6 +93,8 @@ fun Demo(state: DemoState, dark: Boolean, showStatus: Boolean, modifier: Modifie
     var status by remember { mutableStateOf("idle") }
     /** The badge on screen, once it is ready: what the Export GLB row writes out. */
     var ready by remember { mutableStateOf<LusterBadge?>(null) }
+    /** Whether the view has a badge up: one stays there while another is struck, and when that fails. */
+    var showsBadge by remember(state.entrancesPicked) { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val mintStatus = remember { MintStatus() }
     DisposableEffect(mintStatus) {
@@ -94,6 +107,19 @@ fun Demo(state: DemoState, dark: Boolean, showStatus: Boolean, modifier: Modifie
                 val (bytes, name) = readSvg(context, uri)
                 state.source = LusterSource.bytes(bytes)
                 state.title = name
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                status = "failed: ${error.message}"
+                context.toast(R.string.open_failed, error.reason)
+            }
+        }
+    }
+    val openBackLogo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val (bytes, name) = readSvg(context, uri)
+                state.settings = state.settings.copy(backLogo = BackLogo(name, LusterSource.bytes(bytes)))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -156,6 +182,10 @@ fun Demo(state: DemoState, dark: Boolean, showStatus: Boolean, modifier: Modifie
                 onStateChange = {
                     ready = (it as? LusterState.Ready)?.badge
                     status = mintStatus.of(it)
+                    if (it is LusterState.Ready) showsBadge = true
+                    if (it is LusterState.Failed && showsBadge) {
+                        context.toast(R.string.badge_failed_because, it.error.reason)
+                    }
                 },
             )
         }
@@ -189,6 +219,19 @@ fun Demo(state: DemoState, dark: Boolean, showStatus: Boolean, modifier: Modifie
                 }
                 RowDivider(dark)
                 SliderRow(DemoSlider.entranceDuration, state, foreground)
+                RowDivider(dark)
+                MenuRow(DemoMenu.backLogo, state, foreground,
+                        openFile = { openBackLogo.launch(arrayOf("image/svg+xml")) })
+                RowDivider(dark)
+                SliderRow(DemoSlider.backLogoScale, state, foreground)
+                RowDivider(dark)
+                BackTextRow(state, foreground)
+                RowDivider(dark)
+                SliderRow(DemoSlider.backTextScale, state, foreground)
+                for (menu in listOf(DemoMenu.backOrder, DemoMenu.backArrangement)) {
+                    RowDivider(dark)
+                    MenuRow(menu, state, foreground)
+                }
                 RowDivider(dark)
                 TableRow("Export GLB", null, R.drawable.ic_export, foreground, null,
                          enabled = ready != null && !saving) {
@@ -246,7 +289,7 @@ private fun TableRow(
              modifier = Modifier.size(22.dp))
         Text(title, Modifier.padding(start = 14.dp).weight(1f), color = foreground, fontSize = 16.sp)
         if (value != null) {
-            Text(value, color = Color(0xFF8E8E93), fontSize = 16.sp, maxLines = 1,
+            Text(value, Modifier.widthIn(max = 180.dp), color = Color(0xFF8E8E93), fontSize = 16.sp, maxLines = 1,
                  overflow = TextOverflow.Ellipsis)
         }
         if (accessory != null) {
@@ -299,12 +342,60 @@ private fun RowDivider(dark: Boolean) {
             .background(if (dark) Color(0xFF38383A) else Color(0xFFC6C6C8)))
 }
 
+/** The row that sets the text on the badge's back, in a dialog: it is engraved once it is done. */
+@Composable
+private fun BackTextRow(state: DemoState, foreground: Color) {
+    /** The text as it is typed, while the dialog is open. */
+    var draft by remember { mutableStateOf<TextFieldValue?>(null) }
+    TableRow(stringResource(R.string.back_text), state.settings.backTextShown, R.drawable.ic_text, foreground, "›") {
+        val text = state.settings.backText
+        draft = TextFieldValue(text, TextRange(text.length))
+    }
+    draft?.let { typed ->
+        val focus = remember { FocusRequester() }
+        AlertDialog(
+            onDismissRequest = { draft = null },
+            title = { Text(stringResource(R.string.back_text)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.back_text_hint))
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { draft = it },
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp).focusRequester(focus),
+                        placeholder = { Text(stringResource(R.string.back_text_example)) },
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                        singleLine = true,
+                    )
+                    // Ready to type in.
+                    LaunchedEffect(focus) { focus.requestFocus() }
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    state.settings = state.settings.copy(backText = typed.text)
+                    draft = null
+                }) { Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton({ draft = null }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
+}
+
 /**
- * A row that opens `menu`, its choices checked as they are set. [onPick] is told of every choice
- * picked, the one already set too.
+ * A row that opens `menu`, its choices checked as they are set. [openFile] asks for the file of a
+ * choice that takes one. [onPick] is told of every other choice picked, the one already set too.
  */
 @Composable
-private fun MenuRow(menu: DemoMenu, state: DemoState, foreground: Color, onPick: () -> Unit = {}) {
+private fun MenuRow(
+    menu: DemoMenu,
+    state: DemoState,
+    foreground: Color,
+    openFile: () -> Unit = {},
+    onPick: () -> Unit = {},
+) {
     var open by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth()) {
         TableRow(menu.title, menu.current(state.settings), menu.icon, foreground, "⌄") { open = true }
@@ -315,9 +406,13 @@ private fun MenuRow(menu: DemoMenu, state: DemoState, foreground: Color, onPick:
                     DropdownMenuItem(
                         text = { Text(if (item.isOn(state.settings)) "✓  ${item.title}" else "    ${item.title}") },
                         onClick = {
-                            state.settings = item.apply(state.settings)
                             open = false
-                            onPick()
+                            if (item.opensFile) {
+                                openFile()
+                            } else {
+                                state.settings = item.apply(state.settings)
+                                onPick()
+                            }
                         },
                     )
                 }

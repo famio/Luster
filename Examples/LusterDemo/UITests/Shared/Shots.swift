@@ -56,21 +56,72 @@ extension XCTestCase {
 }
 
 extension XCTestCase {
+    /// Turns the badge round with the Resting spin slider, engraves a date on
+    /// its back in the dialog the row opens, and sees the row show it and the
+    /// badge struck with it.
+    @MainActor
+    func engraveTheBack(_ app: XCUIApplication, row: XCUIElement) {
+        let status = app.staticTexts.matching(identifier: "status").firstMatch
+        let ready = NSPredicate(format: "label BEGINSWITH 'ready'")
+        wait(for: [expectation(for: ready, evaluatedWith: status)], timeout: 60)
+        let struck = status.label.prefix(12)
+
+        let slider = app.sliders["Resting spin"]
+        scroll(app, to: slider)
+        // Clear of the screen's bottom, where a drag on the slider can miss.
+        scrollRows(app)
+        slider.adjust(toNormalizedSliderPosition: 1)
+        XCTAssertGreaterThan(slider.normalizedSliderPosition, 0.9, "the badge is not turned")
+        scroll(app, to: row)
+        row.tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "no dialog for the back's text")
+        field.typeText("2026.12.29")
+        app.alerts.buttons["OK"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5), "the dialog stays")
+
+        // Another badge: its key, after "ready", is not the plain one's.
+        let engraved = NSPredicate(
+            format: "label BEGINSWITH 'ready' AND NOT label BEGINSWITH %@", String(struck))
+        wait(for: [expectation(for: engraved, evaluatedWith: status)], timeout: 60)
+        // In the row's label in SwiftUI, its value in UIKit.
+        let shown = "\(row.label) \(row.value as? String ?? "")"
+        XCTAssertTrue(shown.contains("2026.12.29"), "the row shows \(shown)")
+        sleep(2)
+        shot(app, "back")
+    }
+
+    /// Scrolls the table down until `element` can be tapped.
+    @MainActor
+    fileprivate func scroll(_ app: XCUIApplication, to element: XCUIElement) {
+        for _ in 0..<12 where !(element.exists && element.isHittable) {
+            scrollRows(app)
+        }
+        XCTAssertTrue(element.exists && element.isHittable, "\(element) is not on screen")
+    }
+
+    /// Scrolls the table by a row or two and no further: held at the end, so
+    /// that it does not run on, and over the icons, clear of the sliders.
+    @MainActor
+    fileprivate func scrollRows(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.85))
+            .press(
+                forDuration: 0.05,
+                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.7)),
+                withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+}
+
+extension XCTestCase {
     /// Moves the Resting spin slider, sees its ↺ come on, taps it, and sees
     /// the slider back where the demo opens and the ↺ off again.
     @MainActor
     func moveAndReset(_ app: XCUIApplication) {
         let slider = app.sliders["Resting spin"]
-        // A table makes a row only as it comes on screen: below the
-        // lighting's rows, the slider may be further down than one screen.
         _ = slider.waitForExistence(timeout: 10)
-        for _ in 0..<3 where !slider.exists {
-            app.swipeUp()
-            _ = slider.waitForExistence(timeout: 2)
-        }
-        XCTAssertTrue(slider.exists, "no Resting spin slider")
+        scroll(app, to: slider)
         // Clear of the screen's bottom, where a drag on the slider can miss.
-        app.swipeUp()
+        scrollRows(app)
         let reset = app.buttons["Reset Resting spin"]
         XCTAssertTrue(reset.exists, "no ↺ beside the slider")
         XCTAssertFalse(reset.isEnabled, "the ↺ is on before the slider moved")

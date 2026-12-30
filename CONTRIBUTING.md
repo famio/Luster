@@ -84,6 +84,7 @@ work — because a badge someone actually draws is nothing like a test shape.
 | | |
 | --- | --- |
 | `--es url <url>` | Open on a document on the web (a debug build may fetch plain HTTP from the development machine, 10.0.2.2) |
+| `--es backText <text>` | Engrave this text on the badge's back; `--es backLogo Star` a sample logo |
 | `--ez bare true` | Show the app's badge alone, to compare stills |
 | `--ez list true` | The Compose app only: set badges in a scrolling list; with `--ez stills true`, stills (`LusterSnapshot`) instead |
 | `--ez status true` | Show the status line under the table: what the badge reports, how long a mint took, and the longest frame gap |

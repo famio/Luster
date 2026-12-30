@@ -4,9 +4,10 @@ import UniformTypeIdentifiers
 
 /// The demo: the badge above, drawn by `LusterUIView`, and below it a table of
 /// rows that open an SVG, set the lines, the metal, the light, the pose, the
-/// entrance and the turning, and save the badge as a GLB. A badge that cannot
-/// be made says why in its place, and a save in a passing note; the status
-/// line is there with `-status`. The SwiftUI app is the same with
+/// entrance, the turning and the back's engraving, and save the badge as a
+/// GLB. A badge that cannot be made says why in its place, or in a passing
+/// note while another is there, and so does a save; the status line is there
+/// with `-status`. The SwiftUI app is the same with
 /// `LusterView`.
 final class DemoViewController: UIViewController {
     private var settings: DemoSettings {
@@ -24,6 +25,9 @@ final class DemoViewController: UIViewController {
     private let status = UILabel()
     /// The badge on screen, once it is ready: what the GLB row writes out.
     private var badge: LusterBadge?
+    /// Whether the view has a badge up: one stays there while another is
+    /// struck, and when that fails.
+    private var showsBadge = false
     private let monitor = FrameMonitor()
     private var started = Date()
 
@@ -62,6 +66,7 @@ final class DemoViewController: UIViewController {
         table.delegate = self
         table.backgroundColor = .clear
         table.register(UITableViewCell.self, forCellReuseIdentifier: "row")
+        table.register(ValueCell.self, forCellReuseIdentifier: "value")
         table.register(MenuCell.self, forCellReuseIdentifier: "menu")
         table.register(SliderCell.self, forCellReuseIdentifier: "slider")
 
@@ -139,6 +144,7 @@ final class DemoViewController: UIViewController {
         badgeView.onStateChange = nil
         badgeView.removeFromSuperview()
         badge = nil
+        showsBadge = false
         badgeView = LusterUIView(source: settings.source, appearance: settings.appearance)
         prepare(badgeView)
         view.insertSubview(badgeView, at: 0)
@@ -179,6 +185,7 @@ final class DemoViewController: UIViewController {
             status.text = "minting…"
         case .ready(let badge):
             self.badge = badge
+            showsBadge = true
             let ms = Date().timeIntervalSince(started) * 1000
             status.text = String(
                 format: "ready %@ · %.0f ms · longest frame gap %.0f ms",
@@ -186,6 +193,7 @@ final class DemoViewController: UIViewController {
         case .failed(let error):
             spinner.stopAnimating()
             failure.show(error)
+            if showsBadge { showNote(Feedback.failed(error)) }
             status.text = "failed: \(error)"
         }
         table.reconfigureRows(at: table.indexPathsForVisibleRows ?? [])
@@ -193,10 +201,33 @@ final class DemoViewController: UIViewController {
 
     // MARK: The SVG and the GLB
 
-    private func openSVG() {
+    /// Whether the file being picked is the back's logo, not the badge.
+    private var picksBackLogo = false
+
+    private func openSVG(forBackLogo: Bool = false) {
+        picksBackLogo = forBackLogo
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.svg], asCopy: true)
         picker.delegate = self
         present(picker, animated: true)
+    }
+
+    /// Asks for the back's text, engraved once it is done.
+    private func editBackText() {
+        let alert = UIAlertController(
+            title: DemoBackText.title, message: DemoBackText.hint, preferredStyle: .alert)
+        alert.addTextField { [settings] field in
+            field.text = settings.backText
+            field.placeholder = DemoBackText.example
+            field.autocorrectionType = .no
+            field.clearButtonMode = .whileEditing
+        }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        let done = UIAlertAction(title: "OK", style: .default) { [weak self, weak alert] _ in
+            self?.settings.backText = DemoBackText.plain(alert?.textFields?.first?.text ?? "")
+        }
+        alert.addAction(done)
+        alert.preferredAction = done
+        present(alert, animated: true)
     }
 
     /// Writes the badge out, then asks where to save it.
@@ -292,7 +323,7 @@ extension DemoViewController: UIDocumentPickerDelegate, UIAdaptivePresentationCo
         if exporting != nil {
             exportEnded(saved: true)
         } else if let url = urls.first {
-            settings.open(url)
+            if picksBackLogo { settings.openBackLogo(url) } else { settings.open(url) }
         }
     }
 
@@ -313,20 +344,15 @@ extension DemoViewController: UITableViewDataSource, UITableViewDelegate {
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         switch rows[indexPath.row] {
         case .open:
-            let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: indexPath)
-            var content = UIListContentConfiguration.valueCell()
-            content.image = UIImage(systemName: DemoMenu.openSymbol)
-            content.text = DemoMenu.openTitle
-            content.secondaryText = settings.sourceTitle
-            cell.contentConfiguration = content
-            cell.accessoryType = .disclosureIndicator
-            cell.accessibilityIdentifier = DemoMenu.openTitle
+            let cell = tableView.dequeueReusableCell(withIdentifier: "value", for: indexPath)
+            (cell as? ValueCell)?.show(
+                DemoMenu.openSymbol, DemoMenu.openTitle, settings.sourceTitle)
             return cell
         case .menu(let menu):
             let cell = tableView.dequeueReusableCell(withIdentifier: "menu", for: indexPath)
             (cell as? MenuCell)?.show(menu, settings: settings) { [weak self] item in
                 guard let self else { return }
-                item.apply(&settings)
+                if item.opensFile { openSVG(forBackLogo: true) } else { item.apply(&settings) }
             }
             return cell
         case .slider(let slider):
@@ -334,6 +360,11 @@ extension DemoViewController: UITableViewDataSource, UITableViewDelegate {
             (cell as? SliderCell)?.show(slider, settings: settings) { [weak self] in
                 self?.settings[keyPath: slider.value] = $0
             }
+            return cell
+        case .backText:
+            let cell = tableView.dequeueReusableCell(withIdentifier: "value", for: indexPath)
+            (cell as? ValueCell)?.show(
+                DemoBackText.symbol, DemoBackText.title, DemoBackText.current(settings))
             return cell
         case .export:
             let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: indexPath)
@@ -354,7 +385,7 @@ extension DemoViewController: UITableViewDataSource, UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, shouldHighlightRowAt indexPath: IndexPath) -> Bool {
         switch rows[indexPath.row] {
-        case .open, .export: true
+        case .open, .backText, .export: true
         case .menu, .slider: false
         }
     }
@@ -363,6 +394,7 @@ extension DemoViewController: UITableViewDataSource, UITableViewDelegate {
         tableView.deselectRow(at: indexPath, animated: true)
         switch rows[indexPath.row] {
         case .open: openSVG()
+        case .backText: editBackText()
         case .export: export()
         case .menu, .slider: break
         }
@@ -404,6 +436,56 @@ private final class FailureView: UIStackView {
     }
 }
 
+/// A row that opens something: its name, and at the end what is set and a
+/// chevron. A list's own value cell puts a long value on a line below the name.
+private final class ValueCell: UITableViewCell {
+    /// Only shows: the tap is the row's.
+    private let value = UIButton(configuration: .plain())
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        value.isUserInteractionEnabled = false
+        // Read with the row, as its value.
+        value.isAccessibilityElement = false
+        accessoryView = value
+        accessibilityTraits = .button
+    }
+
+    required init?(coder: NSCoder) { fatalError("made in code") }
+
+    func show(_ symbol: String, _ title: String, _ current: String) {
+        var content = UIListContentConfiguration.cell()
+        content.image = UIImage(systemName: symbol)
+        content.text = title
+        contentConfiguration = content
+        accessibilityIdentifier = title
+        accessibilityLabel = title
+        accessibilityValue = current
+        value.showValue(current, symbol: "chevron.right", color: .secondaryLabel)
+    }
+}
+
+extension UIButton {
+    /// Shows a row's value with the mark of what a tap does, at the row's end
+    /// and no wider than leaves room for the name: a file's name can be long.
+    fileprivate func showValue(_ value: String, symbol: String, color: UIColor? = nil) {
+        // A whole configuration, so the size below is the new title's.
+        var configuration = UIButton.Configuration.plain()
+        configuration.title = value
+        configuration.titleLineBreakMode = .byTruncatingMiddle
+        configuration.baseForegroundColor = color
+        configuration.image = UIImage(
+            systemName: symbol,
+            withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote))
+        configuration.imagePlacement = .trailing
+        configuration.imagePadding = 4
+        configuration.contentInsets.trailing = 0
+        self.configuration = configuration
+        frame.size = intrinsicContentSize
+        frame.size.width = min(frame.width, 180)
+    }
+}
+
 /// A menu's row: its name, and a button at the end showing the choice that is
 /// set and offering the others.
 private final class MenuCell: UITableViewCell {
@@ -429,18 +511,8 @@ private final class MenuCell: UITableViewCell {
                     pick(item)
                 }
             })
-        // A whole configuration, so the size below is the new title's.
-        var configuration = UIButton.Configuration.plain()
-        configuration.title = menu.current(settings)
-        configuration.image = UIImage(
-            systemName: "chevron.up.chevron.down",
-            withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote))
-        configuration.imagePlacement = .trailing
-        configuration.imagePadding = 4
-        configuration.contentInsets.trailing = 0
-        button.configuration = configuration
+        button.showValue(menu.current(settings), symbol: "chevron.up.chevron.down")
         button.accessibilityIdentifier = menu.title
-        button.frame.size = button.intrinsicContentSize
     }
 }
 

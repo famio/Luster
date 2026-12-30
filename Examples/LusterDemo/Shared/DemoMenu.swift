@@ -76,7 +76,36 @@ struct DemoSettings: Equatable {
     /// seen as an app would show it, coming on at its resting pose.
     var entrancePicks = 0
 
-    var options: LusterOptions { LusterOptions(metalLines: metalLines) }
+    /// The logo engraved on the badge's back, if any, and what its row calls
+    /// it.
+    var backLogo: LusterSource?
+    var backLogoTitle = DemoSettings.noLogo
+    /// How many times its usual size it is.
+    var backLogoScale: Float = 1
+    /// The text engraved on the back; empty, there is none.
+    var backText = ""
+    /// How many times its usual size it is.
+    var backTextScale: Float = 1
+    /// Whether the text comes before the logo rather than after it.
+    var backTextFirst = false
+    /// Whether the two are one under the other or side by side.
+    var backArrangement = LusterArrangement.automatic
+
+    /// What the Back logo row shows when there is none.
+    static let noLogo = "None"
+
+    /// What is engraved on the badge's back.
+    var back: LusterBack {
+        var parts: [LusterBackPart] = []
+        if let backLogo { parts.append(.logo(backLogo, scale: backLogoScale)) }
+        if !backText.isEmpty { parts.append(.text(backText, scale: backTextScale)) }
+        // Nothing to arrange: the badge is the one with a plain back.
+        guard !parts.isEmpty else { return LusterBack() }
+        if backTextFirst { parts.reverse() }
+        return LusterBack(parts, arrangement: backArrangement)
+    }
+
+    var options: LusterOptions { LusterOptions(metalLines: metalLines, back: back) }
 
     /// Puts `source` on the badge, under `title`.
     mutating func show(_ source: LusterSource, titled title: String) {
@@ -87,6 +116,12 @@ struct DemoSettings: Equatable {
     /// Puts a file the user picked on the badge, under its name.
     mutating func open(_ url: URL) {
         show(.url(url), titled: url.deletingPathExtension().lastPathComponent)
+    }
+
+    /// Engraves a file the user picked on the badge's back.
+    mutating func openBackLogo(_ url: URL) {
+        backLogo = .url(url)
+        backLogoTitle = url.deletingPathExtension().lastPathComponent
     }
 }
 
@@ -100,17 +135,23 @@ struct DemoMenu: Identifiable {
         let title: String
         let isOn: (DemoSettings) -> Bool
         let apply: (inout DemoSettings) -> Void
+        /// Whether picking it asks for a file, which is then what is set,
+        /// rather than applying a value.
+        var opensFile = false
         var id: String { title }
     }
 
     let title: String
     let symbol: String
     let items: [Item]
+    /// What the menu's row shows, where that is not the title of the choice
+    /// that is set.
+    var value: ((DemoSettings) -> String)?
     var id: String { title }
 
     /// What the menu's row shows: the choice that is set.
     func current(_ settings: DemoSettings) -> String {
-        items.first { $0.isOn(settings) }?.title ?? "—"
+        value?(settings) ?? items.first { $0.isOn(settings) }?.title ?? "—"
     }
 
     /// The row before the menus, which opens an SVG file: `source`.
@@ -154,6 +195,39 @@ struct DemoMenu: Identifiable {
                     $0.entrancePicks += 1
                 })
         })
+
+    /// A sample mark, or a file of the user's own.
+    @MainActor static let backLogo = DemoMenu(
+        title: "Back logo", symbol: "seal",
+        items: ([(DemoSettings.noLogo, nil), ("Star", star)] as [(String, LusterSource?)]).map {
+            name, logo in
+            Item(
+                title: name, isOn: { $0.backLogo == logo },
+                apply: {
+                    $0.backLogo = logo
+                    $0.backLogoTitle = name
+                })
+        } + [
+            Item(
+                title: "Open SVG…", isOn: { $0.backLogo != nil && $0.backLogo != star },
+                apply: { _ in }, opensFile: true)
+        ],
+        value: \.backLogoTitle)
+
+    private static let star = LusterSource.svg(
+        """
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polygon points="12,1 \
+        14.8,8.1 22.5,8.6 16.6,13.5 18.5,20.9 12,16.8 5.5,20.9 7.4,13.5 1.5,8.6 9.2,8.1"/></svg>
+        """)
+
+    /// Which of the logo and the text comes first.
+    @MainActor static let backOrder = choices(
+        "Back order", "arrow.up.arrow.down", \.backTextFirst,
+        [("Logo first", false), ("Text first", true)])
+
+    @MainActor static let backArrangement = choices(
+        "Back arrangement", "rectangle.split.1x2", \.backArrangement,
+        [("Automatic", .automatic), ("Vertical", .vertical), ("Horizontal", .horizontal)])
 
     @MainActor private static func choices<Value: Equatable>(
         _ title: String, _ symbol: String,
@@ -226,6 +300,20 @@ struct DemoSlider: Identifiable {
         value: \.entranceDuration, reset: Float(LusterView.entranceDuration),
         describe: { String(format: "%.1f s", $0) })
 
+    /// Times the size the logo usually has on the badge.
+    @MainActor static let backLogoScale = backScale("Back logo scale", \.backLogoScale)
+
+    /// Times the size the text usually has on the badge.
+    @MainActor static let backTextScale = backScale("Back text scale", \.backTextScale)
+
+    @MainActor private static func backScale(
+        _ title: String, _ value: WritableKeyPath<DemoSettings, Float>
+    ) -> DemoSlider {
+        DemoSlider(
+            title: title, symbol: "arrow.up.left.and.arrow.down.right", range: 0.1...3, step: 0.1,
+            value: value, reset: 1, describe: { String(format: "%.1f", $0) })
+    }
+
     /// Whether `value` is off the one the ↺ puts back, by more than the
     /// slider's steps can miss it.
     func isMoved(_ value: Float) -> Bool { abs(value - reset) > step / 2 }
@@ -236,11 +324,33 @@ struct DemoSlider: Identifiable {
     }
 }
 
+/// The row that sets what is engraved on the badge's back as text, in a dialog.
+enum DemoBackText {
+    static let title = "Back text"
+    static let symbol = "textformat"
+    /// What the dialog's empty field shows.
+    static let example = "2026.12.29"
+    static let hint = "ASCII characters and 年月日, at most 100. Leave it empty for no text."
+
+    /// `typed` with the quotes and dashes the keyboard makes of the plain ones
+    /// put back: only ASCII can be engraved.
+    static func plain(_ typed: String) -> String {
+        typed.replacing(/[‘’]/, with: "'").replacing(/[“”]/, with: "\"")
+            .replacing("—", with: "--").replacing("–", with: "-")
+    }
+
+    /// What the row shows.
+    static func current(_ settings: DemoSettings) -> String {
+        settings.backText.isEmpty ? "None" : settings.backText
+    }
+}
+
 /// The demo's table, top to bottom.
 enum DemoRow: Identifiable {
     case open
     case menu(DemoMenu)
     case slider(DemoSlider)
+    case backText
     case export
 
     var id: String {
@@ -248,6 +358,7 @@ enum DemoRow: Identifiable {
         case .open: DemoMenu.openTitle
         case .menu(let menu): menu.title
         case .slider(let slider): slider.title
+        case .backText: DemoBackText.title
         case .export: DemoMenu.exportTitle
         }
     }
@@ -256,6 +367,8 @@ enum DemoRow: Identifiable {
         .open, .menu(DemoMenu.lines), .menu(DemoMenu.metal), .menu(DemoMenu.light),
         .slider(.lightingExposure), .slider(.lightingRotation), .slider(.grayscale),
         .slider(.restingTilt), .slider(.restingSpin), .slider(.autoRotationSpeed),
-        .menu(DemoMenu.intro), .slider(.entranceDuration), .export,
+        .menu(DemoMenu.intro), .slider(.entranceDuration),
+        .menu(DemoMenu.backLogo), .slider(.backLogoScale), .backText, .slider(.backTextScale),
+        .menu(DemoMenu.backOrder), .menu(DemoMenu.backArrangement), .export,
     ]
 }

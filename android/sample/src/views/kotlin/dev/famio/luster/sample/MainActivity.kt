@@ -1,9 +1,13 @@
 package dev.famio.luster.sample
 
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.PopupMenu
@@ -12,6 +16,7 @@ import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -29,11 +34,12 @@ import kotlinx.coroutines.launch
  * `dev.famio.luster.LusterView` laid out in Android Views. The badge is above,
  * and below it a table of rows that open another source, set the metal lines,
  * the metal, the lighting and its exposure and rotation, the resting tilt and
- * spin, the auto rotation speed, the entrance and how long it takes, and export
- * the badge as a GLB. Picking an entrance puts a new badge view in the old
- * one's place, so it brings the badge on from the resting pose as a new view
- * does. The table scrolls down to the window's bottom edge, under the
- * navigation bar. A badge that cannot be made says why where it would be;
+ * spin, the auto rotation speed, the entrance and how long it takes, engrave a
+ * logo and a text on the back, and export the badge as a GLB. Picking an
+ * entrance puts a new badge view in the old one's place, so it brings the badge
+ * on from the resting pose as a new view does. The table scrolls down to the
+ * window's bottom edge, under the navigation bar. A badge that cannot be made
+ * says why where it would be, or in a toast while another is there;
  * `--ez status true` shows a status line under the table. See [Launch] for
  * what adb can set.
  */
@@ -42,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var badge: LusterView
     private lateinit var status: TextView
     private lateinit var sourceRow: View
+    private lateinit var backTextRow: View
     private lateinit var exportRow: View
     private val menuRows = mutableMapOf<DemoMenu, View>()
     private val sliderRows = mutableMapOf<DemoSlider, View>()
@@ -52,6 +59,9 @@ class MainActivity : AppCompatActivity() {
 
     /** The badge on screen, once it is ready: what the Export GLB row writes out. */
     private var ready: LusterBadge? = null
+
+    /** Whether the view has a badge up: one stays there while another is struck, and when that fails. */
+    private var showsBadge = false
     private var saving = false
     private val mintStatus = MintStatus()
 
@@ -61,6 +71,21 @@ class MainActivity : AppCompatActivity() {
                 val (bytes, name) = readSvg(this@MainActivity, uri)
                 badge.source = LusterSource.bytes(bytes)
                 documentTitle = name
+                update()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                status.text = getString(R.string.failed, error.message)
+                toast(R.string.open_failed, error.reason)
+            }
+        }
+    }
+
+    private val openBackLogo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) lifecycleScope.launch {
+            try {
+                val (bytes, name) = readSvg(this@MainActivity, uri)
+                settings = settings.copy(backLogo = BackLogo(name, LusterSource.bytes(bytes)))
                 update()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -148,6 +173,12 @@ class MainActivity : AppCompatActivity() {
                       DemoSlider.restingTilt, DemoSlider.restingSpin, DemoSlider.autoRotationSpeed)
         addMenuRows(table, DemoMenu.entrance)
         addSliderRows(table, DemoSlider.entranceDuration)
+        addMenuRows(table, DemoMenu.backLogo)
+        addSliderRows(table, DemoSlider.backLogoScale)
+        backTextRow = addRow(table, R.layout.row, getString(R.string.back_text), R.drawable.ic_text, "›")
+        backTextRow.setOnClickListener { editBackText() }
+        addSliderRows(table, DemoSlider.backTextScale)
+        addMenuRows(table, DemoMenu.backOrder, DemoMenu.backArrangement)
         exportRow = addRow(table, R.layout.row, "Export GLB", R.drawable.ic_export, null)
         exportRow.setOnClickListener {
             status.text = getString(R.string.saving, documentTitle)
@@ -173,6 +204,8 @@ class MainActivity : AppCompatActivity() {
             failureReason.text = failed?.error?.reason
             ready = (state as? LusterState.Ready)?.badge
             status.text = mintStatus.of(state)
+            if (state is LusterState.Ready) showsBadge = true
+            if (failed != null && showsBadge) toast(R.string.badge_failed_because, failed.error.reason)
             update()
         }
     }
@@ -197,6 +230,7 @@ class MainActivity : AppCompatActivity() {
         // Under the placeholder, as the old one was.
         frame.addView(badge, index, params)
         ready = null
+        showsBadge = false
         setUpBadge()
         // The settings before the document, so the first badge is struck and brought on with them.
         update()
@@ -265,7 +299,8 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Opens [menu]'s choices at the row's end, under what is set, with the one that is set checked.
-     * Any choice of the entrance's, the one already set too, puts a new badge view in.
+     * Any choice of the entrance's, the one already set too, puts a new badge view in; one that
+     * takes a file asks for it.
      */
     private fun showMenu(menu: DemoMenu, anchor: View) {
         val popup = PopupMenu(this, anchor, Gravity.END)
@@ -275,11 +310,46 @@ class MainActivity : AppCompatActivity() {
         // One choice of the group, shown as such.
         popup.menu.setGroupCheckable(0, true, true)
         popup.setOnMenuItemClickListener {
-            settings = menu.items[it.itemId].apply(settings)
-            if (menu === DemoMenu.entrance) replaceBadge() else update()
+            val item = menu.items[it.itemId]
+            if (item.opensFile) {
+                openBackLogo.launch(arrayOf("image/svg+xml"))
+            } else {
+                settings = item.apply(settings)
+                if (menu === DemoMenu.entrance) replaceBadge() else update()
+            }
             true
         }
         popup.show()
+    }
+
+    /** Asks for the text on the badge's back, engraved once it is done. */
+    private fun editBackText() {
+        val field = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setHint(R.string.back_text_example)
+            setText(settings.backText)
+            setSelection(text.length)
+        }
+        // In line with the dialog's own text.
+        val margin = (20 * resources.displayMetrics.density).toInt()
+        val frame = FrameLayout(this).apply {
+            setPadding(margin, 0, margin, 0)
+            addView(field)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.back_text)
+            .setMessage(R.string.back_text_hint)
+            .setView(frame)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                settings = settings.copy(backText = field.text.toString())
+                update()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        // Ready to type in.
+        field.requestFocus()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
     }
 
     /** [slider]'s SeekBar, with a stop for each of the Compose slider's. */
@@ -312,6 +382,7 @@ class MainActivity : AppCompatActivity() {
         badge.entranceDurationMillis = settings.entranceDurationMillis
 
         sourceRow.findViewById<TextView>(R.id.value).text = documentTitle
+        backTextRow.findViewById<TextView>(R.id.value).text = settings.backTextShown
         for ((menu, row) in menuRows) {
             row.findViewById<TextView>(R.id.value).text = menu.current(settings)
         }

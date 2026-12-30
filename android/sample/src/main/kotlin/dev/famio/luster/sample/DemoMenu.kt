@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.annotation.DrawableRes
 import dev.famio.luster.LusterAppearance
+import dev.famio.luster.LusterArrangement
+import dev.famio.luster.LusterBack
+import dev.famio.luster.LusterBackPart
 import dev.famio.luster.LusterColor
 import dev.famio.luster.LusterEntrance
 import dev.famio.luster.LusterLighting
@@ -11,6 +14,9 @@ import dev.famio.luster.LusterOptions
 import dev.famio.luster.LusterSource
 import dev.famio.luster.LusterView
 import java.util.Locale
+
+/** A logo for the badge's back, and what its row calls it. */
+data class BackLogo(val title: String, val source: LusterSource)
 
 /** Everything the demo's menus and sliders set. */
 data class DemoSettings(
@@ -41,11 +47,37 @@ data class DemoSettings(
     val entrance: LusterEntrance = LusterEntrance.NONE,
     /** How long an entrance takes, seconds. */
     val entranceDuration: Float = LusterView.entranceDurationMillis / 1000f,
+    /** The logo engraved on the badge's back, if any. */
+    val backLogo: BackLogo? = null,
+    /** How many times its usual size it is. */
+    val backLogoScale: Float = 1f,
+    /** The text engraved on the back; empty, there is none. */
+    val backText: String = "",
+    /** How many times its usual size it is. */
+    val backTextScale: Float = 1f,
+    /** Whether the text comes before the logo rather than after it. */
+    val backTextFirst: Boolean = false,
+    /** Whether the two are one under the other or side by side. */
+    val backArrangement: LusterArrangement = LusterArrangement.AUTOMATIC,
 ) {
     /** How long an entrance takes, milliseconds, as the views take it. */
     val entranceDurationMillis get() = Math.round(entranceDuration * 1000)
 
-    val options get() = LusterOptions(metalLines = metalLines)
+    /** What is engraved on the badge's back. */
+    val back: LusterBack get() {
+        val parts = listOfNotNull(
+            backLogo?.let { LusterBackPart.logo(it.source, backLogoScale) },
+            backText.ifEmpty { null }?.let { LusterBackPart.text(it, backTextScale) },
+        )
+        // Nothing to arrange: the badge is the one with a plain back.
+        if (parts.isEmpty()) return LusterBack()
+        return LusterBack(if (backTextFirst) parts.reversed() else parts, backArrangement)
+    }
+
+    /** What the Back text row shows. */
+    val backTextShown get() = backText.ifEmpty { "None" }
+
+    val options get() = LusterOptions(metalLines = metalLines, back = back)
 
     val appearance get() = LusterAppearance(
         metal, lighting.copy(exposure = lightingExposure, rotation = lightingRotation), grayscale)
@@ -64,15 +96,19 @@ class DemoMenu(
     val key: String,
     @param:DrawableRes val icon: Int,
     val items: List<Item>,
+    /** What the menu's row shows, where that is not the title of the choice that is set. */
+    private val value: ((DemoSettings) -> String)? = null,
 ) {
     class Item(
         val title: String,
         val isOn: (DemoSettings) -> Boolean,
         val apply: (DemoSettings) -> DemoSettings,
+        /** Whether picking it asks for a file, which is then what is set, rather than applying a value. */
+        val opensFile: Boolean = false,
     )
 
     /** What the menu's row shows: the choice that is set. */
-    fun current(settings: DemoSettings) = items.firstOrNull { it.isOn(settings) }?.title ?: "—"
+    fun current(settings: DemoSettings) = value?.invoke(settings) ?: items.firstOrNull { it.isOn(settings) }?.title ?: "—"
 
     companion object {
         val metalLines = choices(
@@ -108,8 +144,41 @@ class DemoMenu(
             ),
         )
 
+        private val star = BackLogo("Star", LusterSource.svg(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><polygon points=\"12,1 " +
+                "14.8,8.1 22.5,8.6 16.6,13.5 18.5,20.9 12,16.8 5.5,20.9 7.4,13.5 1.5,8.6 9.2,8.1\"/></svg>",
+        ))
+
+        /** A sample mark, or a file of the user's own. */
+        val backLogo = DemoMenu(
+            "Back logo", "backLogo", R.drawable.ic_logo,
+            listOf(
+                Item("None", isOn = { it.backLogo == null }, apply = { it.copy(backLogo = null) }),
+                Item("Star", isOn = { it.backLogo == star }, apply = { it.copy(backLogo = star) }),
+                Item("Open SVG…", isOn = { it.backLogo != null && it.backLogo != star }, apply = { it },
+                     opensFile = true),
+            ),
+            value = { it.backLogo?.title ?: "None" },
+        )
+
+        /** Which of the logo and the text comes first. */
+        val backOrder = choices(
+            "Back order", "backOrder", R.drawable.ic_order, { it.backTextFirst }, { copy(backTextFirst = it) },
+            listOf("Logo first" to false, "Text first" to true),
+        )
+
+        val backArrangement = choices(
+            "Back arrangement", "backArrangement", R.drawable.ic_arrangement,
+            { it.backArrangement }, { copy(backArrangement = it) },
+            listOf(
+                "Automatic" to LusterArrangement.AUTOMATIC,
+                "Vertical" to LusterArrangement.VERTICAL,
+                "Horizontal" to LusterArrangement.HORIZONTAL,
+            ),
+        )
+
         /** The menus, for adb to set by name; the table lays them out among the sliders. */
-        val all = listOf(metalLines, metal, lighting, entrance)
+        val all = listOf(metalLines, metal, lighting, entrance, backLogo, backOrder, backArrangement)
 
         private fun <T> choices(
             title: String,
@@ -215,8 +284,22 @@ class DemoSlider(
             { String.format(Locale.ROOT, "%.1f s", it) },
         )
 
+        /** Times the size the logo usually has on the badge. */
+        val backLogoScale = DemoSlider(
+            "Back logo scale", "backLogoScale", R.drawable.ic_scale, 0.1f..3f, 10, 1f,
+            { it.backLogoScale }, { copy(backLogoScale = it) },
+            { String.format(Locale.ROOT, "%.1f", it) },
+        )
+
+        /** Times the size the text usually has on the badge. */
+        val backTextScale = DemoSlider(
+            "Back text scale", "backTextScale", R.drawable.ic_scale, 0.1f..3f, 10, 1f,
+            { it.backTextScale }, { copy(backTextScale = it) },
+            { String.format(Locale.ROOT, "%.1f", it) },
+        )
+
         val all = listOf(lightingExposure, lightingRotation, grayscale, restingTilt, restingSpin, autoRotationSpeed,
-                         entranceDuration)
+                         entranceDuration, backLogoScale, backTextScale)
 
         private fun radians(value: Float) = String.format(Locale.ROOT, "%+.2f rad", value)
     }
@@ -237,7 +320,8 @@ class DemoSlider(
  * slider is set the same way with a number, on its nearest stop:
  * `--ef autoRotationSpeed 0.5` turns the badge on its own at that speed,
  * radians a second, and `lightingExposure`, `lightingRotation`, `grayscale`, `restingTilt`,
- * `restingSpin` and `entranceDuration` are set alike. `--ez status true` shows the status line under the table.
+ * `restingSpin`, `entranceDuration`, `backLogoScale` and `backTextScale` are set alike. `--es backText 2026.12.29`
+ * engraves a text on the badge's back. `--ez status true` shows the status line under the table.
  */
 data class Launch(
     val bare: Boolean,
@@ -270,6 +354,7 @@ data class Launch(
                 val item = menu.items.firstOrNull { it.title.equals(wanted, ignoreCase = true) } ?: continue
                 settings = item.apply(settings)
             }
+            intent.getStringExtra("backText")?.let { settings = settings.copy(backText = it) }
             for (slider in DemoSlider.all) {
                 if (!intent.hasExtra(slider.key)) continue
                 settings = slider.apply(settings, intent.getFloatExtra(slider.key, slider.get(settings)))

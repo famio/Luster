@@ -88,6 +88,14 @@ final class InteractionTests: XCTestCase {
         saveAndDismiss(app, glb: app.buttons.matching(identifier: "Export GLB").firstMatch)
     }
 
+    /// A text typed in the Back text row's dialog is engraved on the back.
+    func testATextIsEngravedOnTheBack() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-status"]
+        app.launch()
+        engraveTheBack(app, row: app.buttons.matching(identifier: "Back text").firstMatch)
+    }
+
     /// Without `-status` there is no status line, and an SVG that cannot be
     /// had says so where the badge would be.
     func testAFailureShowsInTheBadgesPlace() throws {

@@ -60,4 +60,4 @@ final still = await LusterSnapshot.image(badge, pixelSize: 256); // ui.Image
 ```
 
 `lib/main.dart` is the full demo: open an SVG, pick the lines, the metal and the
-light, and save a GLB.
+light, engrave the back, and save a GLB.
