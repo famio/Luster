@@ -34,10 +34,11 @@ import kotlinx.coroutines.launch
  * and below it a table of rows that open another source, set the metal lines,
  * the metal, the lighting and its exposure and rotation, the resting tilt and
  * spin, the auto rotation speed, the entrance and how long it takes, engrave a
- * logo and a text on the back, and export the badge as a GLB. Picking an entrance puts a new badge view in the old
- * one's place, so it brings the badge on from the resting pose as a new view
- * does. The table scrolls down to the window's bottom edge, under the
- * navigation bar. A badge that cannot be made says why where it would be;
+ * logo and a text on the back, and export the badge as a GLB. Picking an
+ * entrance puts a new badge view in the old one's place, so it brings the badge
+ * on from the resting pose as a new view does. The table scrolls down to the
+ * window's bottom edge, under the navigation bar. A badge that cannot be made
+ * says why where it would be, or in a toast while another is there;
  * `--ez status true` shows a status line under the table. See [Launch] for
  * what adb can set.
  */
@@ -57,6 +58,9 @@ class MainActivity : AppCompatActivity() {
 
     /** The badge on screen, once it is ready: what the Export GLB row writes out. */
     private var ready: LusterBadge? = null
+
+    /** Whether the view has a badge up: one stays there while another is struck, and when that fails. */
+    private var showsBadge = false
     private var saving = false
     private val mintStatus = MintStatus()
 
@@ -199,6 +203,8 @@ class MainActivity : AppCompatActivity() {
             failureReason.text = failed?.error?.reason
             ready = (state as? LusterState.Ready)?.badge
             status.text = mintStatus.of(state)
+            if (state is LusterState.Ready) showsBadge = true
+            if (failed != null && showsBadge) toast(R.string.badge_failed_because, failed.error.reason)
             update()
         }
     }
@@ -223,6 +229,7 @@ class MainActivity : AppCompatActivity() {
         // Under the placeholder, as the old one was.
         frame.addView(badge, index, params)
         ready = null
+        showsBadge = false
         setUpBadge()
         // The settings before the document, so the first badge is struck and brought on with them.
         update()
@@ -317,7 +324,7 @@ class MainActivity : AppCompatActivity() {
     /** Asks for the text on the badge's back, engraved once it is done. */
     private fun editBackText() {
         val field = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_TEXT
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setHint(R.string.back_text_example)
             setText(settings.backText)
             setSelection(text.length)

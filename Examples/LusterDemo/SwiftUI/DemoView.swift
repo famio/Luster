@@ -4,9 +4,10 @@ import UniformTypeIdentifiers
 
 /// The demo: the badge above, drawn by `LusterView`, and below it a table of
 /// rows that open an SVG, set the lines, the metal, the light, the pose, the
-/// entrance, the turning and the back's engraving, and save the badge as a GLB. A badge that cannot
-/// be made says why in its place, and a save in a passing note; the status
-/// line is there with `-status`. The UIKit app is the same with
+/// entrance, the turning and the back's engraving, and save the badge as a
+/// GLB. A badge that cannot be made says why in its place, or in a passing
+/// note while another is there, and so does a save; the status line is there
+/// with `-status`. The UIKit app is the same with
 /// `LusterUIView`.
 struct DemoView: View {
     @State private var settings = DemoSettings()
@@ -16,6 +17,9 @@ struct DemoView: View {
     @State private var importsBackLogo = false
     /// The badge on screen, once it is ready: what the GLB row writes out.
     @State private var badge: LusterBadge?
+    /// Whether the view has a badge up: one stays there while another is
+    /// struck, and when that fails.
+    @State private var showsBadge = false
     @State private var glb: GLBFile?
     @State private var exporting = false
     @State private var monitor = FrameMonitor()
@@ -45,6 +49,7 @@ struct DemoView: View {
             }
             // Made anew for each entrance picked, to come on as in an app.
             .id(settings.entrancePicks)
+            .onChange(of: settings.entrancePicks) { showsBadge = false }
             // A square as wide as the window (as tall as it, in landscape);
             // the table scrolls in what is left.
             .aspectRatio(1, contentMode: .fit)
@@ -149,11 +154,14 @@ struct DemoView: View {
             status = "minting…"
         case .ready(let badge):
             self.badge = badge
+            showsBadge = true
             let ms = Date().timeIntervalSince(started) * 1000
             status = String(
                 format: "ready %@ · %.0f ms · longest frame gap %.0f ms",
                 String(badge.designKey.prefix(6)), ms, monitor.longestGap)
-        case .failed(let error): status = "failed: \(error)"
+        case .failed(let error):
+            status = "failed: \(error)"
+            if showsBadge { note = Feedback.failed(error) }
         }
     }
 
@@ -188,7 +196,8 @@ struct FailureView: View {
 /// The demo's settings as a table, a row for each: the row that opens an SVG,
 /// showing the one on the badge, then a row for each menu, showing what it
 /// has set and opening its choices, for each slider, and for the back's text,
-/// which a dialog sets, then the row that saves a GLB. The rows scroll when there is not room for them all.
+/// which a dialog sets, then the row that saves a GLB. The rows scroll when
+/// there is not room for them all.
 struct DemoMenuTable: View {
     @Binding var settings: DemoSettings
     let open: () -> Void
@@ -254,7 +263,7 @@ struct DemoMenuTable: View {
             TextField(DemoBackText.example, text: $backTextDraft)
                 .autocorrectionDisabled()
             Button("Cancel", role: .cancel) {}
-            Button("OK") { settings.backText = backTextDraft }
+            Button("OK") { settings.backText = DemoBackText.plain(backTextDraft) }
         } message: {
             Text(DemoBackText.hint)
         }

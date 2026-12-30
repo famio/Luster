@@ -99,6 +99,8 @@ struct DemoSettings: Equatable {
         var parts: [LusterBackPart] = []
         if let backLogo { parts.append(.logo(backLogo, scale: backLogoScale)) }
         if !backText.isEmpty { parts.append(.text(backText, scale: backTextScale)) }
+        // Nothing to arrange: the badge is the one with a plain back.
+        guard !parts.isEmpty else { return LusterBack() }
         if backTextFirst { parts.reverse() }
         return LusterBack(parts, arrangement: backArrangement)
     }
@@ -329,6 +331,13 @@ enum DemoBackText {
     /// What the dialog's empty field shows.
     static let example = "2026.12.29"
     static let hint = "ASCII characters and 年月日, at most 100. Leave it empty for no text."
+
+    /// `typed` with the quotes and dashes the keyboard makes of the plain ones
+    /// put back: only ASCII can be engraved.
+    static func plain(_ typed: String) -> String {
+        typed.replacing(/[‘’]/, with: "'").replacing(/[“”]/, with: "\"")
+            .replacing("—", with: "--").replacing("–", with: "-")
+    }
 
     /// What the row shows.
     static func current(_ settings: DemoSettings) -> String {

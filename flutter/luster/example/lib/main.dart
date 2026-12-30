@@ -280,6 +280,8 @@ class _DemoPageState extends State<DemoPage> {
       if (backLogo.source case final logo?) LusterBackPart.logo(logo, scale: backLogoScale),
       if (backText.isNotEmpty) LusterBackPart.text(backText, scale: backTextScale),
     ];
+    // Nothing to arrange: the badge is the one with a plain back.
+    if (parts.isEmpty) return const LusterBack([]);
     return LusterBack(
       backTextFirst ? parts.reversed.toList() : parts,
       arrangement: backArrangement,
@@ -294,6 +296,10 @@ class _DemoPageState extends State<DemoPage> {
 
   /// The badge on screen, once it is ready: what the Export GLB row writes out.
   LusterBadge? badge;
+
+  /// Whether the view has a badge up: one stays there while another is
+  /// struck, and when that fails.
+  bool showsBadge = false;
   bool exporting = false;
   Duration longestFrame = Duration.zero;
   Duration? lastFrame;
@@ -424,7 +430,16 @@ class _DemoPageState extends State<DemoPage> {
     }
   }
 
-  void _onState(LusterState state) => setState(() {
+  void _onState(LusterState state) {
+    _setStatus(state);
+    if (state is LusterReady) showsBadge = true;
+    // With no badge up, the badge's place says it.
+    if (state is LusterFailed && showsBadge) {
+      _tell("Couldn't make a badge: ${_reason(state.error)}");
+    }
+  }
+
+  void _setStatus(LusterState state) => setState(() {
     badge = null;
     minting = state is LusterMinting;
     switch (state) {
@@ -588,6 +603,7 @@ class _DemoPageState extends State<DemoPage> {
                                   entrancesPicked++;
                                   // The badge it is over goes with the view.
                                   badge = null;
+                                  showsBadge = false;
                                 }),
                               ),
                               SliderRow(
@@ -740,6 +756,9 @@ class _BackTextDialogState extends State<BackTextDialog> {
           controller: field,
           autofocus: true,
           autocorrect: false,
+          // Only ASCII can be engraved.
+          smartDashesType: SmartDashesType.disabled,
+          smartQuotesType: SmartQuotesType.disabled,
           decoration: const InputDecoration(hintText: '2026.12.29'),
           onSubmitted: (_) => _done(),
         ),

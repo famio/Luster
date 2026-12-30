@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -72,10 +74,9 @@ import kotlinx.coroutines.launch
  * source, set the metal lines, the metal, the lighting and its exposure and
  * rotation, the resting tilt and spin, the auto rotation speed, the entrance
  * and how long it takes, engrave a logo and a text on the back, and export the
- * badge as a GLB. Picking an entrance
- * makes the badge view again, so it brings the badge on from the resting pose
- * as a new view does. A badge that cannot be made says why where it would be.
- * The table scrolls down to the window's bottom edge, under the navigation bar.
+ * badge as a GLB. Picking an entrance makes the badge view again, so it brings
+ * the badge on from the resting pose as a new view does. A badge that cannot be
+ * made says why where it would be, or in a toast while another is there. The table scrolls down to the window's bottom edge, under the navigation bar.
  * With [showStatus], a status line under the table says what the badge reports,
  * and how long a mint took.
  */
@@ -86,6 +87,8 @@ fun Demo(state: DemoState, dark: Boolean, showStatus: Boolean, modifier: Modifie
     var status by remember { mutableStateOf("idle") }
     /** The badge on screen, once it is ready: what the Export GLB row writes out. */
     var ready by remember { mutableStateOf<LusterBadge?>(null) }
+    /** Whether the view has a badge up: one stays there while another is struck, and when that fails. */
+    var showsBadge by remember(state.entrancesPicked) { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val mintStatus = remember { MintStatus() }
     DisposableEffect(mintStatus) {
@@ -173,6 +176,10 @@ fun Demo(state: DemoState, dark: Boolean, showStatus: Boolean, modifier: Modifie
                 onStateChange = {
                     ready = (it as? LusterState.Ready)?.badge
                     status = mintStatus.of(it)
+                    if (it is LusterState.Ready) showsBadge = true
+                    if (it is LusterState.Failed && showsBadge) {
+                        context.toast(R.string.badge_failed_because, it.error.reason)
+                    }
                 },
             )
         }
@@ -276,7 +283,7 @@ private fun TableRow(
              modifier = Modifier.size(22.dp))
         Text(title, Modifier.padding(start = 14.dp).weight(1f), color = foreground, fontSize = 16.sp)
         if (value != null) {
-            Text(value, color = Color(0xFF8E8E93), fontSize = 16.sp, maxLines = 1,
+            Text(value, Modifier.widthIn(max = 180.dp), color = Color(0xFF8E8E93), fontSize = 16.sp, maxLines = 1,
                  overflow = TextOverflow.Ellipsis)
         }
         if (accessory != null) {
@@ -349,6 +356,7 @@ private fun BackTextRow(state: DemoState, foreground: Color) {
                         onValueChange = { draft = it },
                         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                         placeholder = { Text(stringResource(R.string.back_text_example)) },
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                         singleLine = true,
                     )
                 }

@@ -69,6 +69,8 @@ data class DemoSettings(
             backLogo?.let { LusterBackPart.logo(it.source, backLogoScale) },
             backText.ifEmpty { null }?.let { LusterBackPart.text(it, backTextScale) },
         )
+        // Nothing to arrange: the badge is the one with a plain back.
+        if (parts.isEmpty()) return LusterBack()
         return LusterBack(if (backTextFirst) parts.reversed() else parts, backArrangement)
     }
 

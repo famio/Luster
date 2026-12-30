@@ -2,6 +2,8 @@
 <resources>
     <!-- Where the badge would be, when it could not be made. -->
     <string name="badge_failed">Couldn\'t make a badge</string>
+    <!-- The same in a toast, while the badge before it stays on screen. -->
+    <string name="badge_failed_because">Couldn\'t make a badge: %1$s</string>
     <!-- What saving the GLB or opening an SVG came to, in a toast. -->
     <string name="saved">Saved %1$s.glb (%2$d KB)</string>
     <string name="save_cancelled">Not saved</string>

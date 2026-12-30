@@ -4,9 +4,10 @@ import UniformTypeIdentifiers
 
 /// The demo: the badge above, drawn by `LusterUIView`, and below it a table of
 /// rows that open an SVG, set the lines, the metal, the light, the pose, the
-/// entrance, the turning and the back's engraving, and save the badge as a GLB. A badge that cannot
-/// be made says why in its place, and a save in a passing note; the status
-/// line is there with `-status`. The SwiftUI app is the same with
+/// entrance, the turning and the back's engraving, and save the badge as a
+/// GLB. A badge that cannot be made says why in its place, or in a passing
+/// note while another is there, and so does a save; the status line is there
+/// with `-status`. The SwiftUI app is the same with
 /// `LusterView`.
 final class DemoViewController: UIViewController {
     private var settings: DemoSettings {
@@ -24,6 +25,9 @@ final class DemoViewController: UIViewController {
     private let status = UILabel()
     /// The badge on screen, once it is ready: what the GLB row writes out.
     private var badge: LusterBadge?
+    /// Whether the view has a badge up: one stays there while another is
+    /// struck, and when that fails.
+    private var showsBadge = false
     private let monitor = FrameMonitor()
     private var started = Date()
 
@@ -139,6 +143,7 @@ final class DemoViewController: UIViewController {
         badgeView.onStateChange = nil
         badgeView.removeFromSuperview()
         badge = nil
+        showsBadge = false
         badgeView = LusterUIView(source: settings.source, appearance: settings.appearance)
         prepare(badgeView)
         view.insertSubview(badgeView, at: 0)
@@ -179,6 +184,7 @@ final class DemoViewController: UIViewController {
             status.text = "minting…"
         case .ready(let badge):
             self.badge = badge
+            showsBadge = true
             let ms = Date().timeIntervalSince(started) * 1000
             status.text = String(
                 format: "ready %@ · %.0f ms · longest frame gap %.0f ms",
@@ -186,6 +192,7 @@ final class DemoViewController: UIViewController {
         case .failed(let error):
             spinner.stopAnimating()
             failure.show(error)
+            if showsBadge { showNote(Feedback.failed(error)) }
             status.text = "failed: \(error)"
         }
         table.reconfigureRows(at: table.indexPathsForVisibleRows ?? [])
@@ -215,7 +222,7 @@ final class DemoViewController: UIViewController {
         }
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         let done = UIAlertAction(title: "OK", style: .default) { [weak self, weak alert] _ in
-            self?.settings.backText = alert?.textFields?.first?.text ?? ""
+            self?.settings.backText = DemoBackText.plain(alert?.textFields?.first?.text ?? "")
         }
         alert.addAction(done)
         alert.preferredAction = done
@@ -472,6 +479,7 @@ private final class MenuCell: UITableViewCell {
         // A whole configuration, so the size below is the new title's.
         var configuration = UIButton.Configuration.plain()
         configuration.title = menu.current(settings)
+        configuration.titleLineBreakMode = .byTruncatingMiddle
         configuration.image = UIImage(
             systemName: "chevron.up.chevron.down",
             withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote))
@@ -480,7 +488,9 @@ private final class MenuCell: UITableViewCell {
         configuration.contentInsets.trailing = 0
         button.configuration = configuration
         button.accessibilityIdentifier = menu.title
+        // A logo's file name can be longer than the row has room for.
         button.frame.size = button.intrinsicContentSize
+        button.frame.size.width = min(button.frame.width, 180)
     }
 }
 

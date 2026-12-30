@@ -27,6 +27,12 @@ enum Feedback {
         }
     }
 
+    /// What the passing note says when the badge on screen stays because no
+    /// other could be made.
+    static func failed(_ error: any Error) -> String {
+        "\(failureTitle): \(describe(error))"
+    }
+
     /// What the passing note says once `bytes` are saved as `name`.
     static func saved(_ bytes: Data, as name: String) -> String {
         "Saved \(name).glb (\(bytes.count / 1024) KB)"
