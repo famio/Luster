@@ -1334,7 +1334,7 @@ public struct Finish: Equatable, Hashable {
     public var plated: Bool
     /**
      * What Filament is given in place of `roughness`: its image-based
-     * light blurs a reflection more than RealityKit's at the same value.
+     * light blurs the reverse more than RealityKit's at the same value.
      */
     public var filamentRoughness: Float
 
@@ -1351,7 +1351,7 @@ public struct Finish: Equatable, Hashable {
          */plated: Bool, 
         /**
          * What Filament is given in place of `roughness`: its image-based
-         * light blurs a reflection more than RealityKit's at the same value.
+         * light blurs the reverse more than RealityKit's at the same value.
          */filamentRoughness: Float) {
         self.metallic = metallic
         self.roughness = roughness
@@ -3328,7 +3328,8 @@ public func fieldOfView(width: Float, height: Float, aspect: Float) -> Float  {
 /**
  * The roughness Filament gives the reverse in place of its finish's, by
  * how squarely it faces the camera, 1 head on and 0 edge on: its finish's
- * `filament_roughness` head on, going over to its `roughness` edge on.
+ * `filament_roughness` head on, going over to one rougher than its
+ * `roughness` edge on.
  */
 public func filamentBackRoughness(headOn: Float, edgeOn: Float, facing: Float) -> Float  {
     return try!  FfiConverterFloat.lift(try! rustCall() {
@@ -3527,7 +3528,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_luster_ffi_checksum_func_field_of_view() != 17032) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_luster_ffi_checksum_func_filament_back_roughness() != 24491) {
+    if (uniffi_luster_ffi_checksum_func_filament_back_roughness() != 39020) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_luster_ffi_checksum_func_filament_calibration() != 46442) {

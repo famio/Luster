@@ -8,9 +8,11 @@
 //! License, Version 2.0 (THIRD_PARTY_NOTICES.md).
 //!
 //! The badge was matched against Filament's own blur, so this keeps to it, its
-//! peculiarities included: the same few samples a texel, turned by the same
-//! random numbers, read half a texel off. It differs in that rows are blurred
-//! side by side, that nothing is mirrored, and that it answers in half floats.
+//! peculiarities included: samples turned by the same random numbers and read
+//! half a texel off. It differs in that rows are blurred side by side, that
+//! nothing is mirrored, that it answers in half floats, that it takes more
+//! samples, and in the roughness each level is blurred for, which is the one
+//! Filament's shader reads that level at.
 
 use std::f32::consts::PI;
 
@@ -18,8 +20,9 @@ use crate::math;
 use crate::par::prelude::*;
 use crate::texture::{Texture, direction};
 
-/// How many samples are taken for a texel: Filament's default.
-const SAMPLES: usize = 8;
+/// How many samples are taken for a texel. Filament's default is 8, which
+/// leaves fine streaks in a reflection as sharp as the badge's edge gives.
+const SAMPLES: usize = 32;
 
 /// A cubemap as a GPU takes it: linear RGB in little-endian half floats.
 #[derive(Clone, Debug)]
@@ -40,9 +43,17 @@ pub fn linear(faces: &Texture) -> Cubemap {
     Cubemap { size: faces.width, levels: 1, rgb16f }
 }
 
+/// The perceptual roughness a level is blurred for, by how far along the
+/// levels it is, 0 the first and 1 the last: Filament's shader reads
+/// roughness `r` at `r * (2 - r)`, and this is the inverse. It leaves more
+/// levels to the smooth surfaces, whose reflections change fastest.
+fn roughness_at(along: f32) -> f32 {
+    1.0 - (1.0 - along).sqrt()
+}
+
 /// Six stacked sRGB faces, blurred for every roughness: level `i` of `n` is
-/// what a surface of perceptual roughness `i / (n - 1)` reflects, and the last
-/// is one texel a face. The faces must be a power of two wide.
+/// what a surface of perceptual roughness `roughness_at(i / (n - 1))` reflects,
+/// and the last is one texel a face. The faces must be a power of two wide.
 pub fn prefiltered(faces: &Texture) -> Cubemap {
     assert!(faces.width.is_power_of_two(), "a cubemap {} wide has no whole mip levels", faces.width);
     let sharp = light(faces);
@@ -59,7 +70,7 @@ pub fn prefiltered(faces: &Texture) -> Cubemap {
     write(&sharp, first);
     for i in 1..=last {
         let (level, after) = rest.split_at_mut(chain[i].dim * chain[i].dim * 6 * 6);
-        let roughness = i as f32 / last as f32;
+        let roughness = roughness_at(i as f32 / last as f32);
         blur(&chain, chain[i].dim, roughness * roughness, level);
         rest = after;
     }
@@ -312,15 +323,25 @@ mod tests {
         cubemap.rgb16f.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect()
     }
 
-    /// The bytes this gave when it was compared with Filament 1.77.1's own
-    /// code: every value of every level was within a half float's rounding.
-    /// Android's lighting is calibrated against them.
+    /// Android's lighting is calibrated against these bytes. The blur itself
+    /// was compared with Filament 1.77.1's own code, with its samples and each
+    /// level at the roughness that took: every value was within a half float's
+    /// rounding.
     #[test]
-    fn the_showcase_is_blurred_as_filament_blurred_it() {
+    fn the_showcase_is_blurred_as_android_was_matched_to() {
         let fnv = |bytes: &[u8]| {
             bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
         };
-        assert_eq!(fnv(&prefiltered(&showcase_cubemap(64)).rgb16f), 0x8c59_bf02_bd77_c020);
+        assert_eq!(fnv(&prefiltered(&showcase_cubemap(64)).rgb16f), 0xee5c_2da8_0d31_f178);
+    }
+
+    /// Filament's shader reads roughness `r` at `r * (2 - r)` of the way along.
+    #[test]
+    fn a_level_is_blurred_for_the_roughness_that_reads_it() {
+        assert_eq!((roughness_at(0.0), roughness_at(1.0)), (0.0, 1.0));
+        for r in [0.1, 0.43, 0.55, 0.8] {
+            assert!((roughness_at(r * (2.0 - r)) - r).abs() < 1e-6, "{r}");
+        }
     }
 
     #[test]
