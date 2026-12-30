@@ -39,9 +39,14 @@ suspend fun writeGlb(context: Context, uri: Uri, badge: LusterBadge, metal: Lust
 /** What went wrong, for a person to read. */
 val Throwable.reason: String get() = message ?: toString()
 
-/** Tells the user, briefly, what saving or opening a file came to. */
-fun Context.toast(@StringRes text: Int, vararg args: Any) =
-    Toast.makeText(this, getString(text, *args), Toast.LENGTH_SHORT).show()
+/** Tells the user, briefly, what saving or opening a file came to, or why there is no new badge. */
+fun Context.toast(@StringRes text: Int, vararg args: Any) {
+    // In place of the one before it: toasts wait for each other, and a slider can fail many times.
+    lastToast?.cancel()
+    lastToast = Toast.makeText(applicationContext, getString(text, *args), Toast.LENGTH_SHORT).also { it.show() }
+}
+
+private var lastToast: Toast? = null
 
 /**
  * The status line: what the badge reports, and for a badge that is ready, how

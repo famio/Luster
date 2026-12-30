@@ -80,15 +80,15 @@ extension XCTestCase {
         app.alerts.buttons["OK"].tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5), "the dialog stays")
 
+        // Another badge: its key, after "ready", is not the plain one's.
+        let engraved = NSPredicate(
+            format: "label BEGINSWITH 'ready' AND NOT label BEGINSWITH %@", String(struck))
+        wait(for: [expectation(for: engraved, evaluatedWith: status)], timeout: 60)
         // On the row itself in SwiftUI, on a text within it in UIKit.
         let text = NSPredicate(format: "label CONTAINS '2026.12.29'")
         XCTAssertTrue(
             text.evaluate(with: row) || row.staticTexts.matching(text).firstMatch.exists,
             "the row does not show the text")
-        // Another badge: its key, after "ready", is not the plain one's.
-        let engraved = NSPredicate(
-            format: "label BEGINSWITH 'ready' AND NOT label BEGINSWITH %@", String(struck))
-        wait(for: [expectation(for: engraved, evaluatedWith: status)], timeout: 60)
         sleep(2)
         shot(app, "back")
     }

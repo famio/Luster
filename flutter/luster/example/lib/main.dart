@@ -392,10 +392,14 @@ class _DemoPageState extends State<DemoPage> {
   /// What went wrong, for a person to read.
   static String _reason(Object error) => error is LusterException ? error.message : '$error';
 
-  /// Tells the user, briefly, what saving or opening a file came to.
+  /// Tells the user, briefly, what saving or opening a file came to, or why
+  /// there is no new badge. In place of the message before it: they wait for
+  /// each other, and a slider can fail many times.
   void _tell(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Writes the badge on screen as a GLB, in the metal it is shown in, where

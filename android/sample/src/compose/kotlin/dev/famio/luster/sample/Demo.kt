@@ -76,7 +76,8 @@ import kotlinx.coroutines.launch
  * and how long it takes, engrave a logo and a text on the back, and export the
  * badge as a GLB. Picking an entrance makes the badge view again, so it brings
  * the badge on from the resting pose as a new view does. A badge that cannot be
- * made says why where it would be, or in a toast while another is there. The table scrolls down to the window's bottom edge, under the navigation bar.
+ * made says why where it would be, or in a toast while another is there. The
+ * table scrolls down to the window's bottom edge, under the navigation bar.
  * With [showStatus], a status line under the table says what the badge reports,
  * and how long a mint took.
  */
