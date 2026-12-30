@@ -9,6 +9,7 @@ struct SidebarView: View, SidebarPieces {
     @ObservedObject var model: AppModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appearsActive) private var appearsActive
     @FocusState private var typingBackText: Bool
 
     var body: some View {
@@ -155,7 +156,7 @@ struct SidebarView: View, SidebarPieces {
                     .padding(.horizontal, 6)
             }
             .overlay {
-                if typingBackText {
+                if typingBackText, appearsActive {
                     RoundedRectangle(cornerRadius: 7)
                         .stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
                         .padding(-1)
