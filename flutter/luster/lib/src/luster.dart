@@ -106,8 +106,10 @@ final class Minting {
   /// The document and the reverse's logos, fetched together.
   Future<(Uint8List, List<rust.ReversePart>)> _load() async {
     final svg = source.load();
-    final parts = Future.wait([for (final part in options.reverse.parts) part._load()]);
-    await Future.wait<void>([svg, parts]);
+    final parts = Future.wait([
+      for (final part in options.reverse.parts) part._load(),
+    ], eagerError: true);
+    await Future.wait<void>([svg, parts], eagerError: true);
     return (await svg, await parts);
   }
 

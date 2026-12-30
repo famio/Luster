@@ -95,7 +95,7 @@ and each state it reports fires `statechange` with the state, the badge and the 
 
 ### Engraving the back
 
-A logo, a text or both can be engraved on the badge's back: a service's mark and the date
+Logos and texts can be engraved on the badge's back: a service's mark and the date
 the badge was earned, say.
 
 ```html

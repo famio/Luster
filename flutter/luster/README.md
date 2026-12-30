@@ -105,7 +105,7 @@ LusterView(
 | What | Type |
 | --- | --- |
 | The document | `LusterSource.url(uri)`, `.bytes(bytes)`, `.svg(text)` |
-| What to strike | `LusterOptions(metalLines:, withoutHiddenFaces:, reverse:)`, the last a logo and a text to [engrave on the back](https://github.com/famio/Luster#engraving-the-back) |
+| What to strike | `LusterOptions(metalLines:, withoutHiddenFaces:, reverse:)`, the last the logos and texts to [engrave on the back](https://github.com/famio/Luster#engraving-the-back) |
 | How to light it | `LusterAppearance(metal:, lighting:, grayscale:)`, with `LusterColor.gold / silver / copper` or any `LusterColor`, and `LusterLighting.showcase / off` or a studio of one's own ([Lighting](https://github.com/famio/Luster#lighting)). `grayscale` takes the colour out, 0 to 1, for a badge [not earned yet](https://github.com/famio/Luster#badges-not-earned-yet) |
 | What it is doing | `LusterIdle`, `LusterMinting`, `LusterReady(badge)`, `LusterFailed(error)` |
 | Until the badge is up | `placeholder: (context, state) => …`, given `LusterMinting` or `LusterFailed` |

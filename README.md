@@ -146,7 +146,7 @@ LusterView(source: .url(url),
   gold walls round coloured enamel.
 - **`withoutHiddenFaces`** — Leaves out the faces no view can see. It costs more time
   than it saves on screen, so it suits GLB files made once and loaded many times.
-- **`reverse`** — A logo and a text to engrave on the badge's back:
+- **`reverse`** — Logos and texts to engrave on the badge's back:
   [see below](#engraving-the-back).
 - **`showcase`** lights the badge as a product photograph would; **`off`** shows its
   shape under plain lamps, with nothing that shines. An app can also bring either up or
